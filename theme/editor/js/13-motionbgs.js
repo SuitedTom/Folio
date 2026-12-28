@@ -301,7 +301,7 @@
         '<input class="pos" type="number" min="0" max="99" title="Position in the row, 0 = first">' +
         '<span class="fsel-slot"></span><button class="fdel" title="Delete folder">Delete</button></div>' +
         '<div class="fold-head fold-look"><span class="cnt">Folder colour</span><span class="fc-slot"></span>' +
-        '<span class="cnt">Opacity</span><span class="fa-slot" style="display:inline-flex;align-items:center;gap:6px;min-width:110px"></span>' +
+        '<span class="cnt">Opacity</span><span class="fa-slot"></span>' +
         '<span class="cnt fav"></span><button class="fu" title="Use an image of yours as the folder icon">Upload image…</button>' +
         '<input class="ff" type="file" accept=".png,image/png" style="display:none"></div>';
       card.querySelector('.cnt').textContent = f.ids.length + (f.ids.length === 1 ? ' game' : ' games');
@@ -333,7 +333,6 @@
         onChange: function (v) { look('alpha', parseFloat(v)); }
       });
       fa.onclick = function (ev) { ev.stopPropagation(); };
-      fa.style.width = '88px';
       card.querySelector('.fa-slot').appendChild(fa);
       fav.textContent = Math.round(Number(fa.value) * 100) + '%';
       var fu = card.querySelector('.fu'), ff = card.querySelector('.ff');

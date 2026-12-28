@@ -594,12 +594,14 @@
     }
     if (e.id === 'folderStrip') {
       var fsz = num(c.foldersStripSize) || 120, fgap = c.foldersStripGap === '' ? 16 : num(c.foldersStripGap);
+      var fRatio = tileRatio(c), fszH = Math.round(fsz * fRatio);
+      var fFocusH = Math.round((num(c.focusSize) || 168) * fRatio);
       var fx = 172 + num(c.rowX) + num(c.foldersStripX);
       var ftop = 126 + num(c.rowOffsetY) + num(c.focusY);
-      var fy = (c.foldersStripAbove ? ftop - fsz - 90 : ftop + (num(c.focusSize) || 168) + 54) + num(c.foldersStripY);
+      var fy = (c.foldersStripAbove ? ftop - fszH - 90 : ftop + fFocusH + 54) + num(c.foldersStripY);
       var fit = Math.max(1, Math.floor((1920 - fx - 40) / (fsz + fgap)));
       var fn = num(c.foldersStripMax) > 0 ? Math.min(num(c.foldersStripMax), fit) : Math.min(fit, 6);
-      return { b: [fx, fy, fn * fsz + (fn - 1) * fgap, fsz], measured: false };
+      return { b: [fx, fy, fn * fsz + (fn - 1) * fgap, fszH], measured: false };
     }
     if (e.id === 'optionsMenu') {
       /* the anchor (a box the size of the focused tile); the menu opens next to it */
@@ -609,9 +611,10 @@
     }
     if (e.id === 'folderName') {
       var nz = num(c.foldersNameSize) || 54, ntop = 126 + num(c.rowOffsetY) + num(c.focusY);
-      var nsz2 = num(c.foldersStripSize) || 120;
-      var ny = c.foldersStripAbove ? ntop + (num(c.focusSize) || 168) + 60
-             : ntop + (num(c.focusSize) || 168) + 54 + num(c.foldersStripY) + nsz2 + 40;
+      var nRatio = tileRatio(c), nsz2 = num(c.foldersStripSize) || 120, nsz2H = Math.round(nsz2 * nRatio);
+      var nFocusH = Math.round((num(c.focusSize) || 168) * nRatio);
+      var ny = c.foldersStripAbove ? ntop + nFocusH + 60
+             : ntop + nFocusH + 54 + num(c.foldersStripY) + nsz2H + 40;
       return { b: [172 + num(c.rowX) + num(c.foldersNameX), ny + num(c.foldersNameY), Math.round(nz * 0.55 * 16), Math.round(nz * 1.3)],
                measured: false };
     }
@@ -991,6 +994,7 @@
           html(/\.(png|jpe?g)$/i.test(dv) ? 'IMG' : dv.toUpperCase().slice(0, 8)) + '</div>';
     } else if (e.id === 'folderStrip') {
       var gsz = num(c.foldersStripSize) || 120, ggap = c.foldersStripGap === '' ? 16 : num(c.foldersStripGap);
+      var gszH = Math.round(gsz * tileRatio(c));
       var gfx = 172 + num(c.rowX) + num(c.foldersStripX), gfit = Math.max(1, Math.floor((1920 - gfx - 40) / (gsz + ggap)));
       var gn = num(c.foldersStripMax) > 0 ? Math.min(num(c.foldersStripMax), gfit) : Math.min(gfit, 6);
       /* like theme.js: corners in the tiles' proportion, frame = the focus frame */
@@ -999,15 +1003,27 @@
       var rw = num(c.focusThickness) > 0 ? Math.max(1, Math.round(num(c.focusThickness) * gsz / (num(c.focusSize) || 168))) : 4;
       var grad = Math.round(gsz * (num(c.tileCorners) || 16) / (num(c.tileSize) || 106));
       var gpad = c.foldersStripBgPadding === '' ? 16 : num(c.foldersStripBgPadding);
-      var gbg = c.foldersStripBgOn === false || c.foldersStripBgOn === 'false' ? '' :
+      var gbgOn = !(c.foldersStripBgOn === false || c.foldersStripBgOn === 'false');
+      var gcol = String(c.foldersStripBg || c.foldersColor || '#24345a');
+      var gRef = gbgOn ? gcol : String(c.bgColor || '#000000');
+      var gm = gRef.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      var gLight = false;
+      if (gm) {
+        var gh = gm[1].length === 3 ? gm[1].replace(/./g, '$&$&') : gm[1];
+        gLight = (parseInt(gh.slice(0, 2), 16) * 299 + parseInt(gh.slice(2, 4), 16) * 587 + parseInt(gh.slice(4, 6), 16) * 114) / 1000 > 165;
+      }
+      var gbg = !gbgOn ? '' :
         '<div style="position:absolute;left:' + (-gpad) + 'px;top:' + (-gpad) + 'px;right:' + (-gpad) + 'px;bottom:' + (-gpad) +
         'px;border-radius:' + (grad + gpad) + 'px;background:' +
-        html(c.foldersStripBg || c.foldersColor || '#24345a') + ';opacity:' + (c.foldersStripBgOpacity === '' ? 0.6 : num(c.foldersStripBgOpacity)) + '"></div>';
+        html(gcol) + ';opacity:' + (c.foldersStripBgOpacity === '' ? 0.6 : num(c.foldersStripBgOpacity)) +
+        (gLight ? ';box-shadow:0 8px 24px rgba(15,23,42,.12),inset 0 0 0 1px rgba(148,163,184,.35)' : '') + '"></div>';
+      var gTileBg = gLight ? 'rgba(15,23,42,.08);border:1px solid rgba(100,116,139,.25)' : 'rgba(255,255,255,.14)';
+      var gTileFg = gLight ? '#475569' : '#fff';
       s = gbg + '<div style="position:relative;display:flex;gap:' + ggap + 'px;width:100%;height:100%">';
       for (var gi = 0; gi < gn; gi++)
-        s += '<div style="flex:none;width:' + gsz + 'px;height:' + gsz + 'px;border-radius:' + grad +
-             'px;background:rgba(255,255,255,.14);box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
-             'display:flex;align-items:center;justify-content:center;color:#fff;font-size:' + Math.round(gsz * 0.18) + 'px">' + (gi + 1) + '</div>';
+        s += '<div style="flex:none;width:' + gsz + 'px;height:' + gszH + 'px;border-radius:' + grad +
+             'px;background:' + gTileBg + ';box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
+             'display:flex;align-items:center;justify-content:center;color:' + gTileFg + ';font-size:' + Math.round(gsz * 0.18) + 'px">' + (gi + 1) + '</div>';
       s += '</div>';
     } else if (e.id === 'optionsMenu') {
       var mop = c.menuBgOpacity === '' || c.menuBgOpacity == null ? 1 : num(c.menuBgOpacity);

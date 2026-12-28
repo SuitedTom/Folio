@@ -253,8 +253,8 @@
       'Press <b>Apply</b> to send it to the PS5.</p><div class="row"><button id="fnew">+ New folder</button>' +
       '<span class="fold-seg" id="fspace"><button data-s="game">Games</button><button data-s="media">Media</button></span>' +
       '<button id="frefresh">Refresh games</button><input id="fsearch" class="fold-search" type="search" ' +
-      'placeholder="Search games…"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour </span>' +
-      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity ' +
+      'placeholder="Search games…"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour</span>' +
+      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity' +
       '<span id="falphav"></span></span>' +
       '<button id="fremake" title="Make the mosaic icons again">Remake icons</button></div><div class="fold-wrap"><div class="fold-box" id="fgames"></div>' +
       '<div id="ffolders"></div></div></section>');
@@ -286,7 +286,6 @@
       onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
       onChange: function (v) { setField('foldersAlpha', String(parseFloat(v))); foldSave(foldParse(foldValue())); }
     });
-    fa.style.width = '90px'; fa.style.verticalAlign = 'middle';
     faWrap.insertBefore(fa, fav);
     fav.textContent = Math.round(Number(fa.value) * 100) + '%';
     document.getElementById('fremake').onclick = function () { foldSave(foldParse(foldValue())); };

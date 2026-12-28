@@ -91,6 +91,11 @@
   .fold-head input.fc { flex: none; width: 44px; height: 30px; padding: 2px; cursor: pointer; border-radius: 8px; }
   .fold-head input.fa { flex: 1; min-width: 80px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
   .fold-head .cnt { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  #fcolorwrap, #falphawrap { display: inline-flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+  #falpha { flex: none; width: 90px; min-width: 90px; }
+  #falphav, .fold-head .fav { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+  .fold-head .fa-slot { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+  .fold-head .fa-slot input[type=range] { flex: none; width: 90px; min-width: 90px; }
   .fold-card .fold-game .noimg { background: var(--panel); }
   .fold-game .noimg { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 10px; }
   .fold-search { flex: 1; min-width: 160px; max-width: 320px; background: var(--panel); color: var(--text);

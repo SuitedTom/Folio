@@ -202,8 +202,8 @@
   input[type=text].ui-hex::placeholder { color: var(--dim); text-transform: none; }
   input[type=text].ui-hex:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-ring); }
   input[type=text].ui-hex.invalid { border-color: var(--err); box-shadow: 0 0 0 2px rgba(248, 113, 113, .25); }
-  .ui-alpha-wrap { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 105px; }
-  .ui-alpha-val { font: 11.5px ui-monospace, Consolas, monospace; color: var(--muted); min-width: 34px; text-align: right; }
+  .ui-alpha-wrap { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-width: 118px; }
+  .ui-alpha-val { font: 11.5px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 38px; flex: none; text-align: right; }
 
   /* Info popover button (i) */
   .ui-info-btn {
@@ -817,6 +817,11 @@
   .fold-head input.fc { flex: none; width: 44px; height: 30px; padding: 2px; cursor: pointer; border-radius: 8px; }
   .fold-head input.fa { flex: 1; min-width: 80px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
   .fold-head .cnt { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  #fcolorwrap, #falphawrap { display: inline-flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+  #falpha { flex: none; width: 90px; min-width: 90px; }
+  #falphav, .fold-head .fav { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+  .fold-head .fa-slot { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+  .fold-head .fa-slot input[type=range] { flex: none; width: 90px; min-width: 90px; }
   .fold-card .fold-game .noimg { background: var(--panel); }
   .fold-game .noimg { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 10px; }
   .fold-search { flex: 1; min-width: 160px; max-width: 320px; background: var(--panel); color: var(--text);
@@ -4512,8 +4517,8 @@
       'Press <b>Apply</b> to send it to the PS5.</p><div class="row"><button id="fnew">+ New folder</button>' +
       '<span class="fold-seg" id="fspace"><button data-s="game">Games</button><button data-s="media">Media</button></span>' +
       '<button id="frefresh">Refresh games</button><input id="fsearch" class="fold-search" type="search" ' +
-      'placeholder="Search games…"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour </span>' +
-      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity ' +
+      'placeholder="Search games…"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour</span>' +
+      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity' +
       '<span id="falphav"></span></span>' +
       '<button id="fremake" title="Make the mosaic icons again">Remake icons</button></div><div class="fold-wrap"><div class="fold-box" id="fgames"></div>' +
       '<div id="ffolders"></div></div></section>');
@@ -4545,7 +4550,6 @@
       onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
       onChange: function (v) { setField('foldersAlpha', String(parseFloat(v))); foldSave(foldParse(foldValue())); }
     });
-    fa.style.width = '90px'; fa.style.verticalAlign = 'middle';
     faWrap.insertBefore(fa, fav);
     fav.textContent = Math.round(Number(fa.value) * 100) + '%';
     document.getElementById('fremake').onclick = function () { foldSave(foldParse(foldValue())); };
@@ -6860,7 +6864,7 @@
         '<input class="pos" type="number" min="0" max="99" title="Position in the row, 0 = first">' +
         '<span class="fsel-slot"></span><button class="fdel" title="Delete folder">Delete</button></div>' +
         '<div class="fold-head fold-look"><span class="cnt">Folder colour</span><span class="fc-slot"></span>' +
-        '<span class="cnt">Opacity</span><span class="fa-slot" style="display:inline-flex;align-items:center;gap:6px;min-width:110px"></span>' +
+        '<span class="cnt">Opacity</span><span class="fa-slot"></span>' +
         '<span class="cnt fav"></span><button class="fu" title="Use an image of yours as the folder icon">Upload image…</button>' +
         '<input class="ff" type="file" accept=".png,image/png" style="display:none"></div>';
       card.querySelector('.cnt').textContent = f.ids.length + (f.ids.length === 1 ? ' game' : ' games');
@@ -6892,7 +6896,6 @@
         onChange: function (v) { look('alpha', parseFloat(v)); }
       });
       fa.onclick = function (ev) { ev.stopPropagation(); };
-      fa.style.width = '88px';
       card.querySelector('.fa-slot').appendChild(fa);
       fav.textContent = Math.round(Number(fa.value) * 100) + '%';
       var fu = card.querySelector('.fu'), ff = card.querySelector('.ff');
@@ -7555,12 +7558,14 @@
     }
     if (e.id === 'folderStrip') {
       var fsz = num(c.foldersStripSize) || 120, fgap = c.foldersStripGap === '' ? 16 : num(c.foldersStripGap);
+      var fRatio = tileRatio(c), fszH = Math.round(fsz * fRatio);
+      var fFocusH = Math.round((num(c.focusSize) || 168) * fRatio);
       var fx = 172 + num(c.rowX) + num(c.foldersStripX);
       var ftop = 126 + num(c.rowOffsetY) + num(c.focusY);
-      var fy = (c.foldersStripAbove ? ftop - fsz - 90 : ftop + (num(c.focusSize) || 168) + 54) + num(c.foldersStripY);
+      var fy = (c.foldersStripAbove ? ftop - fszH - 90 : ftop + fFocusH + 54) + num(c.foldersStripY);
       var fit = Math.max(1, Math.floor((1920 - fx - 40) / (fsz + fgap)));
       var fn = num(c.foldersStripMax) > 0 ? Math.min(num(c.foldersStripMax), fit) : Math.min(fit, 6);
-      return { b: [fx, fy, fn * fsz + (fn - 1) * fgap, fsz], measured: false };
+      return { b: [fx, fy, fn * fsz + (fn - 1) * fgap, fszH], measured: false };
     }
     if (e.id === 'optionsMenu') {
       /* the anchor (a box the size of the focused tile); the menu opens next to it */
@@ -7570,9 +7575,10 @@
     }
     if (e.id === 'folderName') {
       var nz = num(c.foldersNameSize) || 54, ntop = 126 + num(c.rowOffsetY) + num(c.focusY);
-      var nsz2 = num(c.foldersStripSize) || 120;
-      var ny = c.foldersStripAbove ? ntop + (num(c.focusSize) || 168) + 60
-             : ntop + (num(c.focusSize) || 168) + 54 + num(c.foldersStripY) + nsz2 + 40;
+      var nRatio = tileRatio(c), nsz2 = num(c.foldersStripSize) || 120, nsz2H = Math.round(nsz2 * nRatio);
+      var nFocusH = Math.round((num(c.focusSize) || 168) * nRatio);
+      var ny = c.foldersStripAbove ? ntop + nFocusH + 60
+             : ntop + nFocusH + 54 + num(c.foldersStripY) + nsz2H + 40;
       return { b: [172 + num(c.rowX) + num(c.foldersNameX), ny + num(c.foldersNameY), Math.round(nz * 0.55 * 16), Math.round(nz * 1.3)],
                measured: false };
     }
@@ -7952,6 +7958,7 @@
           html(/\.(png|jpe?g)$/i.test(dv) ? 'IMG' : dv.toUpperCase().slice(0, 8)) + '</div>';
     } else if (e.id === 'folderStrip') {
       var gsz = num(c.foldersStripSize) || 120, ggap = c.foldersStripGap === '' ? 16 : num(c.foldersStripGap);
+      var gszH = Math.round(gsz * tileRatio(c));
       var gfx = 172 + num(c.rowX) + num(c.foldersStripX), gfit = Math.max(1, Math.floor((1920 - gfx - 40) / (gsz + ggap)));
       var gn = num(c.foldersStripMax) > 0 ? Math.min(num(c.foldersStripMax), gfit) : Math.min(gfit, 6);
       /* like theme.js: corners in the tiles' proportion, frame = the focus frame */
@@ -7960,15 +7967,27 @@
       var rw = num(c.focusThickness) > 0 ? Math.max(1, Math.round(num(c.focusThickness) * gsz / (num(c.focusSize) || 168))) : 4;
       var grad = Math.round(gsz * (num(c.tileCorners) || 16) / (num(c.tileSize) || 106));
       var gpad = c.foldersStripBgPadding === '' ? 16 : num(c.foldersStripBgPadding);
-      var gbg = c.foldersStripBgOn === false || c.foldersStripBgOn === 'false' ? '' :
+      var gbgOn = !(c.foldersStripBgOn === false || c.foldersStripBgOn === 'false');
+      var gcol = String(c.foldersStripBg || c.foldersColor || '#24345a');
+      var gRef = gbgOn ? gcol : String(c.bgColor || '#000000');
+      var gm = gRef.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      var gLight = false;
+      if (gm) {
+        var gh = gm[1].length === 3 ? gm[1].replace(/./g, '$&$&') : gm[1];
+        gLight = (parseInt(gh.slice(0, 2), 16) * 299 + parseInt(gh.slice(2, 4), 16) * 587 + parseInt(gh.slice(4, 6), 16) * 114) / 1000 > 165;
+      }
+      var gbg = !gbgOn ? '' :
         '<div style="position:absolute;left:' + (-gpad) + 'px;top:' + (-gpad) + 'px;right:' + (-gpad) + 'px;bottom:' + (-gpad) +
         'px;border-radius:' + (grad + gpad) + 'px;background:' +
-        html(c.foldersStripBg || c.foldersColor || '#24345a') + ';opacity:' + (c.foldersStripBgOpacity === '' ? 0.6 : num(c.foldersStripBgOpacity)) + '"></div>';
+        html(gcol) + ';opacity:' + (c.foldersStripBgOpacity === '' ? 0.6 : num(c.foldersStripBgOpacity)) +
+        (gLight ? ';box-shadow:0 8px 24px rgba(15,23,42,.12),inset 0 0 0 1px rgba(148,163,184,.35)' : '') + '"></div>';
+      var gTileBg = gLight ? 'rgba(15,23,42,.08);border:1px solid rgba(100,116,139,.25)' : 'rgba(255,255,255,.14)';
+      var gTileFg = gLight ? '#475569' : '#fff';
       s = gbg + '<div style="position:relative;display:flex;gap:' + ggap + 'px;width:100%;height:100%">';
       for (var gi = 0; gi < gn; gi++)
-        s += '<div style="flex:none;width:' + gsz + 'px;height:' + gsz + 'px;border-radius:' + grad +
-             'px;background:rgba(255,255,255,.14);box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
-             'display:flex;align-items:center;justify-content:center;color:#fff;font-size:' + Math.round(gsz * 0.18) + 'px">' + (gi + 1) + '</div>';
+        s += '<div style="flex:none;width:' + gsz + 'px;height:' + gszH + 'px;border-radius:' + grad +
+             'px;background:' + gTileBg + ';box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
+             'display:flex;align-items:center;justify-content:center;color:' + gTileFg + ';font-size:' + Math.round(gsz * 0.18) + 'px">' + (gi + 1) + '</div>';
       s += '</div>';
     } else if (e.id === 'optionsMenu') {
       var mop = c.menuBgOpacity === '' || c.menuBgOpacity == null ? 1 : num(c.menuBgOpacity);
@@ -8262,25 +8281,33 @@
   var PRESET_BASE = {
     tileVertical: 'false', focusShape: "''", rowX: '0', rowOffsetY: '0', focusX: '0', focusY: '0', rowTileGap: '8',
     tileReflection: '0', tileReflectionHeight: '0.5', tileReflectionGap: '4', tileReflectionWaves: '0',
-    tabsAlign: "''", tabsWidth: '1752', tabsX: '0', tabsY: '0', tabsIconsOn: 'false', tabsFontSize: '32', tabsSpacing: '36',
+    tabsAlign: "''", tabsWidth: '1752', tabsX: '0', tabsY: '0', tabsIconsOn: 'false', tabsColor: "''", tabsFontSize: '32', tabsSpacing: '36',
     tabsGroup: 'false', tabsGroupBgOn: 'true', tabsGroupBg: "'#000000'", tabsGroupBgOpacity: '0.5', tabsGroupCorners: '36',
     tabsPillOn: 'false', tabsPillColor: "'#ffffff'", tabsPillOpacity: '0.18', tabsPillCorners: '30', tabsPillTextColor: "''",
     tabsPillPadX: '22', tabsPillPadY: '6',
     tabFavOn: 'false', tabRecentOn: 'false', tabNeverOn: 'false',
     hideTabs: 'false', hideClock: 'false', hideSearch: 'false', hideSettings: 'false', hideProfile: 'false',
     hideIconLabels: 'false', hideTileName: 'false', hideStore: 'false', hideFocus: 'false', hideGlow: 'false',
-    focusThickness: '0', focusGap: '0', focusCorners: '0', focusLineColorOn: 'false',
-    ownClock: 'false', ownClockX: '1596', ownClockY: '28', ownClockAlign: "'right'", ownClockFontSize: '36', ownClock24h: 'true', ownClockDate: 'false',
-    clockX: '0', clockY: '0', settingsX: '0', settingsY: '0', profileX: '0', profileY: '0',
+    focusThickness: '0', focusGap: '0', focusCorners: '0', focusLineColorOn: 'false', focusGlowColorOn: 'false',
+    tileShadow: '0', tileShadowX: '0', tileShadowY: '8', tileShadowOpacity: '0.6', tileShadowColor: "'#000000'",
+    ownClock: 'false', ownClockX: '1596', ownClockY: '28', ownClockWidth: '280', ownClockAlign: "'right'", ownClockFontSize: '36', ownClockColor: "'#ffffff'", ownClock24h: 'true', ownClockDate: 'false',
+    ownClockDateFormat: "'ddd d MMM'", ownClockDateFontSize: '17', ownClockDateColor: "'#ffffffb7'", ownClockDateGap: '0',
+    clockX: '0', clockY: '0', iconsX: '0', iconsY: '0', searchX: '0', searchY: '0', settingsX: '0', settingsY: '0', profileX: '0', profileY: '0',
     powerBtnOn: 'false', powerBtnX: '0', powerBtnY: '0', trophyBtnOn: 'false', trophyBtnX: '0', trophyBtnY: '0',
     padInfoOn: 'false', padInfoX: '0', padInfoY: '0',
     user: 'false', userX: '0', userY: '0', userWidth: '220', userAlign: "'left'", userDot: 'true', avatarOn: 'false',
-    titleMode: "'game'", fakeTitleX: '172', fakeTitleY: '689', nameCopyFontSize: '56', nameCopyBgOn: 'false',
+    titleMode: "'game'", fakeTitleX: '172', fakeTitleY: '689', nameCopyFontSize: '56', nameCopyAlign: "'left'", nameCopyWidth: '1200', nameCopyColor: "''", nameCopyBgOn: 'false',
     logoOn: 'false', logoX: '120', logoY: '700', logoWidth: '640', logoHeight: '220', logoOpacity: '1',
     fakeTrophies: 'false', fakeTrophiesX: '1420', fakeTrophiesY: '150', fakeTrophiesScale: '1', fakeTrophiesBgOpacity: '0.45', fakeTrophiesProgress: 'true', fakeTrophiesBarColor: "'#2fd0e6'",
     playInfoOn: 'false', playInfoX: '1420', playInfoY: '320',
-    footer: 'true', footerX: '96', footerY: '990', footerWidth: '1728', footerAlign: "'left'", footerIcon1: "'x'", footerIcon2: "'options'", footerIcon3: "'ps'",
-    box1On: 'false', deco1On: 'false', particlesOn: 'false', topBarBgOn: 'false', bgDim: '0', bgColor: "'#000000'"
+    footer: 'true', footerX: '96', footerY: '990', footerWidth: '1728', footerAlign: "'left'", footerColor: "'#ffffff'", footerIconColor: "''", footerOpacity: '1', footerIcon1: "'x'", footerIcon2: "'options'", footerIcon3: "'ps'",
+    box1On: 'false', box2On: 'false', box3On: 'false', deco1On: 'false', particlesOn: 'false',
+    foldersVertical: "'grid'", foldersHorizontal: "'grid'", foldersBg: "'slices'",
+    foldersColor: "''", foldersAlpha: '1',
+    foldersStripX: '0', foldersStripY: '0', foldersStripSize: '120', foldersStripGap: '16', foldersStripMax: '0',
+    foldersStripBgOn: 'true', foldersStripBg: "''", foldersStripBgOpacity: '0.6', foldersStripBgPadding: '16',
+    folderTitleX: '172', folderTitleY: '560',
+    topBarBgOn: 'false', bgDim: '0', bgDimColor: "''", bgColor: "'#000000'", bgShade: "''", shellBgOn: 'false'
   };
   function presetSet(over) {
     var out = {};
@@ -8299,19 +8326,29 @@
       svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#121417"/><rect x="23" y="5" width="18" height="3" rx="1.5" fill="#fff" opacity=".75"/><rect x="5" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="14" y="13" width="11" height="11" rx="2.5" fill="#e5e7eb"/><rect x="27" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="36" y="15" width="7" height="7" rx="2" fill="#3a404a"/>',
       set: presetSet({ tileSize: '124', focusSize: '188', tileCorners: '20', rowOffsetY: '120', rowTileGap: '12',
              tabsAlign: "'center'", tabsPillOn: 'true', hideIconLabels: 'true', hideTileName: 'true', hideStore: 'true',
-             hideGlow: 'true', focusThickness: '4', focusGap: '4', bgDim: '0.2' })
+             hideGlow: 'true', focusThickness: '4', focusGap: '4', bgDim: '0.2',
+             foldersBg: "'art'", foldersColor: "'#1f2530'", foldersAlpha: '0.88', folderTitleY: '530',
+             foldersStripBgOn: 'false', foldersStripSize: '144', foldersStripGap: '28', foldersStripMax: '5',
+             foldersStripX: '372', foldersStripY: '70' })
     },
     {
       id: 'large', name: 'Large tiles', desc: 'Big artwork, bold focus',
       svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#181c28"/><rect x="5" y="4" width="14" height="3" rx="1.5" fill="#fff" opacity=".8"/><rect x="5" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/><rect x="17" y="10" width="15" height="15" rx="3" fill="#f2cf3a"/><rect x="34" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/><rect x="46" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/>',
       set: presetSet({ tileSize: '150', focusSize: '238', tileCorners: '22', rowOffsetY: '130', rowTileGap: '10',
-             hideStore: 'true', focusThickness: '6', bgDim: '0.15' })
+             hideStore: 'true', focusThickness: '6', bgDim: '0.15',
+             foldersBg: "'art'", foldersColor: "'#1c2436'", foldersAlpha: '0.92',
+             foldersStripSize: '176', foldersStripGap: '20', foldersStripMax: '6', foldersStripY: '16',
+             foldersStripBg: "'#141926'", foldersStripBgOpacity: '0.74', foldersStripBgPadding: '22' })
     },
     {
       id: 'pillbar', name: 'Centered bar', desc: 'Floating pill header',
       svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#101824"/><rect x="16" y="4" width="32" height="6" rx="3" fill="#ffffff" opacity=".18"/><rect x="20" y="6" width="8" height="2" rx="1" fill="#f2cf3a"/><rect x="31" y="6" width="12" height="2" rx="1" fill="#fff" opacity=".6"/><rect x="6" y="15" width="8" height="8" rx="2" fill="#3e5575"/><rect x="16" y="13" width="12" height="12" rx="2.5" fill="#f2cf3a"/><rect x="30" y="15" width="8" height="8" rx="2" fill="#3e5575"/>',
       set: presetSet({ tileSize: '132', focusSize: '204', tileCorners: '18', rowOffsetY: '90', rowTileGap: '10',
-             hideStore: 'true', tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsPillOn: 'true', tabsPillOpacity: '0.22' })
+             hideStore: 'true', tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsPillOn: 'true', tabsPillOpacity: '0.22',
+             foldersBg: "'grid'", foldersColor: "'#1e2c44'", foldersAlpha: '0.85',
+             foldersStripSize: '128', foldersStripGap: '16', foldersStripMax: '7',
+             foldersStripX: '292', foldersStripY: '56',
+             foldersStripBg: "'#0d1522'", foldersStripBgOpacity: '0.56', foldersStripBgPadding: '20' })
     },
     {
       id: 'sharp', name: 'Sharp Classic', desc: 'Square tiles, PS particles',
@@ -8323,6 +8360,9 @@
              hideClock: 'true', ownClock: 'true', ownClockX: '1596', ownClockDate: 'true',
              particlesOn: 'true', particlesStyle: "'ps_symbols'", particlesOpacity: '0.65',
              titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '600', nameCopyFontSize: '56', hideTileName: 'true',
+             foldersBg: "'grid'", foldersColor: "'#11151d'", foldersAlpha: '0.96',
+             foldersStripSize: '145', foldersStripGap: '14', foldersStripMax: '10', foldersStripY: '162',
+             foldersStripBg: "'#0c1018'", foldersStripBgOpacity: '0.88', foldersStripBgPadding: '12',
              hideGlow: 'true', focusThickness: '4', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'triangle'" })
     },
     {
@@ -8334,6 +8374,9 @@
              tabFavOn: 'true', tabFavFirst: 'true', tabRecentOn: 'true', tabNeverOn: 'true',
              trophyBtnOn: 'true', trophyBtnX: '-1306', hideSearch: 'true', settingsX: '-1388', profileX: '66', hideIconLabels: 'true',
              titleMode: "'none'", hideTileName: 'false', logoOn: 'true', logoX: '172', logoY: '680', logoWidth: '640', logoHeight: '220',
+             foldersHorizontal: "'stack'", foldersBg: "'art'", foldersColor: "'#23281f'", foldersAlpha: '0.92',
+             foldersStripSize: '108', foldersStripGap: '15', foldersStripMax: '5', foldersStripY: '-18',
+             foldersStripBg: "'#171b14'", foldersStripBgOpacity: '0.58', foldersStripBgPadding: '12',
              fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '710', fakeTrophiesScale: '0.95', fakeTrophiesBarColor: "'#6ee7b7'",
              playInfoOn: 'true', playInfoX: '1420', playInfoY: '860',
              focusThickness: '5', particlesOn: 'true', particlesStyle: "'golden_dust'", particlesOpacity: '0.45', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'triangle'" })
@@ -8348,6 +8391,9 @@
              tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
              hideSearch: 'true', hideIconLabels: 'true', settingsX: '170',
              titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true',
+             foldersVertical: "'stack'", foldersBg: "'art'", foldersColor: "'#12222b'", foldersAlpha: '0.94',
+             foldersStripSize: '92', foldersStripGap: '12', foldersStripMax: '12', foldersStripY: '-21',
+             foldersStripBg: "'#0c161c'", foldersStripBgOpacity: '0.88', foldersStripBgPadding: '12',
              playInfoOn: 'true', playInfoX: '1420', playInfoY: '290',
              fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '368', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
              footerX: '172', footerY: '990', footerIcon3: "'triangle'",
@@ -8364,6 +8410,9 @@
              tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
              hideSearch: 'true', hideIconLabels: 'true', settingsX: '170',
              titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true',
+             foldersBg: "'slices'", foldersColor: "'#13202a'", foldersAlpha: '0.92',
+             foldersStripSize: '106', foldersStripGap: '18', foldersStripMax: '9', foldersStripY: '96',
+             foldersStripBg: "'#0e1720'", foldersStripBgOpacity: '0.52', foldersStripBgPadding: '10',
              playInfoOn: 'true', playInfoX: '1420', playInfoY: '250',
              fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '320', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
              footerX: '172', footerY: '990', footerIcon3: "'triangle'",
@@ -8385,8 +8434,44 @@
              tabsPillOn: 'true', tabsPillColor: "'#6b7280'", tabsPillOpacity: '0.45', tabsPillCorners: '16',
              hideStore: 'true', rowX: '64', rowOffsetY: '280', focusY: '-40', tileSize: '210', focusSize: '290', tileCorners: '22', rowTileGap: '18',
              titleMode: "'fake'", fakeTitleX: '236', fakeTitleY: '220', nameCopyFontSize: '68', hideTileName: 'true',
+             foldersBg: "'art'", foldersColor: "'#1d1d24'", foldersAlpha: '0.96',
+             foldersStripSize: '132', foldersStripGap: '14', foldersStripMax: '9', foldersStripY: '-4',
+             foldersStripBg: "'#1f2027'", foldersStripBgOpacity: '0.96', foldersStripBgPadding: '20',
              hideGlow: 'true', focusThickness: '4', focusCorners: '24', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'ps'",
              particlesOn: 'true', particlesStyle: "'golden_dust'", particlesOpacity: '0.2' })
+    },
+    {
+      id: 'mii', name: 'Mii', desc: 'Silver deck + cyan bar',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#eceef1"/><rect x="20" y="2.5" width="24" height="4.5" rx="2.2" fill="#d6dbe2"/><rect x="21" y="3.1" width="11" height="3.3" rx="1.6" fill="#3eb4ea"/><rect x="49" y="2.5" width="11" height="4.5" rx="2.2" fill="#7c8798" opacity=".75"/><rect x="5" y="9" width="12" height="12" rx="2.2" fill="#fff" stroke="#3eb4ea" stroke-width="1.2"/><rect x="19" y="10.5" width="10" height="10" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width=".6"/><rect x="31" y="10.5" width="10" height="10" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width=".6"/><rect x="43" y="10.5" width="10" height="10" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width=".6"/><rect x="1" y="26.5" width="62" height="8.5" fill="#d6dbe2"/><rect x="1" y="25.8" width="62" height="1" fill="#3eb4ea"/><rect x="24" y="27.4" width="16" height="5" rx="1.8" fill="#f6f8fa"/><rect x="27.5" y="29" width="9" height="1.8" rx=".9" fill="#6e7681"/><rect x="22" y="33.2" width="20" height="1.2" rx=".6" fill="#525b68" opacity=".7"/>',
+      set: presetSet({
+        bgDim: '0.92', bgColor: "'#eceef1'", bgDimColor: "''", bgShade: "'none'",
+        shellBgOn: 'true', shellBgColor: "'#e8ebef'", shellBgGlow: "'#3eb4ea'", shellBgGlowIntensity: '0.5',
+        box3On: 'true', box3: "'#d6dbe2'", box3X: '0', box3Y: '836', box3Width: '1920', box3Height: '244', box3Opacity: '1', box3Corners: '0',
+        box2On: 'true', box2: "'#3eb4ea'", box2X: '0', box2Y: '830', box2Width: '1920', box2Height: '6', box2Opacity: '1', box2Corners: '0',
+        box1On: 'true', box1: "'#f6f8fa'", box1X: '740', box1Y: '854', box1Width: '440', box1Height: '140', box1Opacity: '0.96', box1Corners: '32',
+        topBarBgOn: 'true', topBarBg: "'#7c8798'", topBarBgX: '1508', topBarBgY: '27', topBarBgWidth: '344', topBarBgHeight: '72', topBarBgOpacity: '0.72', topBarBgCorners: '36',
+        iconsX: '188', searchX: '104',
+        tabsAlign: "'center'", tabsFontSize: '28', tabsSpacing: '36', tabsColor: "'#5e6775'",
+        tabsGroup: 'true', tabsGroupBgOn: 'true', tabsGroupBg: "'#d6dbe2'", tabsGroupBgOpacity: '0.92', tabsGroupCorners: '36',
+        tabsPillOn: 'true', tabsPillColor: "'#3eb4ea'", tabsPillOpacity: '0.95', tabsPillCorners: '30', tabsPillTextColor: "'#ffffff'",
+        hideIconLabels: 'true', hideStore: 'true',
+        tileSize: '190', focusSize: '260', tileCorners: '24', rowOffsetY: '190', focusY: '-35', rowTileGap: '20',
+        tileShadow: '16', tileShadowX: '0', tileShadowY: '8', tileShadowOpacity: '0.2', tileShadowColor: "'#64748b'",
+        hideFocus: 'false', hideGlow: 'false', focusThickness: '8', focusGap: '4', focusCorners: '28',
+        focusLineColorOn: 'true', focusLineR: '62', focusLineG: '180', focusLineB: '234', focusLineAlpha: '1',
+        focusGlowColorOn: 'true', focusGlowR: '62', focusGlowG: '180', focusGlowB: '234', focusGlowAlpha: '0.55',
+        titleMode: "'fake'", hideTileName: 'true', fakeTitleX: '360', fakeTitleY: '606',
+        nameCopyFontSize: '48', nameCopyAlign: "'center'", nameCopyWidth: '1200', nameCopyColor: "'#4b5563'",
+        nameCopyBgOn: 'true', nameCopyBg: "'#f8fafc'", nameCopyBgOpacity: '0.94', nameCopyBgPadding: '32', nameCopyBgPaddingV: '10', nameCopyBgCorners: '24',
+        foldersBg: "'grid'", foldersColor: "'#e2e8f0'", foldersAlpha: '0.96',
+        foldersStripSize: '94', foldersStripGap: '18', foldersStripMax: '8', foldersStripX: '349', foldersStripY: '112',
+        foldersStripBgOn: 'true', foldersStripBg: "'#f6f8fa'", foldersStripBgOpacity: '0.96', foldersStripBgPadding: '12',
+        hideClock: 'true', ownClock: 'true', ownClockX: '740', ownClockY: '868', ownClockWidth: '440', ownClockAlign: "'center'",
+        ownClockFontSize: '58', ownClockColor: "'#6e7681'", ownClock24h: 'false',
+        ownClockDate: 'true', ownClockDateFormat: "'ddd dd/MM'", ownClockDateFontSize: '26', ownClockDateColor: "'#6b7280'", ownClockDateGap: '2',
+        footer: 'true', footerX: '96', footerY: '1017', footerWidth: '1728', footerAlign: "'center'",
+        footerColor: "'#525b68'", footerIconColor: "'#3eb4ea'", footerOpacity: '0.9'
+      })
     }
   ];
   function applyPreset(preset) {

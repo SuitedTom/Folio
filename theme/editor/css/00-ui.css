@@ -194,8 +194,8 @@
   input[type=text].ui-hex::placeholder { color: var(--dim); text-transform: none; }
   input[type=text].ui-hex:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-ring); }
   input[type=text].ui-hex.invalid { border-color: var(--err); box-shadow: 0 0 0 2px rgba(248, 113, 113, .25); }
-  .ui-alpha-wrap { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 105px; }
-  .ui-alpha-val { font: 11.5px ui-monospace, Consolas, monospace; color: var(--muted); min-width: 34px; text-align: right; }
+  .ui-alpha-wrap { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-width: 118px; }
+  .ui-alpha-val { font: 11.5px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 38px; flex: none; text-align: right; }
 
   /* Info popover button (i) */
   .ui-info-btn {
