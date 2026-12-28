@@ -6674,6 +6674,7 @@
         var data = props.data, tell = T.rowOnFocus;
         setTimeout(function () {
           try {
+            if (T.rowData && data !== T.rowData && data !== T.rowDataMedia) return;
             for (var i = 0; i < data.length; i++)
               if (data[i] && data[i].id === fo) {
                 log('folder: Home told ' + game + ' -> ' + fo);
@@ -7643,30 +7644,22 @@
     var value = kept.map(function (p) {
       return p.head + ': ' + p.ids.join(', ');
     }).join('; ').replace(/['\\\r\n]/g, '');
-    /* Update in place whenever the Home gave us title-store listeners
-       (same mechanism as Favourites and app installs — zero screen reload).
-       Fall back to THEME-SET reload only if no listeners are available. */
-    var live = !!(T.titleListeners && T.titleListeners.length);
-    /* If there are no live listeners and a mosaic changed, reload so it updates */
-    if (quiet && iconChanged && !live) {
-      quiet = false;
-      if (!select) select = iconChanged;
-    }
+    /* Always reload Home for structural folder changes: live title-store
+       refresh mutates the row while Strand/HubPage still hold the replaced
+       selected tile and crashed SceShellUI. */
     var sel = typeof select === 'string' ? select : select && kept.indexOf(select) >= 0 ? FOLDER + kept.indexOf(select) : '';
     log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + (sel ? ' (then select ' + sel + ')' : '') +
-        (quiet ? ' (quiet)' : live ? ' (live)' : ' (reload)'));
+        (quiet ? ' (quiet)' : ' (reload)'));
     /* Game / App Library: saved without the reload, so more games can be
-       added; updated seamlessly when the library is left */
+       added; updated when the library is left */
     if (APP === 'library') { libraryFolderSave(value, mosaics, sel); return; }
     if (quiet) {
-      /* nothing the Home lists changes (or live refresh updates the mosaic):
-         no reload, this Home goes on with it */
+      /* nothing the Home lists changes: no reload, this Home goes on with it */
       THEME.folders = value;
       try {
         mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
         console.log('THEME-SETQ folders ' + value);
       } catch (e) {}
-      if (iconChanged && live) refreshTitleRows();
       setTimeout(folderChanged, 0);
       if (T.toastNext) {
         var tq = T.toastNext;
@@ -7675,46 +7668,10 @@
       }
       return;
     }
-    if (live) {
-      var tLive = T.toastNext;
-      T.toastNext = null;
-      clearSelectTimers();
-      /* Wait briefly for the Options menu to close, then apply live */
-      T.selectTimers.push(setTimeout(function () {
-        clearSelectTimers();
-        T.lastBounce = null;
-        T.toldFolder = '';
-        T.toldData = null;
-        T.selectGuard = null;
-        if (!kept.length) {
-          T.folderOpen = '';
-          T.folderSel = '';
-          T.stripOpeners = [];
-          T.stripOpenerIds = [];
-          T.folderHubsBySpace = {};
-          T.folderHubs = {};
-          T.folderOf = {};
-          T.folders = {};
-          T.folderTiles = {};
-          T.fbgFirst = {};
-        }
-        THEME.folders = value;
-        try {
-          mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
-          console.log('THEME-SETQ folders ' + value);
-        } catch (e) {}
-        if (sel) T.selectAfter = sel;
-        refreshTitleRows();
-        folderChanged();
-        if (tLive && tLive.text) setTimeout(function () { showToast(tLive.text, tLive.tone); }, 80);
-        if (sel) T.selectTimers.push(setTimeout(function () { bounceTo(sel, 'live'); }, 220));
-      }, 300));
-      return;
-    }
-    /* Fallback (no title listeners on this Home): reload as before.
-       (THEME.folders is not changed here: the old Home would draw the folder
+    /* (THEME.folders is not changed here: the old Home would draw the folder
        without it in its app list; the reload brings it.) */
-    setTimeout(function () {
+    clearSelectTimers();
+    T.selectTimers.push(setTimeout(function () {
       try {
         mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
         /* the new Home selects it (comes back as __themeData('folio-select')) */
@@ -7730,7 +7687,7 @@
         }
         console.log('THEME-SET folders ' + value);
       } catch (e) {}
-    }, 400);
+    }, 400));
   }
   /* the library is a page the Home draws, and O out of it does not change
      its AppState: it tells the Home (data 'folio-libfold'), and the Home
@@ -7777,20 +7734,10 @@
     var s = T.libFold;
     if (!s) return;
     T.libFold = null;
-    var live = !!(T.titleListeners && T.titleListeners.length);
-    log('folder: ' + why + ', ' + (live ? 'updating Home live' : 'Home reload') + ' for the folders (' + s.n + ' change' + (s.n > 1 ? 's' : '') + ')');
+    log('folder: ' + why + ', Home reload for the folders (' + s.n + ' change' + (s.n > 1 ? 's' : '') + ')');
     try {
       /* used: the Home must not apply it again */
       console.log('THEME-DATA folio-libfold done');
-      if (live) {
-        THEME.folders = s.value;
-        if (s.sel) T.selectAfter = s.sel;
-        refreshTitleRows();
-        folderChanged();
-        if (s.toast && THEME.animToast) setTimeout(function () { showToast(s.toast, 'folder'); }, 120);
-        if (s.sel) setTimeout(function () { bounceTo(s.sel, 'live'); }, 220);
-        return;
-      }
       if (s.sel) {
         T.sentSelect = Date.now();
         console.log('THEME-DATA folio-select ' + JSON.stringify({ id: s.sel, t: T.sentSelect }));
@@ -9591,19 +9538,17 @@
     if (fx.text) {
       var tpx = fontSize(26) || 26;
       var accent = toastToneOf(fx.text, fx.tone);
-      /* Eased curve via native-driver keyframes: quick pop-in, steady hold, soft exit */
-      var opacity = ip([0, 0.05, 0.12, 0.84, 0.94, 1], [0, 0.65, 1, 1, 0.35, 0]);
+      /* Keep toast props minimal for PS5 RNPS (no shadow*, overflow hidden,
+         non-integer borderWidth, or nested scaleX inside a transformed view). */
+      var opacity = ip([0, 0.06, 0.13, 0.84, 0.94, 1], [0, 0.65, 1, 1, 0.35, 0]);
       var slideY  = ip([0, 0.06, 0.13, 0.84, 1], [24, 6, 0, 0, 12]);
-      var scale   = ip([0, 0.06, 0.13, 0.84, 1], [0.92, 1.015, 1, 1, 0.96]);
-      var barX    = ip([0.10, 0.84], [1, 0]);
       kids.push(React.createElement(A.View, { key: 'label', style: {
         position: 'absolute', left: 0, right: 0, bottom: 72, alignItems: 'center',
-        opacity: opacity, transform: [{ translateY: slideY }, { scale: scale }] } },
+        opacity: opacity, transform: [{ translateY: slideY }] } },
         React.createElement(rn.View, { style: {
-          maxWidth: 960, overflow: 'hidden', borderRadius: 16,
+          maxWidth: 960, borderRadius: 16,
           backgroundColor: 'rgba(20,20,17,0.92)',
-          borderWidth: 1.5, borderColor: 'rgba(255,250,230,0.14)',
-          shadowColor: '#000000', shadowOpacity: 0.48, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } } },
+          borderWidth: 1, borderColor: 'rgba(255,250,230,0.16)' } },
           React.createElement(rn.View, { style: {
             flexDirection: 'row', alignItems: 'center',
             paddingLeft: 20, paddingRight: 26, paddingTop: 13, paddingBottom: 14 } },
@@ -9611,10 +9556,7 @@
               width: 4, height: Math.max(20, Math.round(tpx * 0.92)), borderRadius: 2,
               backgroundColor: accent, marginRight: 14 } }),
             React.createElement(rn.Text, { numberOfLines: 1, style: {
-              fontSize: tpx, fontWeight: '600', color: '#f5f3ec', letterSpacing: 0.2 } }, fx.text)),
-          React.createElement(A.View, { style: {
-            height: 3, backgroundColor: accent, opacity: 0.85,
-            transform: [{ scaleX: barX }] } }))));
+              fontSize: tpx, fontWeight: '600', color: '#f5f3ec', letterSpacing: 0.2 } }, fx.text)))));
     }
     if (!T.done['favourites message ready']) done('favourites message ready');
     return React.createElement(rn.View, { pointerEvents: 'none', style: FOLIO_SCREEN }, kids);
