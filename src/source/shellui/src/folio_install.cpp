@@ -24,7 +24,6 @@ later version. See LICENSE and NOTICE.  */
 #include "folio_storage.hpp"
 #include "folio_log.hpp"
 #include "external_symbols.hpp"
-#include "folio_update.hpp"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -952,8 +951,7 @@ std::string folio_theme_menu_json() {
   out += usb_off() ? "true" : "false";
   out += ",\"installing\":";
   out += g_menu_installing.load() ? "true" : "false";
-  out += ",\"list\":" + folio_themes_json() + ",\"tools\":" + folio_tools_json() +
-         ",\"update\":" + folio_update_json() + ",\"files\":[";
+  out += ",\"list\":" + folio_themes_json() + ",\"tools\":" + folio_tools_json() + ",\"files\":[";
   bool first = true;
   for (const Found &f : found_files()) {
     out += first ? "" : ",";

@@ -7765,7 +7765,7 @@
   globalThis.__folioThemeMenu = function (text) {
     try { T.themeMenu = JSON.parse(text); } catch (e) { log('theme menu: ' + e); }
   };
-  /* Folio > Themes / Quick settings / Updates / Tools / About, each a
+  /* Folio > Themes / Quick settings / Tools / About, each a
      submenu (Themes > Installed one more level down). false = the old
      single list with greyed headers, if the PS5 shows no submenu in a submenu. */
   var THEME_MENU_NESTED = true;
@@ -7793,59 +7793,6 @@
     it.subItems = subs;
     return it;
   }
-  /* something to look at in Updates: a new version, one waiting for a
-     restart, or one that crashed */
-  function updateNews(u) {
-    return !!(u && (u.rolledBack || u.restart || (u.available && !u.crashedBefore)));
-  }
-  function updateAgo(s) {
-    if (!(s >= 0)) return tx('agoNotYet');
-    if (s < 90) return tx('agoNow');
-    if (s < 5400) return tx('agoMin', { num: Math.round(s / 60) });
-    return tx('agoH', { num: Math.round(s / 3600) });
-  }
-  /* Options menu > Folio > Updates (pure) */
-  function updateItems(u, tools) {
-    var items = [], busy = u.state === 'checking' || u.state === 'downloading' || u.state === 'applying';
-    items.push(infoItem('folio-upd-ver', tx('uInstalled', { v: u.current || tools.version || '?' })));
-    if (u.rolledBack) {
-      items.push(infoItem('folio-upd-rb', '⚠ ' + (u.rolledBackTo ? tx('uCrashedBack', { v: u.rolledBack, w: u.rolledBackTo })
-                                                             : tx('uCrashedSafe', { v: u.rolledBack }))));
-      items.push(menuItem('folio-upd-retry', tx('uTry', { v: u.rolledBack }), 'foliothemes:upd?retry'));
-      var rep = menuItem('folio-upd-report', tools.busy === 'report' ? tx('uReporting') :
-                         tx(tools.usb ? 'uReportUsb' : 'uReportEd'),
-                         'foliothemes:tool?report');
-      if (tools.busy) rep.disabled = true;
-      items.push(rep);
-      items.push(menuItem('folio-upd-hide', tx('uHide'), 'foliothemes:upd?dismiss'));
-    }
-    if (u.state === 'downloading')
-      items.push(infoItem('folio-upd-dl', tx('uDownloading', { v: u.latest }) + (u.progress >= 0 ? ' ' + u.progress + '%' : '')));
-    else if (u.state === 'applying')
-      items.push(infoItem('folio-upd-ap', tx('uStarting', { v: u.latest })));
-    else if (u.restart)
-      items.push(infoItem('folio-upd-rs', tx('uRestart', { v: u.restartVersion }) +
-                          (u.restartPldmgr ? '' : ' ' + tx('uCopyElf'))));
-    else if (u.available && !u.rolledBack) {
-      items.push(infoItem('folio-upd-new', '❗ ' + tx('uNew', { v: u.latest }) + (u.crashedBefore ? ' ' + tx('uCrashedHere') : '')));
-      if (u.notes) items.push(infoItem('folio-upd-notes', u.notes.length > 90 ? u.notes.slice(0, 87) + '...' : u.notes));
-      var mb = u.size > 0 ? ' (' + (u.size / 1048576).toFixed(1) + ' MB)' : '';
-      items.push(menuItem('folio-upd-go', tx('uInstall') + mb, 'foliothemes:upd?install'));
-      if (u.loadLimit === 0 || u.loads >= u.loadLimit)
-        items.push(infoItem('folio-upd-rsn', u.loadLimit === 0 ? tx('uAfterRestartFw') : tx('uAfterRestartN', { num: u.loads })));
-    } else if (u.state !== 'error' && u.checkedAgo >= 0 && !u.rolledBack)
-      items.push(infoItem('folio-upd-ok', tx('uLatest')));
-    if (u.state === 'error' && u.error) items.push(infoItem('folio-upd-err', tx('uError', { v: u.error })));
-    var chk = menuItem('folio-upd-chk', u.state === 'checking' ? tx('uChecking') :
-                       tx('uCheck', { v: updateAgo(u.checkedAgo) }), 'foliothemes:upd?check');
-    if (busy) chk.disabled = true;
-    items.push(chk);
-    items.push(menuItem('folio-upd-auto', tx('uAuto') + ': ' + tx(u.auto === false ? 'off' : 'on'),
-                        'foliothemes:upd?' + (u.auto === false ? 'auto1' : 'auto0')));
-    return items;
-  }
-  T.updateItems = updateItems;
-  T.updateNews = updateNews;
   /* the menu's sections, [[id, label, items]] (pure: the harness checks it) */
   function themeMenuSections(d) {
     var off = !!(d.off || d.usbOff), list = (d.list && d.list.themes) || [], active = d.list && d.list.active;
@@ -7895,9 +7842,6 @@
       });
       out.push(['folio-quick', '⚡ ' + tx('mQuick'), quick]);
     }
-    /* Updates: Folio itself from GitHub (folio_update.cpp) */
-    var u = d.update || {};
-    out.push(['folio-upd', '⬇ ' + tx('mUpdates') + (updateNews(u) ? '  ❗' : ''), updateItems(u, tools)]);
     /* Tools */
     var t = [];
     t.push(infoItem('folio-t-ed', tools.ip ? tx('tEditor', { v: 'http://' + tools.ip + ':' + (tools.port || 4444) }) : tx('tNoNet')));
@@ -7936,7 +7880,7 @@
     try { console.log('THEME-THEMES'); } catch (e) {}
     if (!T.themeMenu) T.themeMenu = last;
     var d = T.themeMenu, subs = [];
-    var top = subMenu('folio-themes', '🎨 Folio' + (d && updateNews(d.update) ? '  ❗' : ''), subs);
+    var top = subMenu('folio-themes', '🎨 Folio', subs);
     if (!d) {
       subs.push(menuItem('folio-th-none', tx('mNoAnswer'), 'foliothemes:none'));
       return top;
@@ -7964,8 +7908,7 @@
     var cmd = m[1] === 'use' ? 'THEME-THEMEUSE ' + m[2] : m[1] === 'off' ? 'THEME-THEMEOFF' :
               m[1] === 'file' ? 'THEME-THEMEFILE ' + m[2] :
               q ? 'THEME-QSET ' + q[1] + ' ' + q[2] :
-              m[1] === 'tool' && /^\w+$/.test(m[2]) ? 'THEME-TOOL ' + m[2] :
-              m[1] === 'upd' && /^\w+$/.test(m[2]) ? 'THEME-UPDATE ' + m[2] : '';
+              m[1] === 'tool' && /^\w+$/.test(m[2]) ? 'THEME-TOOL ' + m[2] : '';
     if (cmd) try { console.log(cmd); } catch (e) {}
   }
   /* ---- About: a card in the Home front layer. The version line shows the

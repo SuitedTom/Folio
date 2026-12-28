@@ -93,10 +93,6 @@ set(FOLIO_SGDB_CA_BUNDLE "${FOLIO_CURL_ROOT}/etc/ca-bundle.crt")
 set_source_files_properties(src/folio_sgdb.cpp PROPERTIES
   COMPILE_OPTIONS "-isystem${FOLIO_CURL_ROOT}/include"
   OBJECT_DEPENDS "${FOLIO_SGDB_CA_BUNDLE}")
-# Folio' own updates (folio_update.cpp): OpenSSL for SHA-256 and the
-# Ed25519 signature of update/latest.json
-set_source_files_properties(src/folio_update.cpp PROPERTIES
-  COMPILE_OPTIONS "-isystem${FOLIO_CURL_ROOT}/include")
 target_compile_definitions(folio_shellui PRIVATE CURL_STATICLIB FOLIO_SGDB_CA_BUNDLE="${FOLIO_SGDB_CA_BUNDLE}")
 target_link_libraries(folio_shellui PUBLIC
   "${FOLIO_CURL_ROOT}/lib/libcurl.a" "${FOLIO_CURL_ROOT}/lib/libpsl.a" "${FOLIO_CURL_ROOT}/lib/libssl.a"

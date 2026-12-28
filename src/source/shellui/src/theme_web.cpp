@@ -19,7 +19,6 @@ later version. See LICENSE and NOTICE.  */
 #include "folio_sgdb.hpp"
 #include "folio_mosaic.hpp"
 #include "folio_storage.hpp"
-#include "folio_update.hpp"
 #include "folio_sysicons.hpp"
 
 #include <algorithm>
@@ -1247,16 +1246,6 @@ void handle(int fd) {
     asset_send(fd, *job);
     delete job;
     return;
-  }
-  /* Folio' own update (folio_update.cpp): GET = the state, POST
-     ?do=check|install|retry|dismiss|auto1|auto0 */
-  if (path == "/update") {
-    if (method == "POST") {
-      const std::string err = folio_update_cmd(query_value(query, "do"));
-      if (!err.empty())
-        return reply(fd, 409, "Conflict", "text/plain", err);
-    }
-    return reply(fd, 200, "OK", "application/json", folio_update_json());
   }
   if (method == "GET" && path == "/sysinfo")
     return reply(fd, 200, "OK", "application/json", folio_sysinfo_json());

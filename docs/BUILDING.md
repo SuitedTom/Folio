@@ -8,7 +8,6 @@ src/source/folio/      the Folio.elf payload (injector + watcher)
 src/source/shellui/    the module injected into ShellUI
 src/source/libonion_*, libNineS/   OnionHEN libraries Folio uses
 scripts/build_folio.sh            builds the ELF
-scripts/make_update_manifest.py   signs an update
 ```
 
 ## Requirements
@@ -49,19 +48,7 @@ The harness prints what the theme applied and `"errors": 0` when nothing failed.
 
 The workflow sets them: version `0.1.<run number>`, build `452 + run number`. Local builds use the values in `src/source/shellui/include/folio_brand.hpp`.
 
-## Release and signed update (Android, Termux)
+## Release
 
-1. GitHub > Actions > Build Folio > Run workflow, tick **Publish a GitHub release**. Note the version (`0.1.N`) under Releases.
-2. In Termux (replace `0.1.N`):
-
-```bash
-pkg install python openssl-tool curl
-curl -LO https://github.com/SuitedTom/Folio/releases/download/v0.1.N/Folio.elf
-curl -LO https://raw.githubusercontent.com/SuitedTom/Folio/main/scripts/make_update_manifest.py
-python make_update_manifest.py --elf Folio.elf --version 0.1.N --key ~/update_ed25519.pem --notes "What changed" --out latest.json
-cat latest.json
-```
-
-3. Copy the printed text into `update/latest.json` on GitHub (first time: Add file > Create new file, name it `update/latest.json`; later: edit it). Commit.
-
-Never upload the `.pem` file.
+1. GitHub > Actions > Build Folio > Run workflow, tick **Publish a GitHub release**.
+2. Users download `Folio.elf` from [Releases](https://github.com/SuitedTom/Folio/releases) and send it to port 9021. Rebooting first is safest. Folders stay, since they are saved in `/data/Folio/`.

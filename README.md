@@ -20,7 +20,7 @@ Build: see [docs/BUILDING.md](docs/BUILDING.md), or run the GitHub Actions workf
 
 ## Updates
 
-Folio checks `update/latest.json` in this repo and installs signed releases (Options > Folio > Updates). See [docs/BUILDING.md](docs/BUILDING.md).
+Download the latest `Folio.elf` from [Releases](https://github.com/SuitedTom/Folio/releases) and send it to the ELF loader (port 9021). Rebooting first is safest. Your folders and settings stay because they are saved in `/data/Folio/`.
 
 ## License
 

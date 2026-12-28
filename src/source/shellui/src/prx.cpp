@@ -35,7 +35,6 @@ along with this program; see the file COPYING. If not, see
 #include "toolbox_i18n.hpp"
 #include "ucred.h"
 #include "webserver.hpp"
-#include "folio_update.hpp"
 
 #include <onion/notify.h>
 #include <onion/proc_query.h>
@@ -1291,7 +1290,6 @@ int folio_main(pid_t pid, uint64_t old_authid, const OrbisKernelSwVersion &sw) {
   folio_boot_fine("font probe");
   folio_boot("font hooks");
   theme_web_start();
-  folio_update_start();
 #if FOLIO_CRASH_TEST
   {
     pthread_t crash;
