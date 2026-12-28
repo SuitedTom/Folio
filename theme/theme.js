@@ -9628,7 +9628,7 @@
     var React = T.React, rn = T.rn, A = rn.Animated;
     var tick = React.useState(0)[1];
     var p = React.useRef(null);
-    if (!p.current) p.current = new A.Value(1);
+    if (!p.current) p.current = { op: new A.Value(0), y: new A.Value(18), n: 0 };
     React.useEffect(function () {
       var f = function () { tick(function (n) { return n + 1; }); };
       favFxListeners.push(f);
@@ -9638,49 +9638,62 @@
       };
     }, []);
     var fx = T.favFx, n = fx ? fx.n : 0;
-    var live = !!fx && (!fx.played || p.current.__folioN === n);
+    var live = !!fx && (!fx.played || p.current.n === n);
     React.useEffect(function () {
       if (!fx || fx.played) return;
       fx.played = true;
-      p.current.__folioN = n;
-      var anim = null;
+      p.current.n = n;
+      var anims = [], outTimer = null, hideTimer = null;
       try {
-        p.current.setValue(0);
-        anim = A.timing(p.current, { toValue: 1, duration: FAV_MS, useNativeDriver: true,
-                                     easing: function (t) { return t; }, isInteraction: false });
-        anim.start();
+        p.current.op.setValue(0);
+        p.current.y.setValue(18);
+        var fadeIn = A.timing(p.current.op, { toValue: 1, duration: 180, useNativeDriver: true, easing: easeOut, isInteraction: false });
+        var slideIn = A.timing(p.current.y, { toValue: 0, duration: 180, useNativeDriver: true, easing: easeOut, isInteraction: false });
+        anims.push(fadeIn, slideIn);
+        fadeIn.start();
+        slideIn.start();
+        outTimer = setTimeout(function () {
+          try {
+            var fadeOut = A.timing(p.current.op, { toValue: 0, duration: 240, useNativeDriver: true, easing: easeOut, isInteraction: false });
+            var slideOut = A.timing(p.current.y, { toValue: 10, duration: 240, useNativeDriver: true, easing: easeOut, isInteraction: false });
+            anims.push(fadeOut, slideOut);
+            fadeOut.start();
+            slideOut.start();
+          } catch (e) {}
+        }, Math.max(400, FAV_MS - 420));
+        hideTimer = setTimeout(function () {
+          if (T.favFx && T.favFx.n === n) {
+            p.current.n = -1;
+            tick(function (c) { return c + 1; });
+          }
+        }, FAV_MS);
         log('message: ' + fx.text);
       } catch (e) { log('message: ' + e); }
-      return function () { try { if (anim) anim.stop(); } catch (e) {} };
+      return function () {
+        if (outTimer) clearTimeout(outTimer);
+        if (hideTimer) clearTimeout(hideTimer);
+        anims.forEach(function (a) { try { if (a) a.stop(); } catch (e) {} });
+      };
     }, [n]);
-    if (!live) return null;
-    var v = p.current, kids = [];
-    var ip = function (inR, outR) { return v.interpolate({ inputRange: inR, outputRange: outR, extrapolate: 'clamp' }); };
-    if (fx.text) {
-      var tpx = fontSize(26) || 26;
-      var accent = toastToneOf(fx.text, fx.tone);
-      /* Keep toast props minimal for PS5 RNPS (no shadow*, overflow hidden,
-         non-integer borderWidth, or nested scaleX inside a transformed view). */
-      var opacity = ip([0, 0.06, 0.13, 0.84, 0.94, 1], [0, 0.65, 1, 1, 0.35, 0]);
-      var slideY  = ip([0, 0.06, 0.13, 0.84, 1], [24, 6, 0, 0, 12]);
-      kids.push(React.createElement(A.View, { key: 'label', style: {
-        position: 'absolute', left: 0, right: 0, bottom: 72, alignItems: 'center',
-        opacity: opacity, transform: [{ translateY: slideY }] } },
+    if (!live || !fx.text) return null;
+    var tpx = fontSize(24) || 24;
+    var accent = toastToneOf(fx.text, fx.tone);
+    /* Only proven PS5 RNPS props here (no shadow*, overflow hidden, maxWidth,
+       letterSpacing, borderWidth, or numeric fontWeight like '600'). */
+    var pill = React.createElement(A.View, { key: 'label', style: {
+      position: 'absolute', left: 0, right: 0, bottom: 72, alignItems: 'center',
+      opacity: p.current.op, transform: [{ translateY: p.current.y }] } },
+      React.createElement(rn.View, { style: {
+        borderRadius: 16, backgroundColor: 'rgba(20,20,17,0.92)',
+        flexDirection: 'row', alignItems: 'center',
+        paddingLeft: 20, paddingRight: 26, paddingTop: 13, paddingBottom: 14 } },
         React.createElement(rn.View, { style: {
-          maxWidth: 960, borderRadius: 16,
-          backgroundColor: 'rgba(20,20,17,0.92)',
-          borderWidth: 1, borderColor: 'rgba(255,250,230,0.16)' } },
-          React.createElement(rn.View, { style: {
-            flexDirection: 'row', alignItems: 'center',
-            paddingLeft: 20, paddingRight: 26, paddingTop: 13, paddingBottom: 14 } },
-            React.createElement(rn.View, { style: {
-              width: 4, height: Math.max(20, Math.round(tpx * 0.92)), borderRadius: 2,
-              backgroundColor: accent, marginRight: 14 } }),
-            React.createElement(rn.Text, { numberOfLines: 1, style: {
-              fontSize: tpx, fontWeight: '600', color: '#f5f3ec', letterSpacing: 0.2 } }, fx.text)))));
-    }
+          width: 4, height: Math.max(20, Math.round(tpx * 0.92)), borderRadius: 2,
+          backgroundColor: accent, marginRight: 14 } }),
+        React.createElement(rn.Text, { numberOfLines: 1, style: {
+          fontSize: tpx, fontWeight: 'bold', color: '#f5f3ec' } }, fx.text)));
     if (!T.done['favourites message ready']) done('favourites message ready');
-    return React.createElement(rn.View, { pointerEvents: 'none', style: FOLIO_SCREEN }, kids);
+    return React.createElement(rn.View, { pointerEvents: 'none', style: FOLIO_SCREEN }, [pill]);
   }
   /* animToast: the folder menu's message. A change that reloads the
      Home goes over as data 'folio-toast' (like folio-select) and the new Home shows
