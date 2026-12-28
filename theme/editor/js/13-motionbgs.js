@@ -299,10 +299,9 @@
       card.className = 'fold-card';
       card.innerHTML = '<div class="fold-head"><input class="nm" maxlength="40"><span class="cnt"></span>' +
         '<input class="pos" type="number" min="0" max="99" title="Position in the row, 0 = first">' +
-        '<select class="btn"></select><button title="Delete folder">Delete</button></div>' +
-        '<div class="fold-head fold-look"><span class="cnt">Folder colour</span><input class="fc" type="color" ' +
-        'title="Background colour of this folder (mosaic)">' +
-        '<span class="cnt">Opacity</span><input class="fa" type="range" min="0" max="1" step="0.05">' +
+        '<span class="fsel-slot"></span><button class="fdel" title="Delete folder">Delete</button></div>' +
+        '<div class="fold-head fold-look"><span class="cnt">Folder colour</span><span class="fc-slot"></span>' +
+        '<span class="cnt">Opacity</span><span class="fa-slot" style="display:inline-flex;align-items:center;gap:6px;min-width:110px"></span>' +
         '<span class="cnt fav"></span><button class="fu" title="Use an image of yours as the folder icon">Upload image…</button>' +
         '<input class="ff" type="file" accept=".png,image/png" style="display:none"></div>';
       card.querySelector('.cnt').textContent = f.ids.length + (f.ids.length === 1 ? ' game' : ' games');
@@ -315,20 +314,28 @@
         l[i].pos = isNaN(v) ? null : Math.max(0, v);
         foldSave(l);
       };
-      var fc = card.querySelector('.fc'), fa = card.querySelector('.fa'), fav = card.querySelector('.fav');
-      fc.value = f.color || foldField('foldersColor') || '#24345a';
-      fa.value = foldAlpha(f);
-      fav.textContent = Math.round(fa.value * 100) + '%';
-      [fc, fa].forEach(function (el) { el.onclick = function (ev) { ev.stopPropagation(); }; });
-      fa.oninput = function () { fav.textContent = Math.round(fa.value * 100) + '%'; };
       var look = function (k, v) {
         var l = foldParse(foldValue());
         l[i][k] = v;
         if (!foldIsAuto(l[i])) l[i].icon = 'auto';
         foldSave(l);
       };
-      fc.onchange = function () { look('color', fc.value); };
-      fa.onchange = function () { look('alpha', parseFloat(fa.value)); };
+      var fav = card.querySelector('.fav');
+      var fc = uiColourHybrid({
+        value: f.color || foldField('foldersColor') || '#24345a',
+        compact: true, stopClick: true, title: 'Background colour of this folder (mosaic)',
+        onChange: function (out) { if (out) look('color', out); }
+      });
+      card.querySelector('.fc-slot').appendChild(fc);
+      var fa = uiSlider({
+        min: 0, max: 1, step: 0.05, value: foldAlpha(f), ariaLabel: 'Folder opacity',
+        onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
+        onChange: function (v) { look('alpha', parseFloat(v)); }
+      });
+      fa.onclick = function (ev) { ev.stopPropagation(); };
+      fa.style.width = '88px';
+      card.querySelector('.fa-slot').appendChild(fa);
+      fav.textContent = Math.round(Number(fa.value) * 100) + '%';
       var fu = card.querySelector('.fu'), ff = card.querySelector('.ff');
       fu.onclick = function (ev) { ev.stopPropagation(); ff.click(); };
       ff.onchange = function () {
@@ -348,21 +355,20 @@
       name.value = f.name;
       name.onclick = function (ev) { ev.stopPropagation(); };
       name.onchange = function () { var l = foldParse(foldValue()); l[i].name = name.value; foldSave(l); };
-      var sel = card.querySelector('select');
       var own = foldBgs.filter(function (n) { return !/^zt_folder_/.test(n); });
-      ['auto', ''].concat(own).forEach(function (n) {
-        var o = document.createElement('option');
-        o.value = n; o.textContent = n === 'auto' ? 'Icon: mosaic' : n || 'Icon: first game';
-        sel.appendChild(o);
+      var fOpts = ['auto', ''].concat(own).map(function (n) {
+        return [n, n === 'auto' ? 'Icon: mosaic' : n || 'Icon: first game'];
       });
-      if (f.icon && !foldIsAuto(f) && own.indexOf(f.icon) < 0) {
-        var o2 = document.createElement('option'); o2.value = f.icon; o2.textContent = f.icon; sel.appendChild(o2);
-      }
-      sel.value = foldIsAuto(f) ? 'auto' : f.icon;
-      sel.title = 'Folder icon (.png uploaded as a background image)';
+      if (f.icon && !foldIsAuto(f) && own.indexOf(f.icon) < 0) fOpts.push([f.icon, f.icon]);
+      var sel = uiSelect({
+        options: fOpts, value: foldIsAuto(f) ? 'auto' : f.icon, compact: true,
+        title: 'Folder icon (.png uploaded as a background image)',
+        ariaLabel: 'Folder icon',
+        onChange: function (val) { var l = foldParse(foldValue()); l[i].icon = val; foldSave(l); }
+      });
       sel.onclick = function (ev) { ev.stopPropagation(); };
-      sel.onchange = function () { var l = foldParse(foldValue()); l[i].icon = sel.value; foldSave(l); };
-      var del = card.querySelector('button');
+      card.querySelector('.fsel-slot').appendChild(sel);
+      var del = card.querySelector('button.fdel');
       del.onclick = function (ev) { ev.stopPropagation(); var l = foldParse(foldValue()); l.splice(i, 1); foldSave(l); };
       var games = document.createElement('div');
       games.className = 'fold-games';

@@ -150,15 +150,13 @@
       '<b>/data/Folio/Logs/</b> (FTP or USB). Debug mode is never saved in a theme.</p>';
     var row = document.createElement('div');
     row.className = 'row';
-    var sw = document.createElement('label');
-    sw.className = 'switch';
-    sw.innerHTML = '<input type="checkbox"><span></span>';
-    var on = sw.firstChild;
-    on.checked = !!info.debug;
+    var sw = uiToggle({
+      checked: !!info.debug,
+      ariaLabel: 'Debug mode',
+      onChange: function (v) { setDebug(v, v); }
+    });
     var lab = document.createElement('b');
     lab.textContent = info.debug ? 'Debug mode is on' : 'Debug mode';
-    /* debug mode also maps Settings and Trophies (no separate switch) */
-    on.onchange = function () { setDebug(on.checked, on.checked); };
     row.appendChild(sw); row.appendChild(lab);
     dsec.appendChild(row);
     top.appendChild(dsec);

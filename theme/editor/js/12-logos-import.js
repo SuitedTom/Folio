@@ -177,26 +177,23 @@
       var sr = document.createElement('div'); sr.className = 'row';
       var sl = document.createElement('span'); sl.className = 'tip'; sl.style.margin = '0';
       sl.textContent = 'Make frames in between';
-      var sel = document.createElement('select');
-      sel.id = 'impSmooth';
-      [['motion', 'Yes — follow the movement'], ['blend', 'Yes — cross-fade only'], ['off', 'No — keep the original frames']].forEach(function (x) {
-        var op = document.createElement('option'); op.value = x[0]; op.textContent = x[1];
-        if (x[0] === smoothMode) op.selected = true;
-        sel.appendChild(op);
+      var sel = uiSelect({
+        id: 'impSmooth', compact: true, value: smoothMode, searchable: false,
+        title: 'Animated pictures often have 8-15 frames a second. Motion measures how things move and makes the frames in between (on this PC), so the MP4 has ' +
+          SMOOTH_FPS + ' fps; the PS5 only plays it. Cross-fade only mixes the two frames. The choice is remembered for the next download.',
+        options: [['motion', 'Yes — follow the movement'], ['blend', 'Yes — cross-fade only'], ['off', 'No — keep the original frames']],
+        onChange: function (val) {
+          smoothMode = val;
+          try { localStorage.setItem('zt.smooth', smoothMode); } catch (e) {}
+          stText();
+        }
       });
       var st = document.createElement('span'); st.className = 'tip'; st.style.margin = '0';
       var stText = function () {
         st.textContent = fps.toFixed(1) + ' fps → ' + (smoothUsed(m) ? SMOOTH_FPS + ' fps in the MP4' :
           smoothMode === 'off' ? 'as it is' : 'already smooth, kept as it is');
       };
-      sel.onchange = function () {
-        smoothMode = sel.value;
-        try { localStorage.setItem('zt.smooth', smoothMode); } catch (e) {}
-        stText();
-      };
       stText();
-      sel.title = 'Animated pictures often have 8-15 frames a second. Motion measures how things move and makes the frames in between (on this PC), so the MP4 has ' +
-        SMOOTH_FPS + ' fps; the PS5 only plays it. Cross-fade only mixes the two frames. The choice is remembered for the next download.';
       sr.appendChild(sl); sr.appendChild(sel); sr.appendChild(st);
       box.appendChild(sr);
     }

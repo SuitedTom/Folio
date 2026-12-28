@@ -174,56 +174,115 @@
     view.innerHTML = '';
     var q = (filter || '').trim().toLowerCase(), shown = 0;
     list.forEach(function (g) {
+      var secTitle = SECTION_EN[g.name] || g.name;
       var fields = g.fields.filter(function (f) {
-        if (f.head) return !q;
+        if (f.head) return !q && !onlyModified;
         if (RGB_FOLDED.test(f.key) || f.key === 'avatarCrop') return false;
-        return !q ||(f.key + ' ' + labelOf(f.key) + ' ' + hintOf(f)).toLowerCase().indexOf(q) >= 0;
+        if (onlyModified && !isFieldModified(f)) return false;
+        return !q || fieldMatchesQuery(f, q, secTitle, '');
       });
       if (!fields.length) return;
       var sec = document.createElement('section');
       sec.className = 'section rows' + (g.cls ? ' ' + g.cls : '');
       sec.innerHTML = '<h2></h2>';
-      sec.querySelector('h2').textContent = SECTION_EN[g.name] || g.name;
-      /* 'hideall' group: a switch in the title turns every switch of the
+      sec.querySelector('h2').textContent = secTitle;
+      /* 'hideall' group: a custom switch in the title turns every switch of the
          group on or off (on when all are on) */
-      if (/\bhideall\b/.test(g.cls || '') && !q) {
+      if (/\bhideall\b/.test(g.cls || '') && !q && !onlyModified) {
         var bools = fields.filter(function (f) { return f.value === 'true' || f.value === 'false'; });
-        var allSw = document.createElement('label');
-        allSw.className = 'switch allsw';
-        allSw.title = 'Hide all of them (off = show all)';
-        allSw.innerHTML = '<input type="checkbox"><span></span>';
-        var allCb = allSw.querySelector('input');
-        allCb.checked = bools.length > 0 && bools.every(function (f) { return f.value === 'true'; });
-        allCb.onchange = function () {
-          var v = allCb.checked ? 'true' : 'false';
-          bools.forEach(function (f) { setField(f.key, v); });
-          renderTabs();
-        };
+        var allSw = uiToggle({
+          className: 'allsw',
+          title: 'Hide all of them (off = show all)',
+          ariaLabel: 'Hide all',
+          checked: bools.length > 0 && bools.every(function (f) { return f.value === 'true'; }),
+          onChange: function (v) {
+            var val = v ? 'true' : 'false';
+            bools.forEach(function (f) { setField(f.key, val); });
+            renderTabs();
+          }
+        });
         var h2 = sec.querySelector('h2');
         h2.insertAdjacentHTML('beforeend', '<small class="allsw-txt">Hide all</small>');
         h2.appendChild(allSw);
       }
       /* the top icons: a row of icons, each opens its own options */
-      if (g.name === 'top icons' && !q) {
+      if (g.name === 'top icons' && !q && !onlyModified) {
         shown += iconStrip(sec, fields, list);
         view.appendChild(sec);
         return;
       }
       /* free boxes and icons: a button each, it opens its own options */
-      if ((g.name === 'boxes' || g.name === 'decorations') && !q) {
+      if ((g.name === 'boxes' || g.name === 'decorations') && !q && !onlyModified) {
         shown += iconStrip(sec, fields, list, g.name === 'boxes' ? BOX_GROUPS : DECO_GROUPS, 'Other');
         view.appendChild(sec);
         return;
       }
+      var hasHeads = fields.some(function (f) { return f.head; });
+      var basicFields = [], advFields = [];
+      if (!q && !onlyModified && ADV && !hasHeads) {
+        fields.forEach(function (f) {
+          if (isAdvanced(f.key)) advFields.push(f); else basicFields.push(f);
+        });
+      }
+      var useAdvFold = advFields.length > 0 && basicFields.length > 0;
       var grid = document.createElement('div');
       grid.className = 'grid';
-      fields.forEach(function (f) {
+      (useAdvFold ? basicFields : fields).forEach(function (f) {
         if (f.head) { var hh = document.createElement('h4'); hh.className = 'grouphead'; hh.textContent = f.head; grid.appendChild(hh); return; }
         grid.appendChild(card(f)); shown++;
       });
       sec.appendChild(grid);
+      if (useAdvFold) {
+        var modAdv = advFields.filter(isFieldModified).length;
+        var wrap = document.createElement('div');
+        wrap.className = 'adv-group';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'adv-group-btn';
+        btn.setAttribute('aria-expanded', modAdv > 0 ? 'true' : 'false');
+        btn.innerHTML = '<span>Advanced options</span><span style="display:inline-flex;align-items:center;gap:8px">' +
+          '<span class="adv-cnt">' + advFields.length + (modAdv ? ' · ' + modAdv + ' modified' : '') + '</span>' + UI_CHEV + '</span>';
+        var body = document.createElement('div');
+        body.className = 'adv-group-body';
+        body.hidden = modAdv === 0;
+        var agrid = document.createElement('div');
+        agrid.className = 'grid';
+        advFields.forEach(function (f) { agrid.appendChild(card(f)); shown++; });
+        body.appendChild(agrid);
+        btn.onclick = function () {
+          var open = btn.getAttribute('aria-expanded') === 'true';
+          btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+          body.hidden = open;
+        };
+        wrap.appendChild(btn);
+        wrap.appendChild(body);
+        sec.appendChild(wrap);
+      }
       view.appendChild(sec);
     });
-    if (!shown) view.innerHTML = '<p class="empty">' + (q ? 'No field matches “' + html(filter) + '”.' : 'No fields here.') + '</p>';
+    if (!shown) {
+      var emp = document.createElement('div');
+      emp.className = 'empty';
+      if (onlyModified) {
+        emp.innerHTML = '<p style="margin:0 0 12px">No modified settings here yet.</p>';
+        var clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'ui-chip';
+        clr.textContent = 'Show all settings';
+        clr.onclick = function () { onlyModified = false; renderTabs(); };
+        emp.appendChild(clr);
+      } else if (q) {
+        emp.innerHTML = '<p style="margin:0 0 12px">No setting matches “' + html(filter) + '”.</p>';
+        var clr2 = document.createElement('button');
+        clr2.type = 'button';
+        clr2.className = 'ui-chip';
+        clr2.textContent = 'Clear search';
+        clr2.onclick = function () { query = ''; renderTabs(); };
+        emp.appendChild(clr2);
+      } else {
+        emp.textContent = 'No fields here.';
+      }
+      view.appendChild(emp);
+    }
     applyDepends();
   }

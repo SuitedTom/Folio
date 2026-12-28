@@ -253,11 +253,9 @@
       'Press <b>Apply</b> to send it to the PS5.</p><div class="row"><button id="fnew">+ New folder</button>' +
       '<span class="fold-seg" id="fspace"><button data-s="game">Games</button><button data-s="media">Media</button></span>' +
       '<button id="frefresh">Refresh games</button><input id="fsearch" class="fold-search" type="search" ' +
-      'placeholder="Search games…"><label class="btn" title="Background colour of the folder icons">Folder colour ' +
-      '<input id="fcolor" type="color" style="width:34px;height:22px;border:0;background:none;vertical-align:middle"></label>' +
-      '<label class="btn" title="Opacity of the folder icons that have no opacity of their own">Opacity ' +
-      '<input id="falpha" type="range" min="0" max="1" step="0.05" style="width:90px;vertical-align:middle"> ' +
-      '<span id="falphav"></span></label>' +
+      'placeholder="Search games…"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour </span>' +
+      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity ' +
+      '<span id="falphav"></span></span>' +
       '<button id="fremake" title="Make the mosaic icons again">Remake icons</button></div><div class="fold-wrap"><div class="fold-box" id="fgames"></div>' +
       '<div id="ffolders"></div></div></section>');
     document.getElementById('fnew').onclick = function () {
@@ -275,14 +273,22 @@
     var fs = document.getElementById('fsearch');
     fs.value = foldQuery;
     fs.oninput = function () { foldQuery = fs.value; foldPage = 0; drawFolders(); };
-    var fc = document.getElementById('fcolor');
-    fc.value = /^#[0-9a-f]{6}$/i.test(foldField('foldersColor')) ? foldField('foldersColor') : '#24345a';
-    fc.onchange = function () { setField('foldersColor', jsString(fc.value)); foldSave(foldParse(foldValue())); };
-    var fa = document.getElementById('falpha'), fav = document.getElementById('falphav');
-    fa.value = foldAlphaDef();
-    fav.textContent = Math.round(fa.value * 100) + '%';
-    fa.oninput = function () { fav.textContent = Math.round(fa.value * 100) + '%'; };
-    fa.onchange = function () { setField('foldersAlpha', String(parseFloat(fa.value))); foldSave(foldParse(foldValue())); };
+    var fcWrap = document.getElementById('fcolorwrap');
+    var fcVal = /^#[0-9a-f]{6}$/i.test(foldField('foldersColor')) ? foldField('foldersColor') : '#24345a';
+    fcWrap.appendChild(uiColourHybrid({
+      id: 'fcolor', value: fcVal, compact: true,
+      onChange: function (out) { if (out) { setField('foldersColor', jsString(out)); foldSave(foldParse(foldValue())); } }
+    }));
+    var faWrap = document.getElementById('falphawrap'), fav = document.getElementById('falphav');
+    var fa = uiSlider({
+      id: 'falpha', min: 0, max: 1, step: 0.05, value: foldAlphaDef(),
+      ariaLabel: 'Folder opacity',
+      onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
+      onChange: function (v) { setField('foldersAlpha', String(parseFloat(v))); foldSave(foldParse(foldValue())); }
+    });
+    fa.style.width = '90px'; fa.style.verticalAlign = 'middle';
+    faWrap.insertBefore(fa, fav);
+    fav.textContent = Math.round(Number(fa.value) * 100) + '%';
     document.getElementById('fremake').onclick = function () { foldSave(foldParse(foldValue())); };
     if (foldValue() === null) {
       document.getElementById('ffolders').innerHTML = '<p class="empty">This theme.js has no "folders" field (old version).</p>';

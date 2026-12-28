@@ -17,7 +17,12 @@
   <span id="fwinfo" title="PS5 firmware and Folio version"></span>
   <span id="status"><span id="statusTxt">loading…</span><i id="stBar"></i></span>
   <span class="sep"></span>
-  <label class="btn advsw" title="Show all advanced settings"><input type="checkbox" id="advSwitch"><span class="advtxt">Advanced</span></label>
+  <button type="button" id="btnQuickSearch" class="ui-kbtn" title="Search every setting (Ctrl+K)" aria-label="Search settings">
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.8"/><path d="M13.5 13.5L17.5 17.5"/></svg>
+    <span class="ui-kbtn-txt">Search…</span>
+    <span class="kbd">Ctrl K</span>
+  </button>
+  <label class="ui-toggle advsw" title="Show all advanced settings"><span class="advtxt">Advanced</span><input type="checkbox" id="advSwitch" role="switch"><span class="ui-toggle-track"></span></label>
   <div id="themesWrap">
     <button id="btnThemes" title="Switch, create, rename or delete themes">Theme: <b id="themeNow">…</b> ▾</button>
     <div id="themesPanel"></div>

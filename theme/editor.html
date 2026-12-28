@@ -6,6 +6,323 @@
 <title>Folio Editor (based on ZhiThemes by Zhi)</title>
 <link rel="icon" id="favicon" type="image/webp" href="data:,">
 <style>
+  /* ---- Folio custom UI kit ---- */
+  :root {
+    --ui-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 250, 230, .06);
+    --ui-pop-bg: #1e1d18;
+    --ui-ctrl-bg: #161511;
+    --ui-ctrl-hover: #26251e;
+    --ui-ring: rgba(242, 207, 58, .35);
+  }
+
+  /* Custom Select / Searchable Combobox */
+  .ui-select { position: relative; display: inline-flex; flex: 1; min-width: 110px; max-width: 100%; }
+  .ui-select.compact { flex: 0 1 auto; min-width: 96px; }
+  .ui-sel-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; min-width: 0; padding: 7px 10px 7px 11px;
+    background: var(--ui-ctrl-bg); color: var(--text);
+    border: 1px solid var(--line2); border-radius: 9px;
+    font: inherit; font-size: 13px; font-weight: 500; text-align: left;
+    cursor: pointer; transition: border-color .14s, background .14s, box-shadow .14s;
+  }
+  .ui-sel-btn:hover { background: var(--ui-ctrl-hover); border-color: rgba(255, 250, 230, .24); }
+  .ui-sel-btn:focus-visible, .ui-select.open .ui-sel-btn {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-ring);
+  }
+  .ui-sel-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .ui-sel-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ui-sel-label.placeholder { color: var(--dim); }
+  .ui-sel-chev { width: 14px; height: 14px; flex: none; color: var(--muted); transition: transform .16s ease, color .14s; }
+  .ui-select.open .ui-sel-chev { transform: rotate(180deg); color: var(--accent); }
+
+  .ui-sel-pop {
+    position: fixed; z-index: 1200; min-width: 180px; max-width: min(380px, calc(100vw - 20px));
+    background: var(--ui-pop-bg); border: 1px solid var(--line2); border-radius: 11px;
+    box-shadow: var(--ui-shadow); overflow: hidden;
+    display: flex; flex-direction: column;
+    opacity: 0; transform: translateY(-4px) scale(.985);
+    animation: uiPopIn .14s cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  .ui-sel-pop.above { transform: translateY(4px) scale(.985); }
+  @keyframes uiPopIn { to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  .ui-sel-search-wrap { padding: 8px 8px 6px; border-bottom: 1px solid var(--line); background: rgba(0, 0, 0, .14); }
+  .ui-sel-search {
+    width: 100%; padding: 6px 9px; border-radius: 7px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--line2);
+    font: inherit; font-size: 12.5px; outline: none;
+  }
+  .ui-sel-search:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ui-ring); }
+  .ui-sel-search::placeholder { color: var(--dim); }
+
+  .ui-sel-list { max-height: 260px; overflow-y: auto; padding: 5px; scrollbar-width: thin; }
+  .ui-sel-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--text);
+    cursor: pointer; user-select: none; line-height: 1.3;
+    transition: background .08s, color .08s;
+  }
+  .ui-sel-opt:hover, .ui-sel-opt.active { background: rgba(255, 250, 230, .08); }
+  .ui-sel-opt.selected { color: var(--accent); background: rgba(242, 207, 58, .12); font-weight: 500; }
+  .ui-sel-opt.selected.active { background: rgba(242, 207, 58, .2); }
+  .ui-sel-opt-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ui-sel-check { width: 14px; height: 14px; flex: none; color: var(--accent); opacity: 0; }
+  .ui-sel-opt.selected .ui-sel-check { opacity: 1; }
+  .ui-sel-empty { padding: 14px 12px; font-size: 12.5px; color: var(--dim); text-align: center; }
+
+  /* Custom Switch / Toggle */
+  .ui-toggle {
+    position: relative; display: inline-flex; align-items: center; gap: 8px;
+    cursor: pointer; user-select: none; flex: none;
+  }
+  .ui-toggle input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+  .ui-toggle-track {
+    position: relative; width: 40px; height: 22px; flex: none;
+    background: #2e2c23; border: 1px solid var(--line2); border-radius: 12px;
+    transition: background .16s ease, border-color .16s ease, box-shadow .14s;
+  }
+  .ui-toggle-track::after {
+    content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px;
+    background: #d8d3c2; border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    transition: transform .16s cubic-bezier(.34, 1.4, .64, 1), background .14s;
+  }
+  .ui-toggle:hover .ui-toggle-track { border-color: rgba(255, 250, 230, .28); }
+  .ui-toggle input:checked + .ui-toggle-track { background: var(--accent); border-color: var(--accent); }
+  .ui-toggle input:checked + .ui-toggle-track::after { transform: translateX(18px); background: var(--accent-ink); }
+  .ui-toggle input:focus-visible + .ui-toggle-track { box-shadow: 0 0 0 3px var(--ui-ring); border-color: var(--accent); }
+  .ui-toggle-lbl { font-size: 12.5px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .ui-toggle:hover .ui-toggle-lbl { color: var(--text); }
+  .ui-toggle.pill {
+    padding: 4px 10px 4px 6px; border-radius: 9px;
+    background: var(--ui-ctrl-bg); border: 1px solid var(--line);
+  }
+  .ui-toggle.pill:hover { border-color: var(--line2); background: var(--ui-ctrl-hover); }
+  .ui-toggle.pill .ui-toggle-track { width: 32px; height: 18px; }
+  .ui-toggle.pill .ui-toggle-track::after { width: 12px; height: 12px; }
+  .ui-toggle.pill input:checked + .ui-toggle-track::after { transform: translateX(14px); }
+
+  /* Custom Range Slider */
+  input[type=range].ui-range {
+    -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 22px;
+    background: transparent; cursor: pointer; margin: 0; padding: 0; --pct: 50%;
+  }
+  input[type=range].ui-range:focus-visible { outline: none; }
+  input[type=range].ui-range::-webkit-slider-runnable-track {
+    height: 5px; border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--pct), rgba(255, 250, 230, .14) var(--pct), rgba(255, 250, 230, .14) 100%);
+  }
+  input[type=range].ui-range::-moz-range-track {
+    height: 5px; border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--pct), rgba(255, 250, 230, .14) var(--pct), rgba(255, 250, 230, .14) 100%);
+  }
+  input[type=range].ui-range::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%;
+    background: var(--text); border: 2px solid var(--accent-ink);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .55), 0 0 0 1px rgba(242, 207, 58, .45);
+    transition: transform .12s ease, box-shadow .12s ease, background .12s;
+  }
+  input[type=range].ui-range::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--text); border: 2px solid var(--accent-ink);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .55), 0 0 0 1px rgba(242, 207, 58, .45);
+    transition: transform .12s ease, box-shadow .12s ease, background .12s;
+  }
+  input[type=range].ui-range:hover::-webkit-slider-thumb,
+  input[type=range].ui-range:active::-webkit-slider-thumb {
+    transform: scale(1.12); background: var(--accent);
+    box-shadow: 0 0 0 5px rgba(242, 207, 58, .22), 0 1px 5px rgba(0, 0, 0, .5);
+  }
+  input[type=range].ui-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px var(--ui-ring), 0 0 0 1px var(--accent);
+  }
+  input[type=range].ui-range:disabled { opacity: .4; cursor: not-allowed; }
+  /* keep the rainbow wheel on particlesHue */
+  .card[data-key=particlesHue] input[type=range].ui-range::-webkit-slider-runnable-track {
+    height: 8px; border-radius: 99px;
+    background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  }
+  .card[data-key=particlesHue] input[type=range].ui-range::-moz-range-track {
+    height: 8px; border-radius: 99px;
+    background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  }
+  .card[data-key=particlesHue] input[type=range].ui-range::-webkit-slider-thumb { margin-top: -4px; }
+
+  /* Hybrid colour picker (OS swatch + manual #HEX input + custom opacity slider) */
+  .colour.ui-colour { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+  .colour.ui-colour.compact { width: auto; flex-wrap: nowrap; gap: 6px; }
+  .ui-swatch {
+    position: relative; width: 40px; height: 30px; flex: none;
+    border-radius: 8px; border: 1px solid var(--line2); overflow: hidden; cursor: pointer;
+    background: repeating-conic-gradient(#6f6c61 0 25%, #3c3a32 0 50%) 0 0 / 10px 10px;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .ui-swatch:hover { border-color: var(--accent); }
+  .ui-swatch:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-ring); }
+  .ui-swatch span { position: absolute; inset: 0; pointer-events: none; }
+  .ui-swatch.stock { background: var(--bg2); }
+  .ui-swatch.stock span { background: linear-gradient(135deg, transparent 45%, var(--dim) 47% 53%, transparent 55%) !important; opacity: 1 !important; }
+  .ui-swatch input[type=color] {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0;
+  }
+  input[type=text].ui-hex {
+    width: 90px; flex: none; padding: 5px 8px; border-radius: 8px;
+    font: 12.5px/1.3 ui-monospace, Consolas, monospace; letter-spacing: .02em;
+    background: var(--ui-ctrl-bg); color: var(--text); border: 1px solid var(--line2);
+    text-transform: uppercase;
+  }
+  input[type=text].ui-hex::placeholder { color: var(--dim); text-transform: none; }
+  input[type=text].ui-hex:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-ring); }
+  input[type=text].ui-hex.invalid { border-color: var(--err); box-shadow: 0 0 0 2px rgba(248, 113, 113, .25); }
+  .ui-alpha-wrap { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 105px; }
+  .ui-alpha-val { font: 11.5px ui-monospace, Consolas, monospace; color: var(--muted); min-width: 34px; text-align: right; }
+
+  /* Info popover button (i) */
+  .ui-info-btn {
+    display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none;
+    padding: 0; border-radius: 50%; border: 1px solid var(--line2);
+    background: transparent; color: var(--dim); font: 600 10.5px/1 system-ui, sans-serif;
+    cursor: pointer; transition: color .12s, border-color .12s, background .12s;
+  }
+  .ui-info-btn:hover, .ui-info-btn:focus-visible, .ui-info-btn.open {
+    color: var(--accent); border-color: var(--accent); background: rgba(242, 207, 58, .1); outline: none;
+  }
+  .ui-info-pop {
+    position: fixed; z-index: 1250; max-width: min(300px, calc(100vw - 24px));
+    padding: 10px 12px; border-radius: 10px;
+    background: var(--ui-pop-bg); border: 1px solid var(--line2); box-shadow: var(--ui-shadow);
+    font-size: 12px; line-height: 1.45; color: var(--text);
+    animation: uiPopIn .12s cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  .ui-info-pop .ui-info-meta {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 6px 10px; font: 11px ui-monospace, Consolas, monospace; color: var(--dim);
+  }
+  .ui-info-pop .ui-info-meta b { color: var(--muted); font-weight: 600; }
+
+  /* Filter chips, Modified pill, Empty state */
+  .th-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .ui-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 500;
+    background: var(--panel); color: var(--muted); border: 1px solid var(--line2);
+    cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+  }
+  .ui-chip:hover { color: var(--text); border-color: rgba(255, 250, 230, .25); background: var(--panel2); }
+  .ui-chip.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .ui-chip .ui-chip-n { font-size: 11px; opacity: .8; font-weight: 600; }
+  .ui-chip-x { font-size: 13px; line-height: 1; opacity: .7; }
+  .ui-chip.on .ui-chip-x { opacity: .85; }
+
+  /* Search palette trigger + overlay (Ctrl+K) */
+  .ui-kbtn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 9px;
+    background: var(--ui-ctrl-bg); border: 1px solid var(--line); color: var(--muted);
+    font: inherit; font-size: 12.5px; cursor: pointer;
+    transition: border-color .12s, background .12s, color .12s;
+  }
+  .ui-kbtn:hover { background: var(--ui-ctrl-hover); border-color: var(--line2); color: var(--text); }
+  .ui-kbtn .kbd { font-size: 10.5px; padding: 1px 5px; border-radius: 4px; color: var(--dim); background: rgba(255, 250, 230, .04); }
+  .ui-kback {
+    position: fixed; inset: 0; z-index: 1400; background: rgba(8, 8, 6, .72);
+    backdrop-filter: blur(6px); display: flex; align-items: flex-start; justify-content: center;
+    padding: min(11vh, 92px) 16px 24px;
+  }
+  .ui-kbox {
+    width: min(640px, 100%); max-height: 76vh; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line2); border-radius: 14px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, .65); overflow: hidden;
+    animation: uiPopIn .14s cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  .ui-khead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .ui-khead svg { width: 17px; height: 17px; color: var(--accent); flex: none; }
+  .ui-kinput {
+    flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 15px; outline: none; padding: 2px 0;
+  }
+  .ui-kinput::placeholder { color: var(--dim); }
+  .ui-kfilters { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: rgba(0, 0, 0, .14); }
+  .ui-klist { overflow-y: auto; padding: 6px; flex: 1; min-height: 90px; }
+  .ui-kitem {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; padding: 9px 11px; border: 0; border-radius: 9px;
+    background: transparent; color: var(--text); text-align: left; cursor: pointer;
+  }
+  .ui-kitem:hover, .ui-kitem.active { background: rgba(242, 207, 58, .12); }
+  .ui-kitem-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .ui-kitem-title { font-size: 13.5px; font-weight: 550; display: flex; align-items: center; gap: 6px; }
+  .ui-kitem-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .ui-kitem-desc { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ui-kitem-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; max-width: 170px; }
+  .ui-kitem-cat { font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  .ui-kitem-val { font: 11px ui-monospace, Consolas, monospace; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+  .ui-kfoot { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--dim); }
+  .ui-kempty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+  .ui-kempty button { margin-top: 10px; }
+
+  /* 1-level Advanced disclosure inside dense sections */
+  .adv-group { margin-top: 8px; border-top: 1px dashed var(--line2); padding-top: 8px; }
+  .adv-group-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px;
+    background: rgba(255, 250, 230, .025); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: border-color .12s, background .12s, color .12s;
+  }
+  .adv-group-btn:hover { color: var(--text); border-color: var(--line2); background: rgba(255, 250, 230, .05); }
+  .adv-group-btn .adv-chev { width: 14px; height: 14px; transition: transform .16s ease; }
+  .adv-group-btn[aria-expanded="true"] .adv-chev { transform: rotate(180deg); color: var(--accent); }
+  .adv-group-btn .adv-cnt { font-size: 11px; color: var(--dim); background: var(--bg2); padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); }
+  .adv-group-body { padding-top: 4px; }
+  .adv-group-body[hidden] { display: none; }
+
+  /* Editor toast & confirm modal */
+  #uiToasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1500;
+              display: flex; flex-direction: column; gap: 8px; pointer-events: none; max-width: calc(100vw - 24px); }
+  .ui-toast {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px;
+    min-width: 220px; max-width: 440px; padding: 10px 14px 10px 15px; border-radius: 11px;
+    background: rgba(26, 25, 20, .95); backdrop-filter: blur(10px);
+    border: 1px solid var(--line2); color: var(--text); font-size: 13px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, .5);
+    animation: uiToastIn .22s cubic-bezier(.22, 1, .36, 1);
+  }
+  .ui-toast::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .ui-toast.ok::before { background: var(--ok); }
+  .ui-toast.err::before { background: var(--err); }
+  .ui-toast.warn::before { background: var(--warn); }
+  .ui-toast.out { opacity: 0; transform: translateY(8px) scale(.97); transition: opacity .18s ease, transform .18s ease; }
+  @keyframes uiToastIn { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  .ui-mback {
+    position: fixed; inset: 0; z-index: 1450; background: rgba(8, 8, 6, .72); backdrop-filter: blur(4px);
+    display: grid; place-items: center; padding: 16px;
+  }
+  .ui-mbox {
+    width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line2); border-radius: 14px;
+    padding: 18px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+    animation: uiPopIn .14s cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  .ui-mbox h3 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+  .ui-mbox p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .ui-mbtns { display: flex; justify-content: flex-end; gap: 8px; }
+  .ui-mbox button.danger { background: rgba(248, 113, 113, .16); border-color: rgba(248, 113, 113, .45); color: #fca5a5; }
+  .ui-mbox button.danger:hover { background: rgba(248, 113, 113, .26); }
+
+  /* Card highlight pulse after jumping from Ctrl+K search */
+  @keyframes uiFlash {
+    0% { box-shadow: 0 0 0 0 rgba(242, 207, 58, .55); background: rgba(242, 207, 58, .12); }
+    100% { box-shadow: 0 0 0 8px rgba(242, 207, 58, 0); background: transparent; }
+  }
+  .card.ui-flash { animation: uiFlash 1.2s ease-out; border-radius: 8px; }
+
+  @media (max-width: 700px) {
+    .ui-kbtn .ui-kbtn-txt, .ui-kbtn .kbd { display: none; }
+    .ui-kbtn { padding: 7px 9px; }
+  }
+
   :root {
     --bg: #121210; --bg2: #171713; --panel: #1c1b16; --panel2: #25241d;
     --line: rgba(255, 250, 230, .07); --line2: rgba(255, 250, 230, .14);
@@ -113,7 +430,7 @@
   #search { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
             padding: 8px 10px; font: inherit; font-size: 13px; }
   #search::placeholder { color: var(--dim); }
-  #tabhead { display: flex; gap: 12px; align-items: flex-end; max-width: 960px; margin: 0 auto; padding: 28px 28px 0; }
+  #tabhead { display: flex; gap: 12px; align-items: flex-end; max-width: 1000px; margin: 0 auto; padding: 26px 28px 0; }
   #tabhead .tabpic { display: none; }
   #tabhead h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.015em; }
   #tabhead .th-desc { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
@@ -130,8 +447,9 @@
     .brand-sub, #fwinfo { display: none; }
     #status { max-width: 160px; }
   }
-  main { padding: 20px 28px 48px; max-width: 960px; margin: 0 auto; }
+  main { padding: 20px 28px 56px; max-width: 1000px; margin: 0 auto; }
   main.wide { max-width: none; padding: 12px 16px 16px; }
+
   /* ---- field cards ---- */
   .section { margin-bottom: 22px; }
   .iconstrip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
@@ -171,14 +489,15 @@
   /* the tabs (showSections): each group a panel, each field one line with
      the name on the left and the control + value on the right; the
      explanation is the name's tooltip */
-  .section.rows { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px 10px; margin-bottom: 16px;
-    max-width: 880px; }
+  .section.rows { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px 12px; margin-bottom: 16px;
+    max-width: 944px; }
   .section.rows h2 { font-size: 15px; text-transform: none; letter-spacing: -.01em; color: var(--text); font-weight: 600; margin: 0 0 10px; }
   .section.rows h2::after { display: none; }
   .section.rows .grid { display: block; }
-  .section.rows .card { display: grid; grid-template-columns: minmax(150px, 38%) minmax(0, 1fr); align-items: center; column-gap: 20px;
-    background: none; border: 0; border-radius: 0; padding: 11px 0; }
-  .section.rows .card + .card { border-top: 1px solid rgba(255, 255, 255, .05); }
+  .section.rows .card { display: grid; grid-template-columns: minmax(200px, 46%) minmax(0, 1fr);
+    grid-template-areas: "head ctl" "hint ctl"; align-items: start; column-gap: 24px; row-gap: 2px;
+    background: none; border: 0; border-radius: 0; padding: 13px 0; }
+  .section.rows .card + .card { border-top: 1px solid rgba(255, 255, 255, .055); }
   .section.rows .card.dep-off { display: none; }
   /* hue: the slider is the colour wheel */
   .card[data-key=particlesHue] input[type=range] { -webkit-appearance: none; appearance: none; height: 10px; border-radius: 5px;
@@ -187,33 +506,37 @@
     border-radius: 50%; background: #fff; border: 2px solid #0b1220; box-shadow: 0 0 0 1px #fff; }
   .card[data-key=particlesHue] input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; }
   .chipset { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chipbtn { font: inherit; font-size: 12px; padding: 3px 11px; border-radius: 12px; border: 1px solid var(--line2);
-    background: transparent; color: var(--muted); cursor: pointer; }
+  .chipbtn { font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 9px; border: 1px solid var(--line2);
+    background: var(--ui-ctrl-bg); color: var(--muted); cursor: pointer; }
+  .chipbtn:hover { color: var(--text); border-color: rgba(255, 250, 230, .25); }
   .chipbtn.on { background: rgba(242, 207, 58, .16); border-color: var(--accent); color: var(--text); }
-  .section.rows .grid h4.grouphead { margin: 14px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .8px;
-    text-transform: uppercase; color: var(--accent); opacity: .85; }
+  .section.rows .grid h4.grouphead { margin: 16px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--accent); opacity: .88; }
   .section.rows .grid h4.grouphead:first-child { margin-top: 4px; }
   .section.rows .grid h4.grouphead + .card { border-top: 0; }
   .section.rows h2 .allsw-txt { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
-  .section.rows h2 .allsw { margin-left: 4px; }
+  .section.rows h2 .allsw { margin-left: 6px; }
   .section.rows.cols2 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
-  .section.rows.cols2 .card { grid-template-columns: minmax(0, 1fr) auto; }
+  .section.rows.cols2 .card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head ctl" "hint ctl"; }
   .section.rows.cols2 .card + .card { border-top: 0; }
-  .section.rows.cols2 .card:has(input[type=range]) { grid-column: 1 / -1; grid-template-columns: minmax(150px, 36%) minmax(0, 1fr); }
+  .section.rows.cols2 .card:has(input[type=range]) { grid-column: 1 / -1; grid-template-columns: minmax(190px, 42%) minmax(0, 1fr); }
   /* a second switch in the same group starts its own part */
-  .section.rows .card[data-key="playInfoOn"] { border-top: 1px solid var(--line2); margin-top: 8px; padding-top: 12px; }
+  .section.rows .card[data-key="playInfoOn"] { border-top: 1px solid var(--line2); margin-top: 8px; padding-top: 14px; }
   .section.rows .card.adv { border-left: 0; }
-  .section.rows .card .head { min-height: 0; gap: 6px; }
-  .section.rows .card .key { font-weight: 500; color: #e8e4d8; cursor: help; }
-  .section.rows .card.changed .key { color: var(--text); }
-  .section.rows .card.changed .key::before { content: "• "; color: var(--accent); }
-  .section.rows .card .id, .section.rows .card .hint { display: none; }
-  .section.rows .card .ctl { margin-top: 0; min-width: 0; }
+  .section.rows .card .head { grid-area: head; min-height: 0; gap: 7px; align-items: center; }
+  .section.rows .card .key { font-weight: 550; color: #f0eee6; cursor: default; }
+  .section.rows .card.changed .key { color: var(--accent); }
+  .section.rows .card.changed .key::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); margin-right: 7px; vertical-align: 2px; }
+  .section.rows .card .id { display: none; }
+  .section.rows .card .hint { grid-area: hint; display: block; color: var(--muted); font-size: 12px; line-height: 1.42; margin: 1px 0 0; }
+  .section.rows .card .hint .fab { display: none; }
+  .section.rows .card .ctl { grid-area: ctl; align-self: center; margin-top: 0; min-width: 0; justify-content: flex-end; }
   .section.rows .card .depwarn, .section.rows .card .link { grid-column: 1 / -1; }
-  .section.rows .card .ctl input[type=range] { flex: 1; min-width: 0; }
-  .section.rows .card .ctl input[type=number] { width: 62px; flex: none; text-align: right; background: transparent; border-color: transparent; }
-  .section.rows .card .ctl input[type=number]:hover, .section.rows .card .ctl input[type=number]:focus { border-color: var(--line2); background: var(--bg2); }
-  .section.rows .card .head .advtag { font-size: 9px; padding: 0 5px; }
+  .section.rows .card .ctl input[type=range] { flex: 1; min-width: 60px; }
+  .section.rows .card .ctl input[type=number] { width: 64px; flex: none; text-align: right; background: var(--ui-ctrl-bg); border-color: var(--line); }
+  .section.rows .card .ctl input[type=number]:hover, .section.rows .card .ctl input[type=number]:focus { border-color: var(--accent); background: var(--bg); }
+  .section.rows .card .head .advtag { font-size: 9px; padding: 1px 5px; }
   /* the Screen tab's element panel: compact, name above the control */
   .vpanel .card { background: none; border: 0; border-radius: 0; padding: 8px 0; }
   .vpanel .card + .card { border-top: 1px solid rgba(255, 255, 255, .05); }
@@ -266,8 +589,11 @@
   .card.adv { border-left: 3px solid rgba(251, 191, 36, .55); }
   .card .advtag { font-size: 10px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; padding: 1px 6px; border-radius: 6px;
     color: var(--warn); background: rgba(251, 191, 36, .14); white-space: nowrap; }
-  .advsw { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-  .advsw input { accent-color: var(--accent); margin: 0; }
+  .advsw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  .advsw:hover { color: var(--text); }
+  .advsw .ui-toggle-track { width: 34px; height: 19px; }
+  .advsw .ui-toggle-track::after { width: 13px; height: 13px; }
+  .advsw input:checked + .ui-toggle-track::after { transform: translateX(15px); }
   .vpanel .morebtn { width: 100%; margin: 6px 0; font-size: 12.5px; }
   .vpanel .more { border-left: 2px solid var(--line2); padding-left: 8px; margin-left: 2px; }
   .vpanel h4.sub { margin: 10px 0 5px; color: var(--accent); opacity: .8; }
@@ -337,6 +663,7 @@
   .about p { margin: 8px 0 0; color: var(--text); } .about .ver { color: var(--muted); font-weight: 500; font-size: 13px; }
   .card .link { margin-top: 6px; font-size: 13px; color: var(--muted); } .card .link a { color: var(--accent); }
   #file, #bgfile, #fontfile, #ps5bgfile { display: none; }
+
   /* ---- folders tab ---- */
   .fold-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   @media (max-width: 900px) { .fold-wrap { grid-template-columns: minmax(0, 1fr); } }
@@ -447,6 +774,7 @@
   .fold-seg button { border: 0; border-radius: 0; }
   .fold-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .fold-empty { color: var(--dim); font-size: 12px; padding: 24px 8px; text-align: center; width: 100%; }
+
 
   /* ---- visual editor ---- */
   .vbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
@@ -568,7 +896,8 @@
     main { padding: 12px 14px 36px; }
     main.wide { padding: 10px 10px 18px; }
     .section.rows { padding: 14px 16px 8px; border-radius: 12px; }
-    .section.rows .card { grid-template-columns: minmax(0, 1fr); row-gap: 6px; padding: 10px 0; }
+    .section.rows .card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "hint" "ctl"; row-gap: 6px; padding: 12px 0; }
+    .section.rows .card .ctl { justify-content: flex-start; }
     .section.rows.cols2 .grid { grid-template-columns: minmax(0, 1fr); }
     .section.rows.cols2 .card:has(input[type=range]) { grid-template-columns: minmax(0, 1fr); }
     .iw { padding: 14px; }
@@ -584,7 +913,12 @@
   <span id="fwinfo" title="PS5 firmware and Folio version"></span>
   <span id="status"><span id="statusTxt">loading…</span><i id="stBar"></i></span>
   <span class="sep"></span>
-  <label class="btn advsw" title="Show all advanced settings"><input type="checkbox" id="advSwitch"><span class="advtxt">Advanced</span></label>
+  <button type="button" id="btnQuickSearch" class="ui-kbtn" title="Search every setting (Ctrl+K)" aria-label="Search settings">
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.8"/><path d="M13.5 13.5L17.5 17.5"/></svg>
+    <span class="ui-kbtn-txt">Search…</span>
+    <span class="kbd">Ctrl K</span>
+  </button>
+  <label class="ui-toggle advsw" title="Show all advanced settings"><span class="advtxt">Advanced</span><input type="checkbox" id="advSwitch" role="switch"><span class="ui-toggle-track"></span></label>
   <div id="themesWrap">
     <button id="btnThemes" title="Switch, create, rename or delete themes">Theme: <b id="themeNow">…</b> ▾</button>
     <div id="themesPanel"></div>
@@ -619,33 +953,33 @@
   /* label and hint shown for each field of var THEME (the stock value comes
      from the "(…)" at the end of its comment in theme.js) */
   var FIELDS_EN = {
-    box3Height: ['Height', ''],
-    box3Width: ['Width', ''],
-    box3Y: ['Y', 'Distance from the top'],
-    box3X: ['X', 'Distance from the left'],
-    box3Corners: ['Corners', ''],
-    box3Opacity: ['Opacity', ''],
-    box3: ['Colour', ''],
+    box3Height: ['Height', 'Height of this background box in pixels'],
+    box3Width: ['Width', 'Width of this background box in pixels'],
+    box3Y: ['Y', 'Vertical position from the top edge of the screen (px)'],
+    box3X: ['X', 'Horizontal position from the left edge of the screen (px)'],
+    box3Corners: ['Corners', 'How rounded the corners of this box look (px)'],
+    box3Opacity: ['Opacity', 'How see-through this box is (0% invisible, 100% solid)'],
+    box3: ['Colour', 'Fill colour of this background box'],
     box3On: ['Box 3', 'A coloured box anywhere on the Home, behind everything'],
-    box2Height: ['Height', ''],
-    box2Width: ['Width', ''],
-    box2Y: ['Y', 'Distance from the top'],
-    box2X: ['X', 'Distance from the left'],
-    box2Corners: ['Corners', ''],
-    box2Opacity: ['Opacity', ''],
-    box2: ['Colour', ''],
+    box2Height: ['Height', 'Height of this background box in pixels'],
+    box2Width: ['Width', 'Width of this background box in pixels'],
+    box2Y: ['Y', 'Vertical position from the top edge of the screen (px)'],
+    box2X: ['X', 'Horizontal position from the left edge of the screen (px)'],
+    box2Corners: ['Corners', 'How rounded the corners of this box look (px)'],
+    box2Opacity: ['Opacity', 'How see-through this box is (0% invisible, 100% solid)'],
+    box2: ['Colour', 'Fill colour of this background box'],
     box2On: ['Box 2', 'A coloured box anywhere on the Home, behind everything'],
-    box1Height: ['Height', ''],
-    box1Width: ['Width', ''],
-    box1Y: ['Y', 'Distance from the top'],
-    box1X: ['X', 'Distance from the left'],
-    box1Corners: ['Corners', ''],
-    box1Opacity: ['Opacity', ''],
-    box1: ['Colour', ''],
+    box1Height: ['Height', 'Height of this background box in pixels'],
+    box1Width: ['Width', 'Width of this background box in pixels'],
+    box1Y: ['Y', 'Vertical position from the top edge of the screen (px)'],
+    box1X: ['X', 'Horizontal position from the left edge of the screen (px)'],
+    box1Corners: ['Corners', 'How rounded the corners of this box look (px)'],
+    box1Opacity: ['Opacity', 'How see-through this box is (0% invisible, 100% solid)'],
+    box1: ['Colour', 'Fill colour of this background box'],
     box1On: ['Box 1', 'A coloured box anywhere on the Home, behind everything'],
     footerBgPadding: ['Padding', 'Space between the hints and the edge of the background'],
-    sysIconColor: ['Row icons', ''],
-    sysRowColor: ['Row colour', ''],
+    sysIconColor: ['Row icons', 'Tint colour of row icons in Settings and system lists'],
+    sysRowColor: ['Row colour', 'Background fill colour of each row in Settings lists'],
     libraryPeekDown: ['Library peek', 'How far the Library page comes down while only its tile is selected; 0 = off'],
     tileSize: ['Tile size', 'Side of the normal tiles, px'],
     focusSize: ['Focused tile size', 'Side of the focused tile, px'],
@@ -657,9 +991,9 @@
     debugOverlay: ['Debug panel', 'Experimental: a box on the Home with live numbers (ShellUI fps, console RAM/VRAM, ShellUI free memory, mono, CPU use, temperatures, fan, uptime, loads). Move it in the Screen tab'],
     debugX: ['Panel X', 'Distance from the left of the screen'],
     debugY: ['Panel Y', 'Distance from the top of the screen'],
-    debugFontSize: ['Text size', ''],
-    debugColor: ['Text colour', ''],
-    debugBgOpacity: ['Box darkness', ''],
+    debugFontSize: ['Text size', 'Font size of the numbers inside the debug panel'],
+    debugColor: ['Text colour', 'Colour of the text inside the debug panel'],
+    debugBgOpacity: ['Box darkness', 'Darkness of the card behind the debug panel text'],
     debugRow: ['One line', 'All the numbers in one line instead of one per line'],
     debugItems: ['Show', 'What the panel shows'],
     screenDump: ['Screen dump', 'Experimental: copies the code of the apps (bundles) and writes what each screen is made of (React tree) to /data/Folio/Dumps/<firmware>. For making themes work on other firmwares: turn it on, open the Home, Media, a game page, the Library, Settings and Trophies, then send that folder'],
@@ -676,7 +1010,7 @@
     hubOffset: ['Page position', 'Game hub and Library page: − = lower, + = higher'],
     rowSpeed: ['Row speed', 'Row sliding speed: 1× = normal'],
     rowBounce: ['Bounce', 'The row bounces at the end of the slide'],
-    rowBounceStrength: ['Bounce strength', ''],
+    rowBounceStrength: ['Bounce strength', 'How far the game row overshoots before settling back'],
     rowMaxGames: ['Games in the row', 'How many games (folders count too) the Games row shows, 1 to 20; the Store and the Game Library stay. Above 12 the row also takes games the PS5 would leave out'],
     rowFastRepeat: ['Fast on repeat', 'When pressing several times in a row, the row and animations use the stock speed'],
     rowRepeatWindow: ['Repeat window', 'ms between presses to count as "in a row"'],
@@ -694,7 +1028,7 @@
     tabsColor: ['Colour', 'Text (or icon) colour; empty = stock'],
     tabsFontStyle: ['Font style', 'Normal = the System font (or the PS5 one); Bold / Italic = the PS5 bold and italic'],
     tabsIconsOn: ['Icons instead of text', 'Each tab shows an icon, no text. Colour = tab colour, not selected = its opacity'],
-    tabsIconSize: ['Icon size', ''],
+    tabsIconSize: ['Icon size', 'Size of each tab icon in pixels when using icon mode'],
     tabsGameIcon: ['Games icon', "System icon name (e.g. 'game') or an uploaded .png"],
     tabsMediaIcon: ['Media icon', "System icon name (e.g. 'music_and_video') or an uploaded .png"],
     tabsRecentIcon: ['Recently played icon', "System icon name (e.g. 'history') or an uploaded .png"],
@@ -703,13 +1037,13 @@
     tabsGroup: ['Tab group', 'Controller icons (L1 / R1) and a background glued to the tabs: they follow the text in any language'],
     tabsGroupLeft: ['Left icon', "Controller button ('l1'...), system icon or an uploaded .png; empty = none"],
     tabsGroupRight: ['Right icon', "Controller button ('r1'...), system icon or an uploaded .png; empty = none"],
-    tabsGroupIconSize: ['Icon size', ''],
+    tabsGroupIconSize: ['Icon size', 'Size of the L1 / R1 icons flanking the tabs (px)'],
     tabsGroupIconGap: ['Icon gap', 'Space between each icon and the tabs'],
     tabsGroupIconColor: ['Icon colour', 'System icons only; empty = stock'],
-    tabsGroupIconOpacity: ['Icon opacity', ''],
+    tabsGroupIconOpacity: ['Icon opacity', 'Transparency of the L1 / R1 icons beside the tabs'],
     tabsGroupBgOn: ['Background', 'A background behind the icons and the tabs'],
-    tabsGroupBg: ['Background colour', ''],
-    tabsGroupBgOpacity: ['Background opacity', ''],
+    tabsGroupBg: ['Background colour', 'Fill colour of the pill behind the tab bar'],
+    tabsGroupBgOpacity: ['Background opacity', 'Transparency of the background behind the tab bar'],
     tabsGroupHeight: ['Height', 'Centred in the top bar'],
     tabsGroupPadding: ['Padding', 'Space inside the background, left and right'],
     tabsGroupCorners: ['Corners', 'Half the height = pill'],
@@ -717,12 +1051,12 @@
     tabsWidth: ['Box width', 'Width of the box the tabs are aligned in; 1752 with Tabs X 0 = the whole bar'],
     tabsSameWeight: ['Same weight for all', 'The other tabs as bold as the selected one, so the bar does not move when the tab changes'],
     tabsPillOn: ['Highlight', 'A panel (“pill”) behind the selected tab'],
-    tabsPillColor: ['Highlight colour', ''],
-    tabsPillOpacity: ['Highlight opacity', ''],
+    tabsPillColor: ['Highlight colour', 'Fill colour of the highlight behind the active tab'],
+    tabsPillOpacity: ['Highlight opacity', 'Transparency of the active tab highlight'],
     tabsPillCorners: ['Corners', 'Big = round pill'],
     tabsPillPadX: ['Padding sides', 'Space left and right of the name'],
     tabsPillPadY: ['Padding top and bottom', 'Space above and below the name'],
-    tabsPillBorderColor: ['Outline colour', ''],
+    tabsPillBorderColor: ['Outline colour', 'Colour of the border around the active tab highlight'],
     tabsPillBorderWidth: ['Outline', 'A line around the highlight; 0 = none'],
     tabsPillTextColor: ['Selected text colour', 'Text colour of the selected tab; empty = stock'],
     tabRecentOn: ['Recently played', 'Tab with the games played lately, newest first (Home reloads)'],
@@ -735,25 +1069,25 @@
     playInfoOn: ['Folio play info', 'A box drawn by Folio: “Never played” or “Last played: 3 days ago” for the focused game, in the PS5\'s language'],
     playInfoX: ['Play info X', 'Distance from the left'],
     playInfoY: ['Play info Y', 'Distance from the top'],
-    playInfoFontSize: ['Play info text size', ''],
-    playInfoColor: ['Play info text colour', ''],
-    playInfoBg: ['Play info background', ''],
+    playInfoFontSize: ['Play info text size', 'Font size of the “Last played” / “Never played” label'],
+    playInfoColor: ['Play info text colour', 'Text colour of the play info label'],
+    playInfoBg: ['Play info background', 'Fill colour of the card behind the play info text'],
     playInfoBgOpacity: ['Play info background opacity', '0 = no background'],
-    playInfoCorners: ['Play info corners', ''],
+    playInfoCorners: ['Play info corners', 'How rounded the corners of the play info box are (px)'],
     animTabs: ['Tab animations', 'The row slides in from the side of the new tab, and the tab panel moves to the new tab like a worm'],
-    animTabsMs: ['Duration', ''],
+    animTabsMs: ['Duration', 'How long the tab transition animation takes (ms)'],
     animTabsSlide: ['Distance', 'How far the row comes from'],
     animFav: ['Favourites message', '"Added to favourites" / "Removed from favourites" over the tile for 3 s'],
     animFolders: ['Folder open / close', 'The folder panel fades in and its games rise in; closing, they drop out and the panel fades away'],
     animNames: ['Name animations', 'Fake title, folder name and the highlighted game in a folder change with an animation'],
     animNamesStyle: ['Style', 'Fade, slide in from the right, or rise from below'],
-    animNamesMs: ['Duration', ''],
+    animNamesMs: ['Duration', 'How long the title and name change animation takes (ms)'],
     animInfo: ['Play info / trophies', 'Play info and Home trophies fade and rise in when the game changes'],
     animToast: ['Folder messages', '3 s message for folder changes: added to / removed from a folder, moved, sorted, renamed, deleted'],
     animFolderClose: ['Folder closing animation', 'Closing a folder: its games drop out and the panel fades away'],
     animButtons: ['Button bounce', 'Footer, tab group and icon buttons bounce when that button does something: X on a folder, Options, L1 / R1'],
     animTitleGlow: ['Fake title glow', 'The fake title glows now and then (not with the scrolling name)'],
-    animTitleGlowColor: ['Glow colour', ''],
+    animTitleGlowColor: ['Glow colour', 'Colour of the soft glow pulse on the fake title'],
     animTitleGlowSec: ['Interval', 'Seconds between two glows'],
 
     tileNameX: ['Tile name X', '+ = right'],
@@ -768,24 +1102,24 @@
     logoHeight: ['Box height', 'The logo fits inside the box keeping its shape'],
     logoAlign: ['Alignment', 'Left, centre or right inside the box'],
     logoVAlign: ['Vertical alignment', 'Top, centre or bottom inside the box'],
-    logoOpacity: ['Opacity', ''],
+    logoOpacity: ['Opacity', 'Transparency of the game logo on the Home screen'],
     logoHidesTitle: ['Replaces the fake title', 'A game with a logo shows only the logo'],
     fakeTitleY: ['Title Y', 'Distance from the top of the screen'],
     nameCopyFontSize: ['Size', 'Sharp up to the largest system size (~96); above that it is scaled'],
-    nameCopyColor: ['Colour', 'Empty = white'],
+    nameCopyColor: ['Colour', 'Colour of the fake title text; empty uses white'],
     nameCopyFontStyle: ['Font style', 'Normal = the System font (or the PS5 one); Bold / Italic = the PS5 bold and italic'],
     hidePS5Icon: ['Hide PS5 symbol', 'Hides the PS5/PS4 symbol next to the tile name (with the tile name hidden too, both come back in the hub view)'],
     nameCopyAlign: ['Alignment', 'Left, centre or right inside the width'],
     nameCopyWidth: ['Width', 'Width of the text box, for centring / right alignment'],
     nameCopyWrap: ['Long name', 'A name wider than the width: cut with “…”, goes on in more lines, or scrolls sideways'],
     nameCopyScroll: ['Scroll long name', 'A name wider than the fake title width scrolls sideways instead of "…"'],
-    nameCopyScrollSpeed: ['Scroll speed', 'px per second'],
+    nameCopyScrollSpeed: ['Scroll speed', 'How fast long titles scroll sideways (pixels per second)'],
     nameCopyBgOn: ['Background', 'A background behind the name that follows its length'],
-    nameCopyBg: ['Background colour', ''],
-    nameCopyBgOpacity: ['Background opacity', ''],
+    nameCopyBg: ['Background colour', 'Fill colour of the card behind the fake title'],
+    nameCopyBgOpacity: ['Background opacity', 'Transparency of the card behind the fake title'],
     nameCopyBgPadding: ['Padding', 'Space inside the background, left and right'],
     nameCopyBgPaddingV: ['Padding top and bottom', 'Space inside the background, above and below'],
-    nameCopyBgCorners: ['Background corners', ''],
+    nameCopyBgCorners: ['Background corners', 'Corner radius of the card behind the fake title (px)'],
     tileNameColor: ['Colour', 'Colour of the name and label; empty = stock'],
     tileNameFontStyle: ['Font style', 'Normal = the System font (or the PS5 one); Bold / Italic = the PS5 bold and italic'],
 
@@ -844,7 +1178,7 @@
     ownClockWidth: ['Box width', 'Width of its box (the text is aligned inside)'],
     ownClockAlign: ['Alignment', 'Left, centre or right inside its box'],
     ownClockFontSize: ['Time size', 'Font size of the time (rounded to the size table)'],
-    ownClockColor: ['Time colour', ''],
+    ownClockColor: ['Time colour', 'Text colour for the hours, minutes, and seconds'],
     ownClockFontStyle: ['Time font style', 'Normal = the System font (or the PS5 one); Bold / Italic = the PS5 bold and italic'],
     ownClock24h: ['24 hours', 'Off = 12 h with AM/PM'],
     ownClockSeconds: ['Seconds', 'Show the seconds'],
@@ -852,7 +1186,7 @@
     ownClockDateFormat: ['Date format', 'ddd / dddd = weekday, d / dd = day, MMM / MMMM / MM = month, yyyy = year'],
     ownClockLang: ['Date language', 'Names of days and months: en, pt, es, fr, de, it'],
     ownClockDateFontSize: ['Date size', 'Font size of the date'],
-    ownClockDateColor: ['Date colour', ''],
+    ownClockDateColor: ['Date colour', 'Text colour for the date shown under the time'],
     ownClockDateGap: ['Date gap', 'Space between the time and the date, px'],
 
     titleX: ['Title X', 'Moves the game name / logo, + = right'],
@@ -870,15 +1204,15 @@
     focusCorners: ['Corners', 'Corner radius of the frame, px; 0 = stock'],
     focusAnimated: ['Animated glow', 'Keeps the shimmer running with your colours or the rainbow; off = solid colour'],
     focusLineColorOn: ['Line colour', 'Your own colour on the frame line'],
-    focusLineR: ['Line colour', ''],
-    focusLineG: ['Line green', '0–255'],
-    focusLineB: ['Line blue', '0–255'],
-    focusLineAlpha: ['Line opacity', ''],
+    focusLineR: ['Line colour', 'Colour of the bright focus border around the selected tile'],
+    focusLineG: ['Line green', 'Green channel of the focus line colour (0–255)'],
+    focusLineB: ['Line blue', 'Blue channel of the focus line colour (0–255)'],
+    focusLineAlpha: ['Line opacity', 'How solid the focus frame border line appears'],
     focusGlowColorOn: ['Glow colour', 'Your own colour on the glow; off = the glow uses the line colour'],
-    focusGlowR: ['Glow colour', ''],
-    focusGlowG: ['Glow green', '0–255'],
-    focusGlowB: ['Glow blue', '0–255'],
-    focusGlowAlpha: ['Glow opacity', ''],
+    focusGlowR: ['Glow colour', 'Colour of the soft glow radiating from the focus frame'],
+    focusGlowG: ['Glow green', 'Green channel of the focus glow colour (0–255)'],
+    focusGlowB: ['Glow blue', 'Blue channel of the focus glow colour (0–255)'],
+    focusGlowAlpha: ['Glow opacity', 'Strength / transparency of the glow around the selected tile'],
     hideGlow: ['Hide glow', 'Removes only the glow over the frame; the line stays'],
     focusShimmerSpeed: ['Shimmer speed', '1 normal, 0.5 half, 0 stopped'],
     focusIntensity: ['Frame intensity', 'HDR intensity of the native frame: 1 = normal, up to 4'],
@@ -909,11 +1243,11 @@
     hideRowInLibrary: ['Hide the row in the Library', 'Hides the row (tiles, name) at the top of the Game/App Library; always hidden with vertical tiles'],
     hideTileName: ['Hide tile name', 'Text of the small name next to the focused tile (comes back in the hub view); the PS5 symbol has its own switch'],
     hideTabs: ['Hide the tabs', 'Hides “Games / Media” (and the extra tabs)'],
-    hideSearch: ['Hide search icon', ''],
+    hideSearch: ['Hide search icon', 'Removes the magnifying glass Search button from the top bar'],
     hideIconLabels: ['Hide names under icons', 'The name shown under a selected top icon (the user name under the profile)'],
-    hideSettings: ['Hide settings icon', ''],
-    hideProfile: ['Hide profile icon', ''],
-    hideClock: ['Hide the clock', ''],
+    hideSettings: ['Hide settings icon', 'Removes the gear Settings button from the top bar'],
+    hideProfile: ['Hide profile icon', 'Removes your profile avatar button from the top bar'],
+    hideClock: ['Hide the clock', 'Hides the stock PS5 clock in the top-right corner'],
     hideTitle: ['Hide game title', 'Game name / logo in the hub'],
     hideButtons: ['Hide Play game button', 'Play (and the Media start button) on the game page of the Home; it hides "…" too. The Game Library always shows them'],
     hideMediaButtons: ['Hide Media buttons', 'Start in the Media / app hub; always shown in the Game Library'],
@@ -939,26 +1273,27 @@
     foldersVertical: ['Look with cover tiles', 'Folder icon when the tiles are vertical: stacked covers, a 2×2 mosaic of tall covers, or a square folder at the bottom of the tile'],
     sysOn: ['Own look', 'Turn on the look of this tab in Settings and Trophies'],
     sysTrophies: ['Trophies too', 'Use the game row fields below in the Trophies list'],
-    sysTrophyColor: ['Game row colour', ''],
+    sysTrophyColor: ['Game row colour', 'Background fill colour of each game row in Trophies'],
     sysTrophyOpacity: ['Game row background', 'Background of each game row in Trophies; None = no background'],
-    sysTrophyCorners: ['Game row corners', ''],
+    sysTrophyCorners: ['Game row corners', 'Corner radius of each game row in Trophies (px)'],
     sysTrophyGap: ['Gap', 'Space between the game rows (the row gets shorter)'],
-    sysTrophyBorderColor: ['Outline colour', ''],
+    sysTrophyBorderColor: ['Outline colour', 'Border colour around each game row in Trophies'],
     sysTrophyBorderWidth: ['Outline', 'A thin line around each game row'],
     sysTrophyNoLine: ['No lines', 'Remove the lines between the games'],
     sysSideCollapsedWidth: ['Small width', 'Width of the side bar background when the bar shrinks to its icons; 0 = full width'],
-    sysIconColor: ['Row icons', 'Icons of the rows; system colour (every list); empty = stock'],    sysRowColor: ['Row colour', 'Background colour of each row'],
+    sysIconColor: ['Row icons', 'Icons of the rows; system colour (every list); empty = stock'],
+    sysRowColor: ['Row colour', 'Background colour of each row in Settings lists'],
     sysRowOpacity: ['Row background', 'Background behind each row of the Settings lists; None = no background'],
-    sysRowCorners: ['Row corners', ''],
+    sysRowCorners: ['Row corners', 'Corner radius of each row in Settings lists (px)'],
     sysRowGap: ['Gap', 'Space between the rows'],
-    sysRowBorderColor: ['Outline colour', ''],
+    sysRowBorderColor: ['Outline colour', 'Border colour around each row in Settings lists'],
     sysRowBorderWidth: ['Outline', 'A thin line around each row'],
     sysNoSeparators: ['No separators', 'Remove the lines between the rows'],
     sysListX: ['List X', 'Move the Settings list, + = right'],
     sysListY: ['List Y', 'Move the Settings list, + = down'],
-    sysSideColor: ['Side bar colour', ''],
+    sysSideColor: ['Side bar colour', 'Background colour of the left side bar in Settings'],
     sysSideOpacity: ['Side bar background', 'Background of the side bar (Accessibility, Sound…); None = no background'],
-    sysSideCorners: ['Side bar corners', ''],
+    sysSideCorners: ['Side bar corners', 'Corner radius of the Settings side bar panel (px)'],
     sysListCorners: ['Native row corners', 'Corners of the system rows themselves (and maybe their focus), px; every list of the system; 0 = stock'],
     sysTabCorners: ['Native tab corners', 'Corners of the side bar tabs themselves, px; 0 = stock'],
     sysSideTextColor: ['Side text selected', 'Text of the selected side bar item; system colour (every tab list); empty = stock'],
@@ -970,22 +1305,22 @@
     sysSwitchThumbColor: ['Switch knob', 'Switch knob when on; system colour; empty = stock'],
     sysSwitchThumbOffColor: ['Switch knob (off)', 'Switch knob when off; system colour; empty = stock'],
     sysSwitchIconColor: ['Switch tick', 'Tick inside a switch that is on; system colour; empty = stock'],
-    sysSwitchCorners: ['Switch corners', ''],
-    sysSwitchKnobCorners: ['Knob corners', ''],
+    sysSwitchCorners: ['Switch corners', 'Corner radius of toggle switch tracks in Settings (px)'],
+    sysSwitchKnobCorners: ['Knob corners', 'Corner radius of the sliding knob inside Settings switches (px)'],
     sysBgWallpaper: ['Picture behind Settings', 'Behind Settings and Trophies: nothing, the Home wallpaper (picture or video), or a picture / .mp4 of their own'],
     sysBgVideoSound: ['Video sound', 'Video behind Settings and Trophies: play its sound'],
     panelTintOn: ['Tint panels', 'Tint the native panels: Settings and Trophies pages, Users, Family, menus, Control Centre'],
-    panelTintColor: ['Panel colour', 'Tint colour'],
+    panelTintColor: ['Panel colour', 'Tint colour blended across native system panels'],
     panelTintStrength: ['Tint strength', 'How much of the colour, 0-1 (each panel keeps its brightness)'],
     panelTintOpacity: ['Panel opacity', '1 = stock, 0.5 = more see-through, up to 2'],
     iconTintOn: ['Icon colour', 'One colour for the system icons (every colour token with "icon")'],
-    iconTintColor: ['Icon colour value', ''],
+    iconTintColor: ['Icon colour value', 'Colour applied to every system icon when tinting is on'],
     shellBgOn: ['Colour', 'Your colours for the native background behind Settings, Trophies and the other system screens (also the Home with no game art): base + glow'],
     shellBgColor: ['Base colour', 'The dark colour of the whole background'],
     shellBgGlow: ['Glow colour', 'The light that shines in the background'],
     shellBgGlowIntensity: ['Glow strength', '1 = normal, 2 = twice as bright'],
     shellBgRainbow: ['Rainbow glow', 'The glow goes round the colour wheel (the base follows, dark)'],
-    shellBgRainbowSpeed: ['Rainbow speed', '1 = normal'],
+    shellBgRainbowSpeed: ['Rainbow speed', 'Speed of the rainbow background cycle (1× = normal)'],
     sysBgOn: ['Own background', 'Your own image behind Settings and Trophies'],
     sysBg: ['Image or video', 'Image (1920×1080 .png/.jpg) or .mp4 video uploaded from here'],
     foldersOpenWithX: ['Open with X', 'The games only show after X on the folder (X again hides them); off = as soon as the folder is selected'],
@@ -993,30 +1328,30 @@
     foldersStripX: ['Games X', 'Move the folder\'s games, + = right'],
     foldersStripMax: ['Games shown', 'How many of the folder\'s games show at a time (the rest scroll)'],
     foldersRingColor: ['Frame colour', 'Frame of the highlighted game; empty = the focus frame colour or white'],
-    foldersRingWidth: ['Frame thickness', ''],
+    foldersRingWidth: ['Frame thickness', 'Thickness of the selection outline inside an open folder (px)'],
     themeName: ['Theme name', 'Shown when Folio starts ("Now loading …"); empty = the file name'],
     foldersHideName: ['Hide its name', 'Hide the name of the highlighted game of an open folder'],
     foldersTitle: ['Folder name as title', 'A selected folder hides its hub page and with it the game title: its name shows there instead (Folder name X/Y, size, colour); with the fake title on, the fake title shows it'],
     folderTitleX: ['Folder name X', 'Where the selected folder\'s name goes (it looks like the game page title)'],
     folderTitleY: ['Folder name Y', 'Distance from the top of the screen'],
     folderTitleSize: ['Size', 'Font size; above 72 it is scaled'],
-    folderTitleColor: ['Colour', 'Empty = white'],
-    foldersNameSize: ['Name size', ''],
+    folderTitleColor: ['Colour', 'Text colour for the selected folder name (empty = white)'],
+    foldersNameSize: ['Name size', 'Font size of the game name inside an open folder'],
     foldersNameX: ['Name X', 'Move it, + = right'],
     foldersNameY: ['Name Y', 'Move it, + = down'],
     fakeTrophiesFast: ['Fast trophies', 'Ask the hub at once and keep them per game; turn off if the console feels slower'],
     foldersStripBgOn: ['Background', 'A background behind an open folder\'s games'],
     foldersStripBg: ['Background colour', 'Empty = the folder\'s own colour'],
-    foldersStripBgOpacity: ['Background opacity', ''],
+    foldersStripBgOpacity: ['Background opacity', 'Transparency of the panel behind an open folder’s games'],
     foldersStripBgPadding: ['Padding', 'Space around the games'],
-    foldersStripBgCorners: ['Corners', 'Corner radius'],
+    foldersStripBgCorners: ['Corners', 'Corner radius of the open folder panel (px)'],
     foldersStripY: ['Games Y', 'Move the folder\'s games, + = down'],
-    foldersStripSize: ['Game size', ''],
-    foldersStripGap: ['Game spacing', ''],
-    trophiesX: ['Trophies X', '+ = right'],
-    trophiesY: ['Trophies Y', '+ = down'],
+    foldersStripSize: ['Game size', 'Size of each game tile inside an open folder strip (px)'],
+    foldersStripGap: ['Game spacing', 'Space between game tiles inside an open folder strip (px)'],
+    trophiesX: ['Trophies X', 'Moves the trophies card horizontally (+ = right)'],
+    trophiesY: ['Trophies Y', 'Moves the trophies card vertically (+ = down)'],
     trophiesCorners: ['Trophies corners', 'Corner radius; 0 = stock'],
-    trophiesOpacity: ['Trophies opacity', 'Whole card, 0–1'],
+    trophiesOpacity: ['Trophies opacity', 'Overall transparency of the trophies card'],
 
     systemFont: ['System font (everywhere)', 'Your font in every text of the PS5 menus: Home, Settings, notifications; no restart. Latin letters only. Bold and italic texts keep the PS5 bold and italic'],
     systemFontBold: ['System font, bold', 'Bold file of your system font; empty = its "-Bold" file if uploaded'],
@@ -1034,14 +1369,14 @@
     fakeTrophies: ['Folio trophies', 'A trophies box drawn by Folio for the focused game, anywhere on the Home (not the PS5\'s own card; only to see)'],
     fakeTrophiesX: ['Trophies X', 'Distance from the left'],
     fakeTrophiesY: ['Trophies Y', 'Distance from the top'],
-    fakeTrophiesScale: ['Trophies size', ''],
-    fakeTrophiesFontSize: ['Trophies text size', ''],
-    fakeTrophiesColor: ['Trophies text colour', ''],
-    fakeTrophiesBg: ['Trophies background', ''],
+    fakeTrophiesScale: ['Trophies size', 'Overall scale multiplier for the Home trophies widget'],
+    fakeTrophiesFontSize: ['Trophies text size', 'Font size of the trophy counts and percentage'],
+    fakeTrophiesColor: ['Trophies text colour', 'Text colour inside the Home trophies widget'],
+    fakeTrophiesBg: ['Trophies background', 'Fill colour of the card behind the Home trophies widget'],
     fakeTrophiesBgOpacity: ['Trophies background opacity', '0 = no background'],
-    fakeTrophiesCorners: ['Trophies corners', ''],
-    fakeTrophiesProgress: ['Progress bar', '% and bar'],
-    fakeTrophiesBarColor: ['Bar colour', ''],
+    fakeTrophiesCorners: ['Trophies corners', 'Corner radius of the Home trophies widget card (px)'],
+    fakeTrophiesProgress: ['Progress bar', 'Show the completion percentage and progress bar'],
+    fakeTrophiesBarColor: ['Bar colour', 'Fill colour of the trophy progress bar'],
     fakeTrophiesTotals: ['Earned / total', 'Off = only the earned ones'],
     deco1On: ['Icon 1', 'A PS5 icon anywhere on the Home, only to see'],
     deco1Icon: ['Symbol', "Controller button ('l1', 'r1', 'x', 'options'...), system icon name or an uploaded .png"],
@@ -1082,7 +1417,7 @@
     bgGradientSteps: ['Fade steps', 'Strips of the fade: more = smoother'],
     bgOverlayOn: ['Overlay', 'Turned on by picking an overlay image'],
     bgOverlay: ['Overlay', 'A .png with transparency over the game art, below the tiles; None = off'],
-    bgOverlayOpacity: ['Overlay opacity', ''],
+    bgOverlayOpacity: ['Overlay opacity', 'How visible the overlay image is over the background'],
     bgVignette: ['Vignette', 'Dark corners and sides'],
     bgVignetteSize: ['Vignette size', 'How far it reaches into the screen'],
     bgEdges: ['Top and bottom shade', 'Darkens the top and the bottom of the screen'],
@@ -1111,16 +1446,16 @@
     homeMusicVolume: ['Volume', 'Video player only: 0-1'],
 
     textShadow: ['Shadow', 'Shadow of the texts the theme draws (fake title, user name, footer…)'],
-    textShadowColor: ['Shadow colour', ''],
-    textShadowOpacity: ['Shadow opacity', ''],
+    textShadowColor: ['Shadow colour', 'Colour of the drop shadow behind theme-drawn text'],
+    textShadowOpacity: ['Shadow opacity', 'Transparency of the drop shadow behind theme-drawn text'],
     nameCopyShadow: ['Fake title shadow', 'px; −1 = use Text shadow, 0 = none'],
     userShadow: ['User name shadow', 'px; −1 = use Text shadow'],
     footerShadow: ['Footer shadow', 'px; −1 = use Text shadow'],
-    tileShadow: ['Shadow blur', '0 = no shadow'],
-    tileShadowX: ['Shadow X', '+ = right'],
-    tileShadowY: ['Shadow Y', '+ = down'],
-    tileShadowColor: ['Shadow colour', ''],
-    tileShadowOpacity: ['Shadow opacity', ''],
+    tileShadow: ['Shadow blur', 'Softness of tile drop shadows (0 = off)'],
+    tileShadowX: ['Shadow X', 'Horizontal offset of the tile drop shadow (+ = right)'],
+    tileShadowY: ['Shadow Y', 'Vertical offset of the tile drop shadow (+ = down)'],
+    tileShadowColor: ['Shadow colour', 'Colour of the drop shadow behind each game tile'],
+    tileShadowOpacity: ['Shadow opacity', 'Strength / transparency of the drop shadow behind tiles'],
     tileReflection: ['Reflection', 'Lake reflection under the row (opacity at the top); 0 = none'],
     tileReflectionHeight: ['Reflection height', 'How much of the tile is reflected'],
     tileReflectionGap: ['Reflection gap', 'Space between the tile and its reflection, px'],
@@ -1144,7 +1479,7 @@
     user: ['User name', 'Draws the signed-in user name'],
     userX: ['Name X', 'Distance from the left'],
     userY: ['Name Y', 'Distance from the top'],
-    userFontSize: ['Size', ''],
+    userFontSize: ['Size', 'Font size of the signed-in user name text'],
     userColor: ['Colour', 'Empty = white'],
     userFontStyle: ['Font style', 'Normal = the System font (or the PS5 one); Bold / Italic = the PS5 bold and italic'],
     userDot: ['Online dot', 'Online dot next to the name'],
@@ -1158,13 +1493,13 @@
 
     topBarOpacity: ['Top bar opacity', 'Tabs, icons and clock'],
     topBarBgOn: ['Background', 'A background behind the top bar'],
-    topBarBg: ['Colour', ''],
-    topBarBgOpacity: ['Opacity', ''],
-    topBarBgX: ['X', 'Distance from the left'],
-    topBarBgY: ['Y', 'Distance from the top'],
-    topBarBgWidth: ['Width', ''],
-    topBarBgHeight: ['Height', ''],
-    topBarBgCorners: ['Corners', 'Corner radius'],
+    topBarBg: ['Colour', 'Fill colour of the panel behind the top bar'],
+    topBarBgOpacity: ['Opacity', 'Transparency of the panel behind the top bar'],
+    topBarBgX: ['X', 'Horizontal position from the left edge of the screen (px)'],
+    topBarBgY: ['Y', 'Vertical position from the top edge of the screen (px)'],
+    topBarBgWidth: ['Width', 'Width of the top bar background panel (px)'],
+    topBarBgHeight: ['Height', 'Height of the top bar background panel (px)'],
+    topBarBgCorners: ['Corners', 'Corner radius of the top bar background panel (px)'],
     footer: ['Footer', 'Button hints at the bottom of the Home'],
     footerShow1: ['Start', 'Shown, and its button; the text is in the PS5\'s language'],
     footerShow2: ['Options', 'Shown, and its button; the text is in the PS5\'s language'],
@@ -1173,36 +1508,36 @@
     footerIcon2: ['Footer button 2', 'Controller button before text 2'],
     footerIcon3: ['Footer button 3', 'Controller button before text 3'],
     footerIconFont: ['Symbol font', 'Font for \'U+XXXX\' symbols, e.g. \'PS4Icon\''],
-    footerIconSize: ['Button size', ''],
+    footerIconSize: ['Button size', 'Size of the controller button icons in the footer (px)'],
     footerIconColor: ['Button colour', 'Empty = PS5 colour'],
     footerSpacing: ['Spacing', 'Space between the hints'],
-    footerX: ['Footer X', 'Distance from the left'],
-    footerY: ['Footer Y', 'Distance from the top of the screen'],
-    footerFontSize: ['Text size', ''],
-    footerColor: ['Text colour', 'Text colour'],
+    footerX: ['Footer X', 'Horizontal position from the left edge of the screen (px)'],
+    footerY: ['Footer Y', 'Vertical position from the top edge of the screen (px)'],
+    footerFontSize: ['Text size', 'Font size of the button hint labels in the footer'],
+    footerColor: ['Text colour', 'Colour of the button hint labels in the footer'],
     footerFontStyle: ['Font style', 'Normal = the System font (or the PS5 one); Bold / Italic = the PS5 bold and italic'],
-    footerOpacity: ['Text opacity', ''],
+    footerOpacity: ['Text opacity', 'Transparency of the footer button hint labels'],
     footerAlign: ['Alignment', 'Left, centre or right inside the width'],
     footerWidth: ['Width', 'Width the hints are centred / right aligned in'],
     footerBgOn: ['Background', 'A background round the hints (it follows them)'],
-    footerBg: ['Background colour', ''],
-    footerBgOpacity: ['Background opacity', ''],
-    footerBgX: ['Footer bg X', 'Distance from the left'],
-    footerBgY: ['Footer bg Y', 'Distance from the top'],
-    footerBgWidth: ['Footer bg width', ''],
-    footerBgHeight: ['Footer bg height', ''],
-    footerBgCorners: ['Corners', '']
+    footerBg: ['Background colour', 'Fill colour of the bar behind the footer button hints'],
+    footerBgOpacity: ['Background opacity', 'Transparency of the bar behind the footer button hints'],
+    footerBgX: ['Footer bg X', 'Horizontal position from the left edge of the screen (px)'],
+    footerBgY: ['Footer bg Y', 'Vertical position from the top edge of the screen (px)'],
+    footerBgWidth: ['Footer bg width', 'Width of the footer background bar (px)'],
+    footerBgHeight: ['Footer bg height', 'Height of the footer background bar (px)'],
+    footerBgCorners: ['Corners', 'Corner radius of the footer background bar (px)']
   };
   [1, 2, 3].forEach(function (i) {
     var n = 'Box ' + i;
     FIELDS_EN['box' + i + 'On'] = [n, 'Free background box (behind descriptions, names…)'];
-    FIELDS_EN['box' + i] = [n + ' colour', ''];
-    FIELDS_EN['box' + i + 'Opacity'] = [n + ' opacity', '0–1'];
-    FIELDS_EN['box' + i + 'X'] = [n + ' X', 'Distance from the left'];
-    FIELDS_EN['box' + i + 'Y'] = [n + ' Y', 'Distance from the top'];
-    FIELDS_EN['box' + i + 'Width'] = [n + ' width', ''];
-    FIELDS_EN['box' + i + 'Height'] = [n + ' height', ''];
-    FIELDS_EN['box' + i + 'Corners'] = [n + ' corners', 'Corner radius'];
+    FIELDS_EN['box' + i] = [n + ' colour', 'Fill colour of this free background box'];
+    FIELDS_EN['box' + i + 'Opacity'] = [n + ' opacity', 'How see-through this box is (0% invisible, 100% solid)'];
+    FIELDS_EN['box' + i + 'X'] = [n + ' X', 'Horizontal position from the left edge of the screen (px)'];
+    FIELDS_EN['box' + i + 'Y'] = [n + ' Y', 'Vertical position from the top edge of the screen (px)'];
+    FIELDS_EN['box' + i + 'Width'] = [n + ' width', 'Width of this free background box (px)'];
+    FIELDS_EN['box' + i + 'Height'] = [n + ' height', 'Height of this free background box (px)'];
+    FIELDS_EN['box' + i + 'Corners'] = [n + ' corners', 'Corner radius of this free background box (px)'];
   });
   /* theme.js sections -> section titles and tabs */
   var SECTION_EN = {
@@ -1218,6 +1553,7 @@
     experimental: 'Experimental', 'hide row': 'Hide in the row', 'hide top': 'Hide in the top bar',
     'hide hub': 'Hide on the game page', decorations: 'Icons (only to see)', 'fake trophies': 'Fake trophies (drawn by the Home, anywhere)'
   };
+
   /* tabs by what you see on the PS5 screen, in a side bar with an
      icon and a short line. Logs / Code / About are the sub-tabs of Tools
      (tool: true, not in the side bar). */
@@ -1404,6 +1740,7 @@
   }
   function fail(e) { status('error: ' + e.message, 'err'); }
   function jsString(t) { return "'" + String(t).replace(/[\\'\n]/g, '') + "'"; }
+
 
   /* ---- reading / writing the THEME block ---- */
   function block(text) {
@@ -1633,6 +1970,782 @@
     return [Math.min(r[0], v), Math.max(r[1], v), r[2]];
   }
 
+
+  /* ---- Folio custom UI kit (zero native dropdowns / toggles / raw sliders) ---- */
+  var uiUid = 0, uiOpenPop = null, uiOpenInfo = null;
+  var UI_CHEV = '<svg class="ui-sel-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
+  var UI_CHECK = '<svg class="ui-sel-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
+  var UI_SEARCH = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.8"/><path d="M13.5 13.5L17.5 17.5"/></svg>';
+
+  function uiClosePop() {
+    if (!uiOpenPop) return;
+    var p = uiOpenPop; uiOpenPop = null;
+    p.close();
+  }
+  function uiCloseInfo() {
+    if (!uiOpenInfo) return;
+    var p = uiOpenInfo; uiOpenInfo = null;
+    p.close();
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (uiOpenPop && !uiOpenPop.pop.contains(e.target) && !uiOpenPop.root.contains(e.target)) uiClosePop();
+    if (uiOpenInfo && !uiOpenInfo.pop.contains(e.target) && !uiOpenInfo.btn.contains(e.target)) uiCloseInfo();
+  }, true);
+  window.addEventListener('resize', function () { uiClosePop(); uiCloseInfo(); });
+  window.addEventListener('scroll', function (e) {
+    if (uiOpenPop && !uiOpenPop.pop.contains(e.target)) uiOpenPop.reposition();
+    if (uiOpenInfo && !uiOpenInfo.pop.contains(e.target)) uiCloseInfo();
+  }, true);
+
+  /* Accessible custom combobox/listbox (auto-searchable when > 6 options) */
+  function uiSelect(opts) {
+    opts = opts || {};
+    var id = 'uisel-' + (++uiUid);
+    var root = document.createElement('div');
+    root.className = 'ui-select' + (opts.compact ? ' compact' : '') + (opts.className ? ' ' + opts.className : '');
+    if (opts.id) root.id = opts.id;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ui-sel-btn';
+    btn.setAttribute('role', 'combobox');
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', id + '-list');
+    if (opts.ariaLabel) btn.setAttribute('aria-label', opts.ariaLabel);
+    if (opts.ariaDescribedBy) btn.setAttribute('aria-describedby', opts.ariaDescribedBy);
+    if (opts.title) btn.title = opts.title;
+    btn.innerHTML = '<span class="ui-sel-label"></span>' + UI_CHEV;
+    var lbl = btn.querySelector('.ui-sel-label');
+    root.appendChild(btn);
+
+    var items = [];
+    var curVal = opts.value != null ? String(opts.value) : '';
+    var pop = null, listEl = null, searchEl = null, activeIdx = -1, typeBuf = '', typeTimer = 0;
+
+    function normList(list) {
+      return (list || []).map(function (o) {
+        return Array.isArray(o) ? { value: String(o[0]), label: String(o[1]) } : { value: String(o.value), label: String(o.label) };
+      });
+    }
+    function updateTrigger() {
+      var found = null;
+      for (var i = 0; i < items.length; i++) if (items[i].value === curVal) { found = items[i]; break; }
+      if (found) {
+        lbl.textContent = found.label;
+        lbl.classList.remove('placeholder');
+      } else if (curVal && opts.allowUnknown !== false) {
+        lbl.textContent = curVal;
+        lbl.classList.remove('placeholder');
+      } else {
+        lbl.textContent = opts.placeholder || (items[0] ? items[0].label : 'Select…');
+        lbl.classList.toggle('placeholder', !items[0]);
+      }
+    }
+    function emitChange() {
+      if (typeof root.onchange === 'function') root.onchange({ target: root, value: curVal });
+      if (typeof opts.onChange === 'function') opts.onChange(curVal);
+      root.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function isSearchable() {
+      if (opts.searchable === true) return true;
+      if (opts.searchable === false) return false;
+      return items.length > 6;
+    }
+    function visibleOpts() {
+      return pop ? Array.prototype.slice.call(pop.querySelectorAll('.ui-sel-opt')) : [];
+    }
+    function setActive(idx) {
+      var vs = visibleOpts();
+      if (!vs.length) { activeIdx = -1; btn.removeAttribute('aria-activedescendant'); return; }
+      if (idx < 0) idx = 0;
+      if (idx >= vs.length) idx = vs.length - 1;
+      activeIdx = idx;
+      vs.forEach(function (el, i) { el.classList.toggle('active', i === idx); });
+      var act = vs[idx];
+      btn.setAttribute('aria-activedescendant', act.id);
+      if (act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+    }
+    function renderOptions(q) {
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      var ql = (q || '').trim().toLowerCase();
+      var shown = items.filter(function (it) {
+        return !ql || it.label.toLowerCase().indexOf(ql) >= 0 || it.value.toLowerCase().indexOf(ql) >= 0;
+      });
+      if (!shown.length) {
+        var emp = document.createElement('div');
+        emp.className = 'ui-sel-empty';
+        emp.textContent = 'No matching options';
+        listEl.appendChild(emp);
+        activeIdx = -1;
+        btn.removeAttribute('aria-activedescendant');
+        return;
+      }
+      var selPos = 0;
+      shown.forEach(function (it, i) {
+        var row = document.createElement('div');
+        row.className = 'ui-sel-opt' + (it.value === curVal ? ' selected' : '');
+        row.id = id + '-opt-' + i;
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', it.value === curVal ? 'true' : 'false');
+        row.dataset.v = it.value;
+        row.innerHTML = '<span class="ui-sel-opt-txt"></span>' + UI_CHECK;
+        row.querySelector('.ui-sel-opt-txt').textContent = it.label;
+        if (it.value === curVal) selPos = i;
+        row.addEventListener('pointerenter', function () { setActive(i); });
+        row.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var changed = curVal !== it.value;
+          curVal = it.value;
+          updateTrigger();
+          close(true);
+          if (changed || opts.fireSame) emitChange();
+        });
+        listEl.appendChild(row);
+      });
+      setActive(ql ? 0 : selPos);
+    }
+    function reposition() {
+      if (!pop) return;
+      var r = btn.getBoundingClientRect();
+      var w = Math.max(r.width, 190);
+      pop.style.width = Math.min(w, window.innerWidth - 20) + 'px';
+      var left = Math.min(Math.max(10, r.left), window.innerWidth - pop.offsetWidth - 10);
+      pop.style.left = left + 'px';
+      var below = window.innerHeight - r.bottom - 12;
+      var ph = Math.min(320, pop.scrollHeight || 260);
+      if (below < Math.min(ph, 180) && r.top > below) {
+        pop.classList.add('above');
+        pop.style.top = Math.max(10, r.top - Math.min(pop.offsetHeight || ph, r.top - 12) - 5) + 'px';
+      } else {
+        pop.classList.remove('above');
+        pop.style.top = Math.min(window.innerHeight - 10, r.bottom + 5) + 'px';
+      }
+    }
+    function close(restoreFocus) {
+      if (!pop) return;
+      var old = pop; pop = null; listEl = null; searchEl = null;
+      old.remove();
+      root.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.removeAttribute('aria-activedescendant');
+      if (uiOpenPop && uiOpenPop.root === root) uiOpenPop = null;
+      if (restoreFocus) btn.focus();
+    }
+    function open() {
+      if (btn.disabled) return;
+      if (pop) { close(true); return; }
+      uiClosePop();
+      uiCloseInfo();
+      pop = document.createElement('div');
+      pop.className = 'ui-sel-pop';
+      pop.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      if (isSearchable()) {
+        var sw = document.createElement('div');
+        sw.className = 'ui-sel-search-wrap';
+        searchEl = document.createElement('input');
+        searchEl.type = 'search';
+        searchEl.className = 'ui-sel-search';
+        searchEl.placeholder = 'Filter options…';
+        searchEl.setAttribute('aria-label', 'Filter options');
+        searchEl.oninput = function () { renderOptions(searchEl.value); reposition(); };
+        searchEl.onkeydown = handleKey;
+        sw.appendChild(searchEl);
+        pop.appendChild(sw);
+      }
+      listEl = document.createElement('div');
+      listEl.className = 'ui-sel-list';
+      listEl.id = id + '-list';
+      listEl.setAttribute('role', 'listbox');
+      pop.appendChild(listEl);
+      document.body.appendChild(pop);
+      root.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      renderOptions('');
+      reposition();
+      uiOpenPop = { root: root, pop: pop, close: function () { close(false); }, reposition: reposition };
+      if (searchEl) searchEl.focus();
+      if (typeof opts.onOpen === 'function') opts.onOpen();
+    }
+    function handleKey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        if (!pop) { open(); return; }
+        setActive(activeIdx + 1);
+        return;
+      }
+      if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (!pop) { open(); return; }
+        setActive(activeIdx - 1);
+        return;
+      }
+      if (ev.key === 'Home' && pop && (!searchEl || ev.target !== searchEl)) { ev.preventDefault(); setActive(0); return; }
+      if (ev.key === 'End' && pop && (!searchEl || ev.target !== searchEl)) { ev.preventDefault(); setActive(visibleOpts().length - 1); return; }
+      if (ev.key === 'Enter' || (ev.key === ' ' && (!searchEl || ev.target !== searchEl))) {
+        ev.preventDefault();
+        if (!pop) { open(); return; }
+        var vs = visibleOpts();
+        if (vs[activeIdx]) vs[activeIdx].click();
+        return;
+      }
+      if (ev.key === 'Tab' && pop) { close(false); return; }
+      /* Type-ahead when not typing inside search box */
+      if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (!searchEl || ev.target !== searchEl)) {
+        clearTimeout(typeTimer);
+        typeBuf += ev.key.toLowerCase();
+        typeTimer = setTimeout(function () { typeBuf = ''; }, 550);
+        if (!pop) open();
+        var vs2 = visibleOpts();
+        for (var i = 0; i < vs2.length; i++) {
+          if (vs2[i].textContent.trim().toLowerCase().indexOf(typeBuf) === 0) { setActive(i); break; }
+        }
+      }
+    }
+
+    btn.addEventListener('click', function (ev) { ev.stopPropagation(); open(); });
+    btn.addEventListener('keydown', handleKey);
+
+    root.setOptions = function (list, keepVal) {
+      items = normList(list);
+      if (keepVal !== undefined && keepVal !== true && keepVal !== false) curVal = String(keepVal);
+      updateTrigger();
+      if (pop) renderOptions(searchEl ? searchEl.value : '');
+    };
+    root.addOptions = function (list) {
+      var extra = normList(list);
+      extra.forEach(function (it) {
+        if (!items.some(function (x) { return x.value === it.value; })) items.push(it);
+      });
+      updateTrigger();
+      if (pop) renderOptions(searchEl ? searchEl.value : '');
+    };
+    root.getOptions = function () { return items.slice(); };
+    root.focus = function () { btn.focus(); };
+    Object.defineProperty(root, 'value', {
+      get: function () { return curVal; },
+      set: function (v) { curVal = v == null ? '' : String(v); updateTrigger(); }
+    });
+    Object.defineProperty(root, 'disabled', {
+      get: function () { return btn.disabled; },
+      set: function (v) { btn.disabled = !!v; }
+    });
+    Object.defineProperty(root, 'selectedLabel', {
+      get: function () { return lbl.textContent; }
+    });
+    if (opts.options) root.setOptions(opts.options);
+    else updateTrigger();
+    return root;
+  }
+
+  /* Custom tactile toggle switch (backed by accessible role="switch" checkbox) */
+  function uiToggle(opts) {
+    opts = opts || {};
+    var lab = document.createElement('label');
+    lab.className = 'ui-toggle' + (opts.pill ? ' pill' : '') + (opts.className ? ' ' + opts.className : '');
+    if (opts.title) lab.title = opts.title;
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.setAttribute('role', 'switch');
+    if (opts.id) cb.id = opts.id;
+    cb.checked = !!opts.checked;
+    if (opts.ariaLabel) cb.setAttribute('aria-label', opts.ariaLabel);
+    if (opts.ariaDescribedBy) cb.setAttribute('aria-describedby', opts.ariaDescribedBy);
+    var tr = document.createElement('span');
+    tr.className = 'ui-toggle-track';
+    lab.appendChild(cb);
+    lab.appendChild(tr);
+    if (opts.label) {
+      var tx = document.createElement('span');
+      tx.className = 'ui-toggle-lbl';
+      tx.textContent = opts.label;
+      lab.appendChild(tx);
+    }
+    if (typeof opts.onChange === 'function') cb.onchange = function () { opts.onChange(cb.checked, cb); };
+    lab.input = cb;
+    return lab;
+  }
+
+  /* Custom Folio range slider track + thumb fill */
+  function uiSyncSlider(sl) {
+    if (!sl) return;
+    var mn = parseFloat(sl.min), mx = parseFloat(sl.max), v = parseFloat(sl.value);
+    if (isNaN(mn)) mn = 0;
+    if (isNaN(mx) || mx <= mn) mx = mn + 1;
+    if (isNaN(v)) v = mn;
+    var pct = Math.max(0, Math.min(100, ((v - mn) / (mx - mn)) * 100));
+    sl.style.setProperty('--pct', pct.toFixed(2) + '%');
+  }
+  function uiSlider(opts) {
+    opts = opts || {};
+    var sl = document.createElement('input');
+    sl.type = 'range';
+    sl.className = 'ui-range' + (opts.className ? ' ' + opts.className : '');
+    if (opts.id) sl.id = opts.id;
+    if (opts.title) sl.title = opts.title;
+    if (opts.min != null) sl.min = String(opts.min);
+    if (opts.max != null) sl.max = String(opts.max);
+    if (opts.step != null) sl.step = String(opts.step);
+    if (opts.value != null) sl.value = String(opts.value);
+    if (opts.ariaLabel) sl.setAttribute('aria-label', opts.ariaLabel);
+    if (opts.ariaDescribedBy) sl.setAttribute('aria-describedby', opts.ariaDescribedBy);
+    uiSyncSlider(sl);
+    sl.addEventListener('input', function () {
+      uiSyncSlider(sl);
+      if (typeof opts.onInput === 'function') opts.onInput(Number(sl.value), sl);
+    });
+    sl.addEventListener('change', function () {
+      uiSyncSlider(sl);
+      if (typeof opts.onChange === 'function') opts.onChange(Number(sl.value), sl);
+    });
+    sl.addEventListener('keydown', function (ev) {
+      if (!ev.shiftKey) return;
+      var st = parseFloat(sl.step) || 1;
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        sl.value = String(Math.min(parseFloat(sl.max) || 100, (parseFloat(sl.value) || 0) + st * 10));
+        uiSyncSlider(sl);
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        sl.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        sl.value = String(Math.max(parseFloat(sl.min) || 0, (parseFloat(sl.value) || 0) - st * 10));
+        uiSyncSlider(sl);
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        sl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    return sl;
+  }
+
+  /* Validate / normalize manual hex colour (#RGB, RGB, #RRGGBB, RRGGBB) */
+  function uiHexNormalize(raw) {
+    var s = String(raw || '').trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(s)) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+    if (/^[0-9a-f]{6}$/i.test(s)) return '#' + s.toLowerCase();
+    return null;
+  }
+
+  /* Hybrid colour control: OS swatch dialog + manual #HEX input + custom opacity slider */
+  function uiColourHybrid(opts) {
+    opts = opts || {};
+    var box = document.createElement('div');
+    box.className = 'colour ui-colour' + (opts.compact ? ' compact' : '');
+    var swLab = document.createElement('label');
+    swLab.className = 'ui-swatch';
+    swLab.title = opts.title || 'Open colour picker';
+    var pick = document.createElement('input');
+    pick.type = 'color';
+    if (opts.id) pick.id = opts.id;
+    var swFill = document.createElement('span');
+    swLab.appendChild(pick);
+    swLab.appendChild(swFill);
+
+    var hexIn = document.createElement('input');
+    hexIn.type = 'text';
+    hexIn.className = 'ui-hex';
+    hexIn.maxLength = 7;
+    hexIn.spellcheck = false;
+    hexIn.placeholder = opts.empty ? 'Stock' : '#RRGGBB';
+    hexIn.setAttribute('aria-label', 'Hex colour code');
+    if (opts.ariaDescribedBy) hexIn.setAttribute('aria-describedby', opts.ariaDescribedBy);
+
+    box.appendChild(swLab);
+    box.appendChild(hexIn);
+
+    var alWrap = null, alSl = null, alVal = null;
+    var a = opts.alphaValue != null ? Number(opts.alphaValue) : 1;
+    var p0 = parseColour(opts.value);
+    var hex = p0 ? p0.hex : '';
+    if (p0 && opts.alphaValue == null) a = p0.a;
+
+    if (opts.alpha) {
+      alWrap = document.createElement('span');
+      alWrap.className = 'ui-alpha-wrap';
+      alSl = uiSlider({ min: 0, max: 1, step: 0.05, value: a, title: 'Opacity', ariaLabel: 'Opacity' });
+      alVal = document.createElement('span');
+      alVal.className = 'ui-alpha-val';
+      alWrap.appendChild(alSl);
+      alWrap.appendChild(alVal);
+      box.appendChild(alWrap);
+    }
+
+    var stBtn = null;
+    if (opts.empty) {
+      stBtn = document.createElement('button');
+      stBtn.type = 'button';
+      stBtn.className = 'btn cstock';
+      stBtn.title = 'Use the PS5 stock colour (empty)';
+      stBtn.textContent = 'Stock';
+      box.appendChild(stBtn);
+    }
+
+    var chipsEl = null;
+    if (opts.chips && opts.chips.length) {
+      chipsEl = document.createElement('div');
+      chipsEl.className = 'chips';
+      box.appendChild(chipsEl);
+    }
+
+    function show(skipHexText) {
+      pick.value = hex || '#ffffff';
+      swFill.style.background = hex || '';
+      swFill.style.opacity = hex ? String(Math.max(0.12, a)) : '1';
+      swLab.classList.toggle('stock', !hex);
+      if (!skipHexText) {
+        hexIn.value = hex ? hex.toUpperCase() : '';
+        hexIn.classList.remove('invalid');
+      }
+      if (alSl) {
+        alSl.value = String(a);
+        alSl.disabled = !hex;
+        uiSyncSlider(alSl);
+        alVal.textContent = Math.round(a * 100) + '%';
+      }
+      if (stBtn) stBtn.classList.toggle('on', !hex);
+      if (chipsEl) chipsEl.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === hex); });
+    }
+    function write(commit) {
+      var out = hex ? colourText(hex, opts.alpha ? a : 1) : '';
+      if (typeof opts.onInput === 'function') opts.onInput(out, hex, a);
+      if (commit) {
+        if (typeof opts.onChange === 'function') opts.onChange(out, hex, a);
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+    pick.oninput = function () { hex = pick.value.toLowerCase(); show(); write(false); };
+    pick.onchange = function () { hex = pick.value.toLowerCase(); show(); write(true); };
+    hexIn.oninput = function () {
+      var raw = hexIn.value.trim();
+      if (!raw && opts.empty) { hex = ''; hexIn.classList.remove('invalid'); show(true); write(false); return; }
+      var n = uiHexNormalize(raw);
+      if (n) { hex = n; hexIn.classList.remove('invalid'); show(true); write(false); }
+      else hexIn.classList.add('invalid');
+    };
+    hexIn.onblur = function () {
+      var raw = hexIn.value.trim();
+      if (!raw && opts.empty) { hex = ''; show(); write(true); return; }
+      var n = uiHexNormalize(raw);
+      if (n) { hex = n; show(); write(true); }
+      else { hexIn.classList.remove('invalid'); show(); }
+    };
+    hexIn.onkeydown = function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); hexIn.blur(); }
+    };
+    if (alSl) {
+      alSl.addEventListener('input', function () { a = Number(alSl.value); show(); write(false); });
+      alSl.addEventListener('change', function () { a = Number(alSl.value); show(); write(true); });
+    }
+    if (stBtn) {
+      stBtn.onclick = function () { hex = ''; a = 1; show(); write(true); };
+    }
+    if (chipsEl) {
+      opts.chips.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.dataset.c = c; b.title = c.toUpperCase(); b.style.background = c;
+        b.onclick = function () { hex = c; show(); write(true); };
+        chipsEl.appendChild(b);
+      });
+    }
+    box.setHex = function (v) { var p = parseColour(v); hex = p ? p.hex : ''; if (p && opts.alpha) a = p.a; show(); };
+    box.getHex = function () { return hex; };
+    box.addEventListener('click', function (ev) { if (opts.stopClick) ev.stopPropagation(); });
+    show();
+    return box;
+  }
+
+  /* Subtle focusable info popover (extra detail, default, field ID) */
+  function uiInfo(text, meta) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ui-info-btn';
+    btn.textContent = 'i';
+    btn.setAttribute('aria-label', 'More details');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.onclick = function (ev) {
+      ev.stopPropagation();
+      if (uiOpenInfo && uiOpenInfo.btn === btn) { uiCloseInfo(); return; }
+      uiCloseInfo();
+      uiClosePop();
+      var pop = document.createElement('div');
+      pop.className = 'ui-info-pop';
+      pop.setAttribute('role', 'dialog');
+      var body = document.createElement('div');
+      body.textContent = text || '';
+      pop.appendChild(body);
+      if (meta && meta.length) {
+        var m = document.createElement('div');
+        m.className = 'ui-info-meta';
+        meta.forEach(function (pair) {
+          if (!pair || pair[1] == null || pair[1] === '') return;
+          var sp = document.createElement('span');
+          sp.innerHTML = '<b>' + html(pair[0]) + ':</b> ' + html(String(pair[1]));
+          m.appendChild(sp);
+        });
+        if (m.childNodes.length) pop.appendChild(m);
+      }
+      document.body.appendChild(pop);
+      var r = btn.getBoundingClientRect();
+      var left = Math.min(Math.max(12, r.left - 8), window.innerWidth - pop.offsetWidth - 12);
+      pop.style.left = left + 'px';
+      var below = window.innerHeight - r.bottom - 12;
+      if (below < pop.offsetHeight + 8 && r.top > below) pop.style.top = Math.max(12, r.top - pop.offsetHeight - 6) + 'px';
+      else pop.style.top = (r.bottom + 6) + 'px';
+      btn.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      uiOpenInfo = {
+        btn: btn, pop: pop,
+        close: function () { pop.remove(); btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+      };
+    };
+    return btn;
+  }
+
+  /* Non-blocking editor toast notification */
+  function uiToast(msg, tone) {
+    var host = document.getElementById('uiToasts');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'uiToasts';
+      host.setAttribute('aria-live', 'polite');
+      document.body.appendChild(host);
+    }
+    var t = document.createElement('div');
+    t.className = 'ui-toast' + (tone ? ' ' + tone : '');
+    t.textContent = String(msg || '');
+    host.appendChild(t);
+    while (host.children.length > 3) host.firstChild.remove();
+    setTimeout(function () {
+      t.classList.add('out');
+      setTimeout(function () { t.remove(); }, 200);
+    }, tone === 'err' ? 4200 : 2400);
+  }
+
+  /* Styled modal confirmation (replaces native confirm()) */
+  function uiConfirm(opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var back = document.createElement('div');
+      back.className = 'ui-mback';
+      back.innerHTML = '<div class="ui-mbox" role="dialog" aria-modal="true"><h3></h3><p></p>' +
+        '<div class="ui-mbtns"><button type="button" class="ui-mcancel">Cancel</button>' +
+        '<button type="button" class="ui-mok' + (opts.danger ? ' danger' : ' primary') + '"></button></div></div>';
+      back.querySelector('h3').textContent = opts.title || 'Confirm';
+      back.querySelector('p').textContent = opts.message || '';
+      back.querySelector('.ui-mok').textContent = opts.okText || 'Confirm';
+      var done = function (v) { document.removeEventListener('keydown', onKey); back.remove(); resolve(v); };
+      var onKey = function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); done(false); } };
+      back.querySelector('.ui-mcancel').onclick = function () { done(false); };
+      back.querySelector('.ui-mok').onclick = function () { done(true); };
+      back.onclick = function (ev) { if (ev.target === back) done(false); };
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(back);
+      back.querySelector('.ui-mok').focus();
+    });
+  }
+
+  /* Global Escape dismissal for custom popovers */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && uiOpenInfo) { ev.stopPropagation(); uiCloseInfo(); }
+  });
+
+  /* ---- Global Ctrl+K quick search & Modified-only filter ---- */
+  var onlyModified = false;
+  var quickModal = null;
+
+  function fieldMatchesQuery(f, q, secName, tabName) {
+    if (!q) return true;
+    var valTxt = showValue(f.value || '');
+    var hay = (
+      f.key + ' ' + labelOf(f.key) + ' ' + hintOf(f) + ' ' +
+      (secName || '') + ' ' + (tabName || '') + ' ' + valTxt
+    ).toLowerCase();
+    return q.split(/\s+/).every(function (tok) { return !tok || hay.indexOf(tok) >= 0; });
+  }
+  function isFieldModified(f) {
+    var fb = factoryOf(f.hint);
+    return fb !== null && fb !== f.value;
+  }
+  function allSearchEntries() {
+    var out = [], seen = {};
+    var gs = tabGroupsAll();
+    gs.forEach(function (g) {
+      var tab = TABS.filter(function (t) {
+        return (t.sections || []).indexOf(g.name) >= 0 || (t.sections || []).indexOf(g.from) >= 0;
+      })[0];
+      var secTitle = SECTION_EN[g.name] || g.name;
+      var tabId = tab ? tab.id : 'more';
+      var tabLabel = tab ? tab.label : 'More';
+      g.fields.forEach(function (f) {
+        if (f.head || RGB_FOLDED.test(f.key) || f.key === 'avatarCrop' || seen[f.key]) return;
+        seen[f.key] = true;
+        out.push({
+          field: f,
+          key: f.key,
+          label: labelOf(f.key),
+          desc: hintOf(f),
+          sec: secTitle,
+          tabId: tabId,
+          tabLabel: tabLabel,
+          adv: isAdvanced(f.key),
+          mod: isFieldModified(f),
+          val: showValue(f.value || '')
+        });
+      });
+    });
+    return out;
+  }
+  /* Like tabGroups(), but includes advanced fields so Ctrl+K can always find & jump to them */
+  function tabGroupsAll() {
+    var prev = ADV;
+    ADV = true;
+    var res = tabGroups();
+    ADV = prev;
+    return res;
+  }
+  function jumpToField(entry) {
+    if (entry.adv && !ADV) {
+      ADV = true;
+      var advSw = document.getElementById('advSwitch');
+      if (advSw) advSw.checked = true;
+      try { localStorage.setItem('zt.advanced', '1'); } catch (e) {}
+    }
+    query = '';
+    onlyModified = false;
+    current = entry.tabId;
+    renderTabs();
+    setTimeout(function () {
+      var el = document.querySelector('.card[data-key="' + entry.key + '"]');
+      if (!el) return;
+      /* Auto-open collapsed Advanced disclosure if this card sits inside one */
+      var body = el.closest('.adv-group-body');
+      if (body && body.hidden) {
+        var btn = body.previousElementSibling;
+        if (btn) { btn.setAttribute('aria-expanded', 'true'); body.hidden = false; }
+      }
+      el.classList.remove('dep-off');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('ui-flash');
+      void el.offsetWidth;
+      el.classList.add('ui-flash');
+    }, 30);
+  }
+  function closeQuickSearch() {
+    if (!quickModal) return;
+    quickModal.remove();
+    quickModal = null;
+  }
+  function openQuickSearch(initialQuery) {
+    if (quickModal) {
+      var inp0 = quickModal.querySelector('.ui-kinput');
+      if (inp0) { inp0.focus(); inp0.select(); }
+      return;
+    }
+    uiClosePop();
+    uiCloseInfo();
+    var back = document.createElement('div');
+    back.className = 'ui-kback';
+    back.innerHTML =
+      '<div class="ui-kbox" role="dialog" aria-modal="true" aria-label="Search settings">' +
+        '<div class="ui-khead">' + UI_SEARCH +
+          '<input type="search" class="ui-kinput" placeholder="Search by name, description, category, or value…">' +
+          '<span class="kbd">Esc</span>' +
+        '</div>' +
+        '<div class="ui-kfilters">' +
+          '<button type="button" class="ui-chip" data-f="mod">Modified only</button>' +
+          '<button type="button" class="ui-chip" data-f="adv">Include Advanced</button>' +
+          '<span style="margin-left:auto;font-size:11.5px;color:var(--dim)" class="ui-kcnt"></span>' +
+        '</div>' +
+        '<div class="ui-klist" role="listbox"></div>' +
+        '<div class="ui-kfoot"><span>↑↓ navigate · Enter jump</span><span>Tip: try “folder”, “#f2cf3a”, or “blur”</span></div>' +
+      '</div>';
+    var inp = back.querySelector('.ui-kinput');
+    var listEl = back.querySelector('.ui-klist');
+    var cntEl = back.querySelector('.ui-kcnt');
+    var fMod = back.querySelector('[data-f="mod"]');
+    var fAdv = back.querySelector('[data-f="adv"]');
+    var modOnly = onlyModified, incAdv = ADV;
+    var activeIdx = 0, entries = allSearchEntries(), shown = [];
+
+    function syncChips() {
+      fMod.classList.toggle('on', modOnly);
+      fAdv.classList.toggle('on', incAdv);
+    }
+    function setAct(i) {
+      var rows = listEl.querySelectorAll('.ui-kitem');
+      if (!rows.length) return;
+      activeIdx = Math.max(0, Math.min(rows.length - 1, i));
+      rows.forEach(function (r, idx) { r.classList.toggle('active', idx === activeIdx); });
+      if (rows[activeIdx].scrollIntoView) rows[activeIdx].scrollIntoView({ block: 'nearest' });
+    }
+    function render() {
+      syncChips();
+      var q = inp.value.trim().toLowerCase();
+      shown = entries.filter(function (e) {
+        if (modOnly && !e.mod) return false;
+        if (!incAdv && e.adv && !q) return false;
+        return fieldMatchesQuery(e.field, q, e.sec, e.tabLabel);
+      }).slice(0, 60);
+      cntEl.textContent = shown.length + (shown.length === 60 ? '+' : '') + ' match' + (shown.length === 1 ? '' : 'es');
+      listEl.innerHTML = '';
+      if (!shown.length) {
+        listEl.innerHTML = '<div class="ui-kempty">' +
+          (modOnly ? 'No modified settings match this filter.' : 'No setting matches “' + html(inp.value.trim()) + '”.') +
+          '</div>';
+        return;
+      }
+      shown.forEach(function (e, idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ui-kitem' + (idx === 0 ? ' active' : '');
+        b.setAttribute('role', 'option');
+        b.innerHTML =
+          '<span class="ui-kitem-main">' +
+            '<span class="ui-kitem-title">' + (e.mod ? '<span class="ui-kitem-dot" title="Modified"></span>' : '') +
+              '<span class="kt"></span>' + (e.adv ? ' <span class="advtag">Advanced</span>' : '') + '</span>' +
+            '<span class="ui-kitem-desc"></span>' +
+          '</span>' +
+          '<span class="ui-kitem-meta"><span class="ui-kitem-cat"></span><span class="ui-kitem-val"></span></span>';
+        b.querySelector('.kt').textContent = e.label;
+        b.querySelector('.ui-kitem-desc').textContent = e.desc || e.key;
+        b.querySelector('.ui-kitem-cat').textContent = e.tabLabel + ' · ' + e.sec;
+        b.querySelector('.ui-kitem-val').textContent = e.val;
+        b.onpointerenter = function () { setAct(idx); };
+        b.onclick = function () { closeQuickSearch(); jumpToField(e); };
+        listEl.appendChild(b);
+      });
+      activeIdx = 0;
+    }
+    fMod.onclick = function () { modOnly = !modOnly; render(); inp.focus(); };
+    fAdv.onclick = function () { incAdv = !incAdv; render(); inp.focus(); };
+    inp.oninput = render;
+    inp.onkeydown = function (ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); closeQuickSearch(); }
+      else if (ev.key === 'ArrowDown') { ev.preventDefault(); setAct(activeIdx + 1); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); setAct(activeIdx - 1); }
+      else if (ev.key === 'Enter' && shown[activeIdx]) { ev.preventDefault(); closeQuickSearch(); jumpToField(shown[activeIdx]); }
+    };
+    back.onclick = function (ev) { if (ev.target === back) closeQuickSearch(); };
+    document.body.appendChild(back);
+    quickModal = back;
+    if (initialQuery) inp.value = initialQuery;
+    render();
+    inp.focus();
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+      ev.preventDefault();
+      openQuickSearch();
+    } else if (ev.key === 'Escape' && quickModal) {
+      ev.preventDefault();
+      closeQuickSearch();
+    }
+  });
+  var qsBtn = document.getElementById('btnQuickSearch');
+  if (qsBtn) qsBtn.onclick = function () { openQuickSearch(); };
+
   /* ---- controls ---- */
   /* label and hint from FIELDS_EN; without an entry, the field name and the theme.js hint */
   function labelOf(key) {
@@ -1715,39 +2828,17 @@
   }
   /* o: { value, empty (Stock allowed), alpha (opacity slider), put(text) } */
   function colourCtl(ctl, o) {
-    var box = document.createElement('div');
-    box.className = 'colour';
-    box.innerHTML = '<label class="swatch" title="Pick a colour"><input type="color"><span></span></label>' +
-                    '<span class="cval"></span>' + (o.alpha ? '<input type="range" class="calpha" min="0" max="1" step="0.05" title="Opacity">' : '') +
-                    (o.empty ? '<button type="button" class="btn cstock" title="Use the PS5 colour (empty)">Stock</button>' : '') +
-                    '<div class="chips"></div>';
-    var pick = box.querySelector('input[type=color]'), sw = box.querySelector('.swatch span'), val = box.querySelector('.cval');
-    var al = box.querySelector('.calpha'), st = box.querySelector('.cstock'), chips = box.querySelector('.chips');
-    var p = parseColour(o.value), hex = p ? p.hex : '', a = p ? p.a : 1;
-    var show = function () {
-      pick.value = hex || '#ffffff';
-      sw.style.background = hex ? hex : '';
-      sw.style.opacity = hex ? String(Math.max(0.08, a)) : '1';
-      sw.parentNode.classList.toggle('stock', !hex);
-      val.textContent = hex ? colourText(hex, a) + (a < 0.999 ? ' · ' + Math.round(a * 100) + '%' : '') : o.empty ? 'Stock' : '—';
-      if (al) { al.value = String(a); al.disabled = !hex; }
-      if (st) st.classList.toggle('on', !hex);
-      chips.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === hex); });
-    };
-    var write = function () { o.put(hex ? colourText(hex, a) : ''); show(); };
-    pick.oninput = function () { hex = pick.value.toLowerCase(); write(); };
-    pick.onchange = function () { box.dispatchEvent(new Event('change', { bubbles: true })); };
-    if (al) al.oninput = function () { a = Number(al.value); write(); };
-    if (st) st.onclick = function () { hex = ''; a = 1; write(); box.dispatchEvent(new Event('change', { bubbles: true })); };
     var used = themeColours();
     ['#ffffff', '#000000', '#2fd0e6'].forEach(function (c) { if (used.indexOf(c) < 0) used.push(c); });
-    used.forEach(function (c) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.dataset.c = c; b.title = c; b.style.background = c;
-      b.onclick = function () { hex = c; write(); box.dispatchEvent(new Event('change', { bubbles: true })); };
-      chips.appendChild(b);
+    var box = uiColourHybrid({
+      value: o.value,
+      empty: o.empty,
+      alpha: o.alpha,
+      chips: used,
+      ariaDescribedBy: o.ariaDescribedBy,
+      onInput: function (out) { o.put(out); },
+      onChange: function (out) { o.put(out); }
     });
-    show();
     ctl.appendChild(box);
   }
 
@@ -1762,16 +2853,23 @@
     el.querySelector('.id').textContent = f.key;
     el.dataset.key = f.key;
     var hint = hintOf(f);
-    /* the name's tooltip: the explanation, the default and the field id
-       (the line view of the tabs shows no hint under the name) */
-    el.querySelector('.key').title = (hint ? hint + '\n' : '') + (fab !== null ? 'Default: ' + showValue(fab) + '\n' : '') + f.key;
-    el.querySelector('.hint').innerHTML = html(hint) + (fab !== null ? (hint ? ' · ' : '') + '<span class="fab">default ' + html(showValue(fab)) + '</span>' : '') +
+    var hintEl = el.querySelector('.hint');
+    var hintId = 'hint-' + f.key + '-' + (++uiUid);
+    hintEl.id = hintId;
+    el.querySelector('.key').title = '';
+    hintEl.innerHTML = html(hint) + (fab !== null ? (hint ? ' · ' : '') + '<span class="fab">default ' + html(showValue(fab)) + '</span>' : '') +
       (RETIRED.test(f.key) ? ' · <b>old field</b>: ↺ removes it' : '');
-    /* an advanced field says so at the start of its description */
+    /* Subtle clickable info popover with default value + internal PS5 field ID */
+    var infoBtn = uiInfo(
+      hint || labelOf(f.key),
+      [['Default', fab !== null ? showValue(fab) : null], ['Field', f.key], ['Current', showValue(f.value)]]
+    );
+    el.querySelector('.head').insertBefore(infoBtn, el.querySelector('.reset'));
+    /* an advanced field says so cleanly beside its label */
     if (isAdvanced(f.key)) {
       el.classList.add('adv');
       el.querySelector('.key').insertAdjacentHTML('afterend',
-        '<span class="advtag" title="Advanced field: shown with Advanced on, or under More options">Advanced</span>');
+        '<span class="advtag" title="Advanced setting">Advanced</span>');
     }
     var reset = el.querySelector('.reset');
     if (fab === null) reset.remove();
@@ -1813,54 +2911,51 @@
       });
       ctl.appendChild(dbox);
     } else if (f.key === 'tileVertical' || f.key === 'nameCopyWrap' || f.key === 'sysBgWallpaper') {
-      /* on/off fields shown as a list: the tile shape, and the long fake
-         title (nameCopyWrap + nameCopyScroll in one list; one at a time) */
-      var lsel = document.createElement('select');
-      lsel.className = 'btn';
+      /* on/off fields shown as a custom dropdown */
+      var lopts, lval, lchange;
       if (f.key === 'sysBgWallpaper') {
-        /* None / the Home wallpaper / its own picture (sysBgOn + sysBg) */
-        options(lsel, [['', 'None'], ['wp', 'The Home wallpaper'], ['own', 'Own image / video']]);
-        lsel.value = f.value === 'true' ? 'wp' : foldField('sysBgOn') === 'true' ? 'own' : '';
-        lsel.onchange = function () {
-          var w = lsel.value === 'wp' ? 'true' : 'false';
-          setField('sysBgWallpaper', w); setField('sysBgOn', lsel.value === 'own' ? 'true' : 'false'); mark(w);
+        lopts = [['', 'None'], ['wp', 'The Home wallpaper'], ['own', 'Own image / video']];
+        lval = f.value === 'true' ? 'wp' : foldField('sysBgOn') === 'true' ? 'own' : '';
+        lchange = function (val) {
+          var w = val === 'wp' ? 'true' : 'false';
+          setField('sysBgWallpaper', w); setField('sysBgOn', val === 'own' ? 'true' : 'false'); mark(w);
         };
       } else if (f.key === 'tileVertical') {
-        options(lsel, [['false', 'Square 1:1 (PS5)'], ['true', 'Cover 2:3']]);
-        lsel.value = f.value;
-        lsel.onchange = function () { setField(f.key, lsel.value); mark(lsel.value); };
+        lopts = [['false', 'Square 1:1 (PS5)'], ['true', 'Cover 2:3']];
+        lval = f.value;
+        lchange = function (val) { setField(f.key, val); mark(val); };
       } else {
-        options(lsel, [['', 'Cut with “…”'], ['wrap', 'More lines'], ['scroll', 'Scroll sideways']]);
-        lsel.value = f.value === 'true' ? 'wrap' : foldField('nameCopyScroll') === 'true' ? 'scroll' : '';
-        lsel.onchange = function () {
-          var w = lsel.value === 'wrap' ? 'true' : 'false';
-          setField('nameCopyWrap', w); setField('nameCopyScroll', lsel.value === 'scroll' ? 'true' : 'false'); mark(w);
+        lopts = [['', 'Cut with “…”'], ['wrap', 'More lines'], ['scroll', 'Scroll sideways']];
+        lval = f.value === 'true' ? 'wrap' : foldField('nameCopyScroll') === 'true' ? 'scroll' : '';
+        lchange = function (val) {
+          var w = val === 'wrap' ? 'true' : 'false';
+          setField('nameCopyWrap', w); setField('nameCopyScroll', val === 'scroll' ? 'true' : 'false'); mark(w);
         };
       }
+      var lsel = uiSelect({ options: lopts, value: lval, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId, onChange: lchange });
       ctl.appendChild(lsel);
     } else if (f.value === 'true' || f.value === 'false') {
-      var sw = document.createElement('label');
-      sw.className = 'switch';
-      sw.innerHTML = '<input type="checkbox"><span></span>';
-      var cb = sw.querySelector('input');
-      cb.checked = f.value === 'true';
-      cb.onchange = function () {
-        var v = cb.checked ? 'true' : 'false';
-        setField(f.key, v); mark(v);
-        /* one switch for two fields (folder open + close) */
-        (SYNC[f.key] || []).forEach(function (k) { setField(k, v); });
-      };
+      var sw = uiToggle({
+        checked: f.value === 'true',
+        ariaLabel: labelOf(f.key),
+        ariaDescribedBy: hintId,
+        onChange: function (checked) {
+          var v = checked ? 'true' : 'false';
+          setField(f.key, v); mark(v);
+          /* one switch for two fields (folder open + close) */
+          (SYNC[f.key] || []).forEach(function (k) { setField(k, v); });
+        }
+      });
       ctl.appendChild(sw);
     } else if (/FontStyle$|^fontStyle$/.test(f.key)) {
       /* the system font only has bold and italic; 'element font' = elementFont */
-      var fsel = document.createElement('select');
-      fsel.className = 'btn';
-      options(fsel, FONT_STYLES);
-      /* 'new font' of Folio 18-121 = the element font */
       var fnow = f.value === "'new font'" ? 'element font' : f.value.slice(1, -1);
-      if (fnow === 'element font') options(fsel, [['element font', 'Second font (old)']]);
-      fsel.value = fnow;
-      fsel.onchange = function () { setField(f.key, jsString(fsel.value)); mark(jsString(fsel.value)); };
+      var fopts = FONT_STYLES.slice();
+      if (fnow === 'element font') fopts.push(['element font', 'Second font (old)']);
+      var fsel = uiSelect({
+        options: fopts, value: fnow, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (val) { setField(f.key, jsString(val)); mark(jsString(val)); }
+      });
       ctl.appendChild(fsel);
     } else if (/^(search|settings|powerBtn|trophyBtn|padInfo)Icon$|^deco\dIcon$|^tabs(Game|Media|Recent|Fav|Never)Icon$|^tabsGroup(Left|Right)$|^particlesImage$/.test(f.key)) {
       /* a system icon name (typed, with suggestions) or an image uploaded from
@@ -1914,21 +3009,17 @@
         ctl.appendChild(ipick);
       }
       showIcon();
-      var isel = document.createElement('select');
-      isel.className = 'btn';
-      options(isel, [['', 'Your images…']]);
+      var isel = uiSelect({
+        options: [['', 'Your images…']], value: '', searchable: true, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (val) {
+          if (!val) return;
+          itx.value = val;
+          setField(f.key, jsString(val)); mark(jsString(val)); showIcon();
+        }
+      });
       request('GET', '/backgrounds?kind=icons').then(function (t) {
-        JSON.parse(t).forEach(function (name) {
-          var op = document.createElement('option');
-          op.value = name; op.textContent = name;
-          isel.appendChild(op);
-        });
+        isel.addOptions(JSON.parse(t).map(function (name) { return [name, name]; }));
       }).catch(function () {});
-      isel.onchange = function () {
-        if (!isel.value) return;
-        itx.value = isel.value;
-        setField(f.key, jsString(isel.value)); mark(jsString(isel.value)); showIcon();
-      };
       ctl.appendChild(isel);
       var isend = document.createElement('button');
       isend.className = 'btn';
@@ -1945,25 +3036,20 @@
       if (anow) aimg.src = '/asset?kind=avatars&name=' + encodeURIComponent(anow);
       aimg.onerror = function () { aimg.removeAttribute('src'); };
       ctl.appendChild(aimg);
-      var asel = document.createElement('select');
-      asel.className = 'btn';
-      options(asel, [['', 'None']].concat(anow ? [[anow, anow]] : []));
+      var asel = uiSelect({
+        options: [['', 'None']].concat(anow ? [[anow, anow]] : []), value: anow, searchable: true,
+        ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (val) {
+          setField(f.key, jsString(val)); mark(jsString(val));
+          setField('avatarCrop', "''");
+          if (val) { setField('avatarOn', 'true'); aimg.src = '/asset?kind=avatars&name=' + encodeURIComponent(val); }
+          else aimg.removeAttribute('src');
+        }
+      });
       request('GET', '/backgrounds?kind=avatars').then(function (t) {
-        JSON.parse(t).forEach(function (name) {
-          if (name === anow) return;
-          var op = document.createElement('option');
-          op.value = name; op.textContent = name;
-          asel.appendChild(op);
-        });
+        asel.addOptions(JSON.parse(t).map(function (name) { return [name, name]; }));
         asel.value = anow;
       }).catch(function () {});
-      asel.value = anow;
-      asel.onchange = function () {
-        setField(f.key, jsString(asel.value)); mark(jsString(asel.value));
-        setField('avatarCrop', "''");
-        if (asel.value) { setField('avatarOn', 'true'); aimg.src = '/asset?kind=avatars&name=' + encodeURIComponent(asel.value); }
-        else aimg.removeAttribute('src');
-      };
       ctl.appendChild(asel);
       var amake = document.createElement('button');
       amake.className = 'btn';
@@ -1983,30 +3069,28 @@
       adel.title = 'Delete the selected file from the PS5';
       adel.onclick = function () {
         var n = asel.value;
-        if (!n || !confirm('Delete ' + n + ' from the PS5?')) return;
-        request('POST', '/avatar/delete?name=' + encodeURIComponent(n)).then(function () {
-          setField('avatar', "''"); setField('avatarOn', 'false'); setField('avatarCrop', "''");
-          renderTabs(); return apply();
-        }).then(function () { status('avatar ' + n + ' deleted', 'ok'); }).catch(fail);
+        if (!n) return;
+        uiConfirm({ title: 'Delete avatar', message: 'Delete ' + n + ' from the PS5?', okText: 'Delete', danger: true }).then(function (ok) {
+          if (!ok) return;
+          request('POST', '/avatar/delete?name=' + encodeURIComponent(n)).then(function () {
+            setField('avatar', "''"); setField('avatarOn', 'false'); setField('avatarCrop', "''");
+            renderTabs(); return apply();
+          }).then(function () { status('avatar ' + n + ' deleted', 'ok'); uiToast('Avatar deleted', 'ok'); }).catch(fail);
+        });
       };
       ctl.appendChild(adel);
     } else if (f.key === 'homeMusic') {
       /* the theme's music files (in its wallpapers/ folder, so packs carry it) */
-      var msel = document.createElement('select');
-      msel.className = 'btn';
       var mnow = f.value.slice(1, -1);
-      options(msel, [['', 'None']].concat(mnow ? [[mnow, mnow]] : []));
+      var msel = uiSelect({
+        options: [['', 'None']].concat(mnow ? [[mnow, mnow]] : []), value: mnow, searchable: true,
+        ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (val) { setField(f.key, jsString(val)); mark(jsString(val)); }
+      });
       request('GET', '/backgrounds?kind=wallpapers').then(function (t) {
-        JSON.parse(t).forEach(function (name) {
-          if (name === mnow || !AUDIO_FILE.test(name)) return;
-          var op = document.createElement('option');
-          op.value = name; op.textContent = name;
-          msel.appendChild(op);
-        });
+        msel.addOptions(JSON.parse(t).filter(function (name) { return AUDIO_FILE.test(name); }).map(function (name) { return [name, name]; }));
         msel.value = mnow;
       }).catch(function () {});
-      msel.value = mnow;
-      msel.onchange = function () { setField(f.key, jsString(msel.value)); mark(jsString(msel.value)); };
       ctl.appendChild(msel);
       var mplay = document.createElement('button');
       mplay.className = 'btn';
@@ -2035,27 +3119,22 @@
       ctl.appendChild(msend);
     } else if (f.key === 'wallpaper' || f.key === 'bgOverlay' || f.key === 'sysBg') {
       /* uploaded images (/data/Folio/backgrounds) and the button to upload another */
-      var bsel = document.createElement('select');
-      bsel.className = 'btn';
       var bnow = f.value.slice(1, -1);
       /* the overlay is on when an image is picked (bgOverlayOn is not shown) */
       if (f.key === 'bgOverlay' && foldField('bgOverlayOn') !== 'true') bnow = '';
-      options(bsel, [['', 'None']].concat(bnow ? [[bnow, bnow]] : []));
+      var bsel = uiSelect({
+        options: [['', 'None']].concat(bnow ? [[bnow, bnow]] : []), value: bnow, searchable: true,
+        ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (val) {
+          setField(f.key, jsString(val)); mark(jsString(val));
+          if (f.key === 'bgOverlay') setField('bgOverlayOn', val ? 'true' : 'false');
+          if (f.key === 'wallpaper' && val && foldField('wallpaperOn') !== 'true') setField('wallpaperOn', 'true');
+        }
+      });
       request('GET', '/backgrounds?kind=wallpapers').then(function (t) {
-        JSON.parse(t).forEach(function (name) {
-          if (name === bnow) return;
-          var op = document.createElement('option');
-          op.value = name; op.textContent = name;
-          bsel.appendChild(op);
-        });
+        bsel.addOptions(JSON.parse(t).map(function (name) { return [name, name]; }));
         bsel.value = bnow;
       }).catch(function () {});
-      bsel.value = bnow;
-      bsel.onchange = function () {
-        setField(f.key, jsString(bsel.value)); mark(jsString(bsel.value));
-        if (f.key === 'bgOverlay') setField('bgOverlayOn', bsel.value ? 'true' : 'false');
-        if (f.key === 'wallpaper' && bsel.value && foldField('wallpaperOn') !== 'true') setField('wallpaperOn', 'true');
-      };
       ctl.appendChild(bsel);
       var bsend = document.createElement('button');
       bsend.className = 'btn';
@@ -2064,8 +3143,6 @@
       bsend.onclick = function () { bgUploadKey = f.key; document.getElementById('ps5bgfile').click(); };
       ctl.appendChild(bsend);
     } else if (/Align$|^elementFont$|^systemFont(Bold|Italic|BoldItalic|Missing)?$|^footerIcon\d$|^bgGradientCurve$|^bgShade$|^wallpaperVideoFit$|^videoResourceTry$|^foldersBg$|^folders(Vertical|Horizontal)$|^focusShape$|^tileReflectionFlip$|^titleMode$|^ownClockLang$|^animNamesStyle$|^particlesStyle$|^padInfoBattery$/.test(f.key)) {
-      var sel = document.createElement('select');
-      sel.className = 'btn';
       var now = f.value.slice(1, -1);
       var opts = /^footerIcon\d$/.test(f.key)
         ? [['', 'None'], ['x', '✕ Cross'], ['circle', '○ Circle'], ['square', '□ Square'],
@@ -2075,7 +3152,7 @@
         : null;
       if (opts && now && !opts.some(function (o) { return o[0] === now; }))
         opts.push([now, now]);
-      options(sel, opts ? opts : f.key === 'systemFontMissing'
+      var selOpts = opts ? opts : f.key === 'systemFontMissing'
         ? [['system', 'System font in that style'], ['same', 'Same font, no style']]
         : /^(elementFont|systemFont|systemFontBold|systemFontItalic|systemFontBoldItalic)$/.test(f.key)
         ? [['', 'Off'], ['n023055ts.ttf', 'Nimbus Sans'], ['n023055ms.ttf', 'Nimbus Sans M'],
@@ -2123,29 +3200,25 @@
         ? [['en', 'English'], ['pt', 'Português'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano']]
         : f.key === 'titleMode'
         ? (now ? [] : [['', 'From the old fields']]).concat([['game', 'Game title (PS5)'], ['fake', 'Fake title'], ['none', 'None']])
-        : ALIGN);
-      sel.value = f.value.slice(1, -1);
+        : ALIGN;
+      var selVal = f.value.slice(1, -1);
       /* an empty foldersBg is slices; an empty foldersVertical grid */
-      if (!sel.value && /^folders(Bg|Vertical|Horizontal)$/.test(f.key)) sel.value = f.key === 'foldersBg' ? 'slices' : 'grid';
-      sel.onchange = function () {
-        /* a theme still on the old name fields: convert them first (the
-           Big name's place becomes fakeTitleX/Y), then the mode picked here */
-        var moved = f.key === 'titleMode' && values().cur.__old && migrateTitles();
-        setField(f.key, jsString(sel.value)); mark(jsString(sel.value));
-        if (f.key === 'systemFont' && sel.value) fontMissingSame();
-        /* picking a particle style turns the particles on */
-        if (f.key === 'particlesStyle' && sel.value && foldField('particlesOn') !== 'true') { setField('particlesOn', 'true'); renderTabs(); }
-        if (moved) { renderTabs(); status('old name fields converted (game / fake title): Apply to keep them'); }
-      };
+      if (!selVal && /^folders(Bg|Vertical|Horizontal)$/.test(f.key)) selVal = f.key === 'foldersBg' ? 'slices' : 'grid';
+      var sel = uiSelect({
+        options: selOpts, value: selVal, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (val) {
+          var moved = f.key === 'titleMode' && values().cur.__old && migrateTitles();
+          setField(f.key, jsString(val)); mark(jsString(val));
+          if (f.key === 'systemFont' && val) fontMissingSame();
+          if (f.key === 'particlesStyle' && val && foldField('particlesOn') !== 'true') { setField('particlesOn', 'true'); renderTabs(); }
+          if (moved) { renderTabs(); status('old name fields converted (game / fake title): Apply to keep them'); }
+        }
+      });
       ctl.appendChild(sel);
       if (/^(elementFont|systemFont|systemFontBold|systemFontItalic|systemFontBoldItalic)$/.test(f.key)) {
         /* fonts already uploaded (/data/Folio/fonts) and the button to upload another */
         request('GET', '/fonts').then(function (t) {
-          JSON.parse(t).forEach(function (name) {
-            var op = document.createElement('option');
-            op.value = name; op.textContent = name + ' (yours)';
-            sel.appendChild(op);
-          });
+          sel.addOptions(JSON.parse(t).map(function (name) { return [name, name + ' (yours)']; }));
           sel.value = now;
         }).catch(function () {});
         var send = document.createElement('button');
@@ -2158,26 +3231,29 @@
     } else if (/^(nameCopy|user|footer)Shadow$/.test(f.key)) {
       /* -1 = like the Text shadow of all texts, 0 = none, N = own size */
       var shv = Number(f.value);
-      var shSel = document.createElement('select');
-      shSel.className = 'btn';
-      options(shSel, [['like', 'Like all texts'], ['none', 'None'], ['own', 'Own size']]);
-      var shRange = document.createElement('input'), shNum = document.createElement('input');
-      shRange.type = 'range'; shRange.min = 1; shRange.max = 40; shRange.step = 1;
-      shNum.type = 'number'; shNum.min = 1; shNum.step = 1;
       var shPut = function (val) { setField(f.key, String(val)); mark(String(val)); };
+      var shRange = uiSlider({ min: 1, max: 40, step: 1, value: shv > 0 ? shv : 4, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId });
+      var shNum = document.createElement('input');
+      shNum.type = 'number'; shNum.min = 1; shNum.step = 1;
+      var shSel = uiSelect({
+        options: [['like', 'Like all texts'], ['none', 'None'], ['own', 'Own size']],
+        value: shv < 0 ? 'like' : shv === 0 ? 'none' : 'own',
+        ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        onChange: function (mode) {
+          var sz = Number(shNum.value) || 4;
+          shPut(mode === 'like' ? -1 : mode === 'none' ? 0 : sz);
+          shShow(mode, sz);
+        }
+      });
       var shShow = function (mode, size) {
         shSel.value = mode;
         shRange.style.display = shNum.style.display = mode === 'own' ? '' : 'none';
         shRange.value = shNum.value = String(size);
+        uiSyncSlider(shRange);
       };
       shShow(shv < 0 ? 'like' : shv === 0 ? 'none' : 'own', shv > 0 ? shv : 4);
-      shSel.onchange = function () {
-        var sz = Number(shNum.value) || 4;
-        shPut(shSel.value === 'like' ? -1 : shSel.value === 'none' ? 0 : sz);
-        shShow(shSel.value, sz);
-      };
-      shRange.oninput = function () { shNum.value = shRange.value; shPut(Number(shRange.value)); };
-      shNum.oninput = function () { if (Number(shNum.value) > 0) { shRange.value = shNum.value; shPut(Number(shNum.value)); } };
+      shRange.addEventListener('input', function () { shNum.value = shRange.value; shPut(Number(shRange.value)); });
+      shNum.oninput = function () { if (Number(shNum.value) > 0) { shRange.value = shNum.value; uiSyncSlider(shRange); shPut(Number(shNum.value)); } };
       ctl.appendChild(shSel); ctl.appendChild(shRange); ctl.appendChild(shNum);
     } else if (RGB_KEY.test(f.key)) {
       /* focusLineR/G/B (or focusGlowR/G/B) as one colour */
@@ -2208,42 +3284,44 @@
           nf.dispatchEvent(new Event('change', { bubbles: true }));
         };
       }
-      colourCtl(ctl, { value: hexOf(cur0[pre + 'R'], cur0[pre + 'G'], cur0[pre + 'B']), put: putRgb });
+      colourCtl(ctl, { value: hexOf(cur0[pre + 'R'], cur0[pre + 'G'], cur0[pre + 'B']), put: putRgb, ariaDescribedBy: hintId });
     } else if (f.value.charAt(0) === "'" && isColourKey(f.key)) {
-      /* every colour field: the same control, no hex to type */
       colourCtl(ctl, {
         value: f.value.slice(1, -1),
         empty: fab === "''" || f.value === "''",
         alpha: /^'#[0-9a-f]{8}'$/i.test(fab || '') || /^'#[0-9a-f]{8}'$/i.test(f.value),
+        ariaDescribedBy: hintId,
         put: function (t) { setField(f.key, jsString(t)); mark(jsString(t)); }
       });
     } else if (f.value.charAt(0) === "'") {
       var txt = document.createElement('input');
       txt.type = 'text'; txt.value = f.value.slice(1, -1);
+      txt.setAttribute('aria-describedby', hintId);
       txt.oninput = function () { setField(f.key, jsString(txt.value)); mark(jsString(txt.value)); };
       ctl.appendChild(txt);
     } else {
       var v = Number(f.value), r = range(f.key, v), unit = unitOf(f.key), pct = unit === '%';
-      var slider = document.createElement('input');
+      var mx0 = DYNMAX[f.key] ? Math.max(1, DYNMAX[f.key](values().cur)) : r[1];
+      var slider = uiSlider({ min: r[0], max: mx0, step: r[2], value: v, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId });
       var num = document.createElement('input');
       /* '%': the slider and the theme keep 0-1, the number box shows 0-100 */
       var toBox = function (x) { return pct ? Math.round(Number(x) * 1000) / 10 : Number(x); };
       var fromBox = function (x) { return pct ? Math.round(Number(x) * 10) / 1000 : Number(x); };
-      slider.type = 'range'; slider.min = r[0]; slider.max = r[1]; slider.step = r[2]; slider.value = v;
-      if (DYNMAX[f.key]) { slider.max = Math.max(1, DYNMAX[f.key](values().cur)); num.max = slider.max; }
+      if (DYNMAX[f.key]) num.max = mx0;
       num.type = 'number'; num.step = pct ? Math.round(r[2] * 100) : r[2]; num.value = toBox(v);
+      num.setAttribute('aria-describedby', hintId);
       var put = function (val) {
         if (val === '' || isNaN(Number(val))) return;
         var s = String(Number(val));
         setField(f.key, s); mark(s);
       };
-      slider.oninput = function () { num.value = toBox(slider.value); put(slider.value); };
+      slider.addEventListener('input', function () { num.value = toBox(slider.value); put(slider.value); });
       num.oninput = function () {
         if (num.value === '' || isNaN(Number(num.value))) return;
         var x = fromBox(num.value);
         if (x < Number(slider.min)) slider.min = x;
         if (x > Number(slider.max)) slider.max = x;
-        slider.value = x; put(x);
+        slider.value = x; uiSyncSlider(slider); put(x);
       };
       ctl.appendChild(slider); ctl.appendChild(num);
       /* RANGES[k][4]: what 0 means (e.g. 'Stock'), shown instead of the unit */
@@ -2294,6 +3372,7 @@
     }
     return el;
   }
+
 
   /* ---- Top bar icons: one button per icon; it opens a window with only
      that icon's fields (the fields for all icons stay under the row) ---- */
@@ -2471,59 +3550,119 @@
     view.innerHTML = '';
     var q = (filter || '').trim().toLowerCase(), shown = 0;
     list.forEach(function (g) {
+      var secTitle = SECTION_EN[g.name] || g.name;
       var fields = g.fields.filter(function (f) {
-        if (f.head) return !q;
+        if (f.head) return !q && !onlyModified;
         if (RGB_FOLDED.test(f.key) || f.key === 'avatarCrop') return false;
-        return !q ||(f.key + ' ' + labelOf(f.key) + ' ' + hintOf(f)).toLowerCase().indexOf(q) >= 0;
+        if (onlyModified && !isFieldModified(f)) return false;
+        return !q || fieldMatchesQuery(f, q, secTitle, '');
       });
       if (!fields.length) return;
       var sec = document.createElement('section');
       sec.className = 'section rows' + (g.cls ? ' ' + g.cls : '');
       sec.innerHTML = '<h2></h2>';
-      sec.querySelector('h2').textContent = SECTION_EN[g.name] || g.name;
-      /* 'hideall' group: a switch in the title turns every switch of the
+      sec.querySelector('h2').textContent = secTitle;
+      /* 'hideall' group: a custom switch in the title turns every switch of the
          group on or off (on when all are on) */
-      if (/\bhideall\b/.test(g.cls || '') && !q) {
+      if (/\bhideall\b/.test(g.cls || '') && !q && !onlyModified) {
         var bools = fields.filter(function (f) { return f.value === 'true' || f.value === 'false'; });
-        var allSw = document.createElement('label');
-        allSw.className = 'switch allsw';
-        allSw.title = 'Hide all of them (off = show all)';
-        allSw.innerHTML = '<input type="checkbox"><span></span>';
-        var allCb = allSw.querySelector('input');
-        allCb.checked = bools.length > 0 && bools.every(function (f) { return f.value === 'true'; });
-        allCb.onchange = function () {
-          var v = allCb.checked ? 'true' : 'false';
-          bools.forEach(function (f) { setField(f.key, v); });
-          renderTabs();
-        };
+        var allSw = uiToggle({
+          className: 'allsw',
+          title: 'Hide all of them (off = show all)',
+          ariaLabel: 'Hide all',
+          checked: bools.length > 0 && bools.every(function (f) { return f.value === 'true'; }),
+          onChange: function (v) {
+            var val = v ? 'true' : 'false';
+            bools.forEach(function (f) { setField(f.key, val); });
+            renderTabs();
+          }
+        });
         var h2 = sec.querySelector('h2');
         h2.insertAdjacentHTML('beforeend', '<small class="allsw-txt">Hide all</small>');
         h2.appendChild(allSw);
       }
       /* the top icons: a row of icons, each opens its own options */
-      if (g.name === 'top icons' && !q) {
+      if (g.name === 'top icons' && !q && !onlyModified) {
         shown += iconStrip(sec, fields, list);
         view.appendChild(sec);
         return;
       }
       /* free boxes and icons: a button each, it opens its own options */
-      if ((g.name === 'boxes' || g.name === 'decorations') && !q) {
+      if ((g.name === 'boxes' || g.name === 'decorations') && !q && !onlyModified) {
         shown += iconStrip(sec, fields, list, g.name === 'boxes' ? BOX_GROUPS : DECO_GROUPS, 'Other');
         view.appendChild(sec);
         return;
       }
+      var hasHeads = fields.some(function (f) { return f.head; });
+      var basicFields = [], advFields = [];
+      if (!q && !onlyModified && ADV && !hasHeads) {
+        fields.forEach(function (f) {
+          if (isAdvanced(f.key)) advFields.push(f); else basicFields.push(f);
+        });
+      }
+      var useAdvFold = advFields.length > 0 && basicFields.length > 0;
       var grid = document.createElement('div');
       grid.className = 'grid';
-      fields.forEach(function (f) {
+      (useAdvFold ? basicFields : fields).forEach(function (f) {
         if (f.head) { var hh = document.createElement('h4'); hh.className = 'grouphead'; hh.textContent = f.head; grid.appendChild(hh); return; }
         grid.appendChild(card(f)); shown++;
       });
       sec.appendChild(grid);
+      if (useAdvFold) {
+        var modAdv = advFields.filter(isFieldModified).length;
+        var wrap = document.createElement('div');
+        wrap.className = 'adv-group';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'adv-group-btn';
+        btn.setAttribute('aria-expanded', modAdv > 0 ? 'true' : 'false');
+        btn.innerHTML = '<span>Advanced options</span><span style="display:inline-flex;align-items:center;gap:8px">' +
+          '<span class="adv-cnt">' + advFields.length + (modAdv ? ' · ' + modAdv + ' modified' : '') + '</span>' + UI_CHEV + '</span>';
+        var body = document.createElement('div');
+        body.className = 'adv-group-body';
+        body.hidden = modAdv === 0;
+        var agrid = document.createElement('div');
+        agrid.className = 'grid';
+        advFields.forEach(function (f) { agrid.appendChild(card(f)); shown++; });
+        body.appendChild(agrid);
+        btn.onclick = function () {
+          var open = btn.getAttribute('aria-expanded') === 'true';
+          btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+          body.hidden = open;
+        };
+        wrap.appendChild(btn);
+        wrap.appendChild(body);
+        sec.appendChild(wrap);
+      }
       view.appendChild(sec);
     });
-    if (!shown) view.innerHTML = '<p class="empty">' + (q ? 'No field matches “' + html(filter) + '”.' : 'No fields here.') + '</p>';
+    if (!shown) {
+      var emp = document.createElement('div');
+      emp.className = 'empty';
+      if (onlyModified) {
+        emp.innerHTML = '<p style="margin:0 0 12px">No modified settings here yet.</p>';
+        var clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'ui-chip';
+        clr.textContent = 'Show all settings';
+        clr.onclick = function () { onlyModified = false; renderTabs(); };
+        emp.appendChild(clr);
+      } else if (q) {
+        emp.innerHTML = '<p style="margin:0 0 12px">No setting matches “' + html(filter) + '”.</p>';
+        var clr2 = document.createElement('button');
+        clr2.type = 'button';
+        clr2.className = 'ui-chip';
+        clr2.textContent = 'Clear search';
+        clr2.onclick = function () { query = ''; renderTabs(); };
+        emp.appendChild(clr2);
+      } else {
+        emp.textContent = 'No fields here.';
+      }
+      view.appendChild(emp);
+    }
     applyDepends();
   }
+
   /* ---- Visual: Settings and Trophies pages ----
      A drawing of the Settings list, a Settings page with a side bar, or the
      Trophies list, made from the "system screens" fields (on the right).
@@ -2576,14 +3715,17 @@
     view.innerHTML = '<div class="vbar">' + visualPages() +
       (V.page === 'settings' ? '<div class="group" id="vsyssub"><button data-s="list">Main list</button>' +
                                '<button data-s="side">Page with side bar</button></div>' : '') +
-      '<div class="group"><label class="btn" title="Every change is saved and the console reloaded"><input type="checkbox" id="vlive">Live</label></div>' +
+      '<div class="group" id="vlivewrap"></div>' +
       '<span class="info" id="sysinfo"></span></div>' +
       '<div class="vwrap"><div class="stagebox"><div class="stage" id="sysstage"><div id="sysscreen" class="screen"></div></div></div>' +
       '<div class="vpanel" id="vpanel"></div></div>';
     bindPages();
-    var live = document.getElementById('vlive');
-    live.checked = V.live;
-    live.onchange = function () { V.live = live.checked; store('theme-live', V.live ? '1' : '0'); };
+    var liveSw = uiToggle({
+      id: 'vlive', label: 'Live', pill: true, checked: V.live,
+      title: 'Every change is saved and the console reloaded',
+      onChange: function (v) { V.live = v; store('theme-live', V.live ? '1' : '0'); }
+    });
+    document.getElementById('vlivewrap').appendChild(liveSw);
     view.querySelectorAll('#vsyssub button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.s === V.sysSub);
       b.onclick = function () { V.sysSub = b.dataset.s; store('theme-vsys', V.sysSub); showSysVisual(); };
@@ -2699,6 +3841,7 @@
     ta.oninput = function () { source = ta.value; };
     view.appendChild(ta);
   }
+
   /* ================= Logs tab =================
      Debug mode (kept by the PS5 in debug.on, never in a theme), this
      PS5's model and firmware, the live log and the saved ones. The same
@@ -2851,15 +3994,13 @@
       '<b>/data/Folio/Logs/</b> (FTP or USB). Debug mode is never saved in a theme.</p>';
     var row = document.createElement('div');
     row.className = 'row';
-    var sw = document.createElement('label');
-    sw.className = 'switch';
-    sw.innerHTML = '<input type="checkbox"><span></span>';
-    var on = sw.firstChild;
-    on.checked = !!info.debug;
+    var sw = uiToggle({
+      checked: !!info.debug,
+      ariaLabel: 'Debug mode',
+      onChange: function (v) { setDebug(v, v); }
+    });
     var lab = document.createElement('b');
     lab.textContent = info.debug ? 'Debug mode is on' : 'Debug mode';
-    /* debug mode also maps Settings and Trophies (no separate switch) */
-    on.onchange = function () { setDebug(on.checked, on.checked); };
     row.appendChild(sw); row.appendChild(lab);
     dsec.appendChild(row);
     top.appendChild(dsec);
@@ -2910,6 +4051,7 @@
     refreshLogList();
     if (!sysInfo) loadSysinfo().then(function (i) { if (i && current === 'log') showLog(logExtra); });
   }
+
   /* ================= folders tab =================
      The games come from GET /games (sent by the Home's theme.js) with their
      icons from GET /icon?p=<path>. Drag a game onto a folder (or click a game,
@@ -3165,11 +4307,9 @@
       'Press <b>Apply</b> to send it to the PS5.</p><div class="row"><button id="fnew">+ New folder</button>' +
       '<span class="fold-seg" id="fspace"><button data-s="game">Games</button><button data-s="media">Media</button></span>' +
       '<button id="frefresh">Refresh games</button><input id="fsearch" class="fold-search" type="search" ' +
-      'placeholder="Search games…"><label class="btn" title="Background colour of the folder icons">Folder colour ' +
-      '<input id="fcolor" type="color" style="width:34px;height:22px;border:0;background:none;vertical-align:middle"></label>' +
-      '<label class="btn" title="Opacity of the folder icons that have no opacity of their own">Opacity ' +
-      '<input id="falpha" type="range" min="0" max="1" step="0.05" style="width:90px;vertical-align:middle"> ' +
-      '<span id="falphav"></span></label>' +
+      'placeholder="Search games…"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour </span>' +
+      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity ' +
+      '<span id="falphav"></span></span>' +
       '<button id="fremake" title="Make the mosaic icons again">Remake icons</button></div><div class="fold-wrap"><div class="fold-box" id="fgames"></div>' +
       '<div id="ffolders"></div></div></section>');
     document.getElementById('fnew').onclick = function () {
@@ -3187,14 +4327,22 @@
     var fs = document.getElementById('fsearch');
     fs.value = foldQuery;
     fs.oninput = function () { foldQuery = fs.value; foldPage = 0; drawFolders(); };
-    var fc = document.getElementById('fcolor');
-    fc.value = /^#[0-9a-f]{6}$/i.test(foldField('foldersColor')) ? foldField('foldersColor') : '#24345a';
-    fc.onchange = function () { setField('foldersColor', jsString(fc.value)); foldSave(foldParse(foldValue())); };
-    var fa = document.getElementById('falpha'), fav = document.getElementById('falphav');
-    fa.value = foldAlphaDef();
-    fav.textContent = Math.round(fa.value * 100) + '%';
-    fa.oninput = function () { fav.textContent = Math.round(fa.value * 100) + '%'; };
-    fa.onchange = function () { setField('foldersAlpha', String(parseFloat(fa.value))); foldSave(foldParse(foldValue())); };
+    var fcWrap = document.getElementById('fcolorwrap');
+    var fcVal = /^#[0-9a-f]{6}$/i.test(foldField('foldersColor')) ? foldField('foldersColor') : '#24345a';
+    fcWrap.appendChild(uiColourHybrid({
+      id: 'fcolor', value: fcVal, compact: true,
+      onChange: function (out) { if (out) { setField('foldersColor', jsString(out)); foldSave(foldParse(foldValue())); } }
+    }));
+    var faWrap = document.getElementById('falphawrap'), fav = document.getElementById('falphav');
+    var fa = uiSlider({
+      id: 'falpha', min: 0, max: 1, step: 0.05, value: foldAlphaDef(),
+      ariaLabel: 'Folder opacity',
+      onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
+      onChange: function (v) { setField('foldersAlpha', String(parseFloat(v))); foldSave(foldParse(foldValue())); }
+    });
+    fa.style.width = '90px'; fa.style.verticalAlign = 'middle';
+    faWrap.insertBefore(fa, fav);
+    fav.textContent = Math.round(Number(fa.value) * 100) + '%';
     document.getElementById('fremake').onclick = function () { foldSave(foldParse(foldValue())); };
     if (foldValue() === null) {
       document.getElementById('ffolders').innerHTML = '<p class="empty">This theme.js has no "folders" field (old version).</p>';
@@ -3224,6 +4372,7 @@
       return (g.space || 'game') === foldSpace && !/^NPXS4(0071|0047|0139|0056)$/.test(g.id);
     });
   }
+
   /* ---- Tiles tab (remade): the pictures of each game in its
      four formats, kept on the PS5 as <titleId>_<format>_<n>.png|jpg:
      customtile 1x1 (square tiles), 2x3 (vertical tiles), 92x43 (Steam
@@ -3542,6 +4691,7 @@
       status(done + ' of ' + jpgs.length + ' JPEG tile pictures now PNG' + (done ? ' — press Apply to reload the Home' : ''), done ? 'ok' : '');
     }).catch(function (e) { ctJpgBusy = false; fail(e); });
   }
+
   /* ---- animated pictures, any upload, and the cropper ----
      A picture for the square / vertical / Steam / background formats can be
      a PNG, JPEG, WebP, animated WebP, APNG, GIF (first frame) or a video
@@ -3800,6 +4950,7 @@
     for (var i = 0; i < list.length; i++) if (MediaRecorder.isTypeSupported(list[i])) return list[i];
     return '';
   }
+
   /* ---- Smooth motion (frame interpolation made here, on the PC) ----
      Animated WebP / APNG from SteamGridDB often run at 8-15 frames a second.
      Before recording, the movement between each pair of frames is measured
@@ -4315,6 +5466,7 @@
     var data = catBytes(tracks.map(function (t) { return t.data; }));
     return catBytes([ftyp, moovB, new Uint8Array(be32(data.length + 8)), new Uint8Array([109, 100, 97, 116]), data]);
   }
+
   /* ---- logos. Still: trimmed PNG (logoPng). Animated: the same
      trimmed PNG (first frame) + a sprite sheet of the frames (H.264 has no
      transparency): <ID>_logo_<n>.sheet_<cols>x<rows>_<frames>_<ms>.png,
@@ -4494,26 +5646,23 @@
       var sr = document.createElement('div'); sr.className = 'row';
       var sl = document.createElement('span'); sl.className = 'tip'; sl.style.margin = '0';
       sl.textContent = 'Make frames in between';
-      var sel = document.createElement('select');
-      sel.id = 'impSmooth';
-      [['motion', 'Yes — follow the movement'], ['blend', 'Yes — cross-fade only'], ['off', 'No — keep the original frames']].forEach(function (x) {
-        var op = document.createElement('option'); op.value = x[0]; op.textContent = x[1];
-        if (x[0] === smoothMode) op.selected = true;
-        sel.appendChild(op);
+      var sel = uiSelect({
+        id: 'impSmooth', compact: true, value: smoothMode, searchable: false,
+        title: 'Animated pictures often have 8-15 frames a second. Motion measures how things move and makes the frames in between (on this PC), so the MP4 has ' +
+          SMOOTH_FPS + ' fps; the PS5 only plays it. Cross-fade only mixes the two frames. The choice is remembered for the next download.',
+        options: [['motion', 'Yes — follow the movement'], ['blend', 'Yes — cross-fade only'], ['off', 'No — keep the original frames']],
+        onChange: function (val) {
+          smoothMode = val;
+          try { localStorage.setItem('zt.smooth', smoothMode); } catch (e) {}
+          stText();
+        }
       });
       var st = document.createElement('span'); st.className = 'tip'; st.style.margin = '0';
       var stText = function () {
         st.textContent = fps.toFixed(1) + ' fps → ' + (smoothUsed(m) ? SMOOTH_FPS + ' fps in the MP4' :
           smoothMode === 'off' ? 'as it is' : 'already smooth, kept as it is');
       };
-      sel.onchange = function () {
-        smoothMode = sel.value;
-        try { localStorage.setItem('zt.smooth', smoothMode); } catch (e) {}
-        stText();
-      };
       stText();
-      sel.title = 'Animated pictures often have 8-15 frames a second. Motion measures how things move and makes the frames in between (on this PC), so the MP4 has ' +
-        SMOOTH_FPS + ' fps; the PS5 only plays it. Cross-fade only mixes the two frames. The choice is remembered for the next download.';
       sr.appendChild(sl); sr.appendChild(sel); sr.appendChild(st);
       box.appendChild(sr);
     }
@@ -5207,6 +6356,7 @@
     /* animated backgrounds: motionbgs.com as a second source */
     if (k === 'bg' && sgAnim) mbDraw(dEl, g);
   }
+
   /* ---- motionbgs.com: live wallpapers made by fans (HD MP4, 16:9),
      searched through the PS5 (/mbg/...; the site has no CORS). Nothing of
      it is kept by Folio: the video the user picks becomes one of this
@@ -5508,10 +6658,9 @@
       card.className = 'fold-card';
       card.innerHTML = '<div class="fold-head"><input class="nm" maxlength="40"><span class="cnt"></span>' +
         '<input class="pos" type="number" min="0" max="99" title="Position in the row, 0 = first">' +
-        '<select class="btn"></select><button title="Delete folder">Delete</button></div>' +
-        '<div class="fold-head fold-look"><span class="cnt">Folder colour</span><input class="fc" type="color" ' +
-        'title="Background colour of this folder (mosaic)">' +
-        '<span class="cnt">Opacity</span><input class="fa" type="range" min="0" max="1" step="0.05">' +
+        '<span class="fsel-slot"></span><button class="fdel" title="Delete folder">Delete</button></div>' +
+        '<div class="fold-head fold-look"><span class="cnt">Folder colour</span><span class="fc-slot"></span>' +
+        '<span class="cnt">Opacity</span><span class="fa-slot" style="display:inline-flex;align-items:center;gap:6px;min-width:110px"></span>' +
         '<span class="cnt fav"></span><button class="fu" title="Use an image of yours as the folder icon">Upload image…</button>' +
         '<input class="ff" type="file" accept=".png,image/png" style="display:none"></div>';
       card.querySelector('.cnt').textContent = f.ids.length + (f.ids.length === 1 ? ' game' : ' games');
@@ -5524,20 +6673,28 @@
         l[i].pos = isNaN(v) ? null : Math.max(0, v);
         foldSave(l);
       };
-      var fc = card.querySelector('.fc'), fa = card.querySelector('.fa'), fav = card.querySelector('.fav');
-      fc.value = f.color || foldField('foldersColor') || '#24345a';
-      fa.value = foldAlpha(f);
-      fav.textContent = Math.round(fa.value * 100) + '%';
-      [fc, fa].forEach(function (el) { el.onclick = function (ev) { ev.stopPropagation(); }; });
-      fa.oninput = function () { fav.textContent = Math.round(fa.value * 100) + '%'; };
       var look = function (k, v) {
         var l = foldParse(foldValue());
         l[i][k] = v;
         if (!foldIsAuto(l[i])) l[i].icon = 'auto';
         foldSave(l);
       };
-      fc.onchange = function () { look('color', fc.value); };
-      fa.onchange = function () { look('alpha', parseFloat(fa.value)); };
+      var fav = card.querySelector('.fav');
+      var fc = uiColourHybrid({
+        value: f.color || foldField('foldersColor') || '#24345a',
+        compact: true, stopClick: true, title: 'Background colour of this folder (mosaic)',
+        onChange: function (out) { if (out) look('color', out); }
+      });
+      card.querySelector('.fc-slot').appendChild(fc);
+      var fa = uiSlider({
+        min: 0, max: 1, step: 0.05, value: foldAlpha(f), ariaLabel: 'Folder opacity',
+        onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
+        onChange: function (v) { look('alpha', parseFloat(v)); }
+      });
+      fa.onclick = function (ev) { ev.stopPropagation(); };
+      fa.style.width = '88px';
+      card.querySelector('.fa-slot').appendChild(fa);
+      fav.textContent = Math.round(Number(fa.value) * 100) + '%';
       var fu = card.querySelector('.fu'), ff = card.querySelector('.ff');
       fu.onclick = function (ev) { ev.stopPropagation(); ff.click(); };
       ff.onchange = function () {
@@ -5557,21 +6714,20 @@
       name.value = f.name;
       name.onclick = function (ev) { ev.stopPropagation(); };
       name.onchange = function () { var l = foldParse(foldValue()); l[i].name = name.value; foldSave(l); };
-      var sel = card.querySelector('select');
       var own = foldBgs.filter(function (n) { return !/^zt_folder_/.test(n); });
-      ['auto', ''].concat(own).forEach(function (n) {
-        var o = document.createElement('option');
-        o.value = n; o.textContent = n === 'auto' ? 'Icon: mosaic' : n || 'Icon: first game';
-        sel.appendChild(o);
+      var fOpts = ['auto', ''].concat(own).map(function (n) {
+        return [n, n === 'auto' ? 'Icon: mosaic' : n || 'Icon: first game'];
       });
-      if (f.icon && !foldIsAuto(f) && own.indexOf(f.icon) < 0) {
-        var o2 = document.createElement('option'); o2.value = f.icon; o2.textContent = f.icon; sel.appendChild(o2);
-      }
-      sel.value = foldIsAuto(f) ? 'auto' : f.icon;
-      sel.title = 'Folder icon (.png uploaded as a background image)';
+      if (f.icon && !foldIsAuto(f) && own.indexOf(f.icon) < 0) fOpts.push([f.icon, f.icon]);
+      var sel = uiSelect({
+        options: fOpts, value: foldIsAuto(f) ? 'auto' : f.icon, compact: true,
+        title: 'Folder icon (.png uploaded as a background image)',
+        ariaLabel: 'Folder icon',
+        onChange: function (val) { var l = foldParse(foldValue()); l[i].icon = val; foldSave(l); }
+      });
       sel.onclick = function (ev) { ev.stopPropagation(); };
-      sel.onchange = function () { var l = foldParse(foldValue()); l[i].icon = sel.value; foldSave(l); };
-      var del = card.querySelector('button');
+      card.querySelector('.fsel-slot').appendChild(sel);
+      var del = card.querySelector('button.fdel');
       del.onclick = function (ev) { ev.stopPropagation(); var l = foldParse(foldValue()); l.splice(i, 1); foldSave(l); };
       var games = document.createElement('div');
       games.className = 'fold-games';
@@ -5602,6 +6758,7 @@
       el.scrollTop = el.scrollHeight;
     }).catch(fail);
   }
+
 
   /* ================= visual editor =================
      A 1920x1080 screen with each element in a box. The position comes from
@@ -6612,6 +7769,7 @@
     return s ? '<div class="sim" style="position:absolute;inset:0">' + s + '</div>' : '';
   }
 
+
   /* ---- wallpapers in the Visual tab ----
      Files come from the PS5 (GET /asset, wallpapers/ or the old
      backgrounds/). The video element is kept between redraws, so it does
@@ -7051,7 +8209,7 @@
     if (V.page === 'settings' || V.page === 'trophy') { showSysVisual(); return; }
     view.innerHTML =
       '<div class="vbar">' + visualPages() +
-      '<div class="group"><label class="btn" title="Every change is saved and the Home reloaded on the console"><input type="checkbox" id="vlive">Live</label>' +
+      '<div class="group" id="vlivewrap">' +
       '<button id="vmeasure" title="Ask the PS5 again where each element is on its screen">Read PS5 positions</button></div>' +
       '<div class="group"><button data-mode="preview" title="Draw an approximation of each element">Preview</button>' +
       '<button data-mode="boxes" title="Only the element boxes (best with a screenshot behind)">Boxes</button></div>' +
@@ -7062,9 +8220,12 @@
       '<div class="vwrap"><div class="stagebox"><div class="stage" id="vstage"><div id="vscreen" class="screen"></div></div></div>' +
       '<div class="vpanel" id="vpanel"></div></div>';
     bindPages();
-    var live = document.getElementById('vlive');
-    live.checked = V.live;
-    live.onchange = function () { V.live = live.checked; store('theme-live', V.live ? '1' : '0'); };
+    var liveSw = uiToggle({
+      id: 'vlive', label: 'Live', pill: true, checked: V.live,
+      title: 'Every change is saved and the Home reloaded on the console',
+      onChange: function (v) { V.live = v; store('theme-live', V.live ? '1' : '0'); }
+    });
+    document.getElementById('vlivewrap').insertBefore(liveSw, document.getElementById('vmeasure'));
     document.getElementById('vmeasure').onclick = function () { status('measuring…'); refreshLayout().then(function () { status(V.measured ? 'measurements read' : 'no /layout (old ELF?)', V.measured ? 'ok' : 'err'); }); };
     /* optional layers: switched on/off here; off ones are not drawn */
     var layers = document.getElementById('vlayers');
@@ -7073,24 +8234,22 @@
      ['box3On', 'Box 3'], ['fakeTrophies', 'Fake trophies'], ['playInfoOn', 'Play info'], ['deco1On', 'Icon 1'], ['deco2On', 'Icon 2'],
      ['deco3On', 'Icon 3'], ['deco4On', 'Icon 4'], ['powerBtnOn', 'Power button'], ['trophyBtnOn', 'Trophies button'],
      ['padInfoOn', 'Controller']].forEach(function (l) {
-      var lab = document.createElement('label');
-      lab.innerHTML = '<input type="checkbox">';
-      lab.appendChild(document.createTextNode(l[1]));
-      var cb = lab.querySelector('input');
-      cb.checked = !!values().cur[l[0]];
-      cb.onchange = function () {
-        /* the fake title is titleMode 'fake'; off = the game title */
-        if (l[0] === '__fake') setField('titleMode', jsString(cb.checked ? 'fake' : 'game'));
-        else setField(l[0], cb.checked ? 'true' : 'false');
-        if (cb.checked) V.sel = l[0] === 'topBarBgOn' ? 'topBarBgEl' : l[0] === 'footerBgOn' ? 'footerBgEl' :
-                                l[0] === '__fake' ? 'fakeTitle' : l[0] === 'logoOn' ? 'logo' : l[0] === 'user' ? 'user' : l[0] === 'ownClock' ? 'ownClock' :
-                                /^box\d/.test(l[0]) ? l[0].replace('On', '') :
-                                /Detached$/.test(l[0]) ? l[0] : l[0] === 'fakeTrophies' ? 'homeTrophies' : l[0] === 'playInfoOn' ? 'playInfo' :
-                                /^deco\dOn$/.test(l[0]) ? l[0].replace('On', '') :
-                                /^(powerBtn|trophyBtn|padInfo)On$/.test(l[0]) ? l[0].replace('On', '') : 'footer';
-        panel(); changed();
-      };
-      layers.appendChild(lab);
+      var lt = uiToggle({
+        checked: !!values().cur[l[0]],
+        label: l[1],
+        onChange: function (checked) {
+          if (l[0] === '__fake') setField('titleMode', jsString(checked ? 'fake' : 'game'));
+          else setField(l[0], checked ? 'true' : 'false');
+          if (checked) V.sel = l[0] === 'topBarBgOn' ? 'topBarBgEl' : l[0] === 'footerBgOn' ? 'footerBgEl' :
+                                  l[0] === '__fake' ? 'fakeTitle' : l[0] === 'logoOn' ? 'logo' : l[0] === 'user' ? 'user' : l[0] === 'ownClock' ? 'ownClock' :
+                                  /^box\d/.test(l[0]) ? l[0].replace('On', '') :
+                                  /Detached$/.test(l[0]) ? l[0] : l[0] === 'fakeTrophies' ? 'homeTrophies' : l[0] === 'playInfoOn' ? 'playInfo' :
+                                  /^deco\dOn$/.test(l[0]) ? l[0].replace('On', '') :
+                                  /^(powerBtn|trophyBtn|padInfo)On$/.test(l[0]) ? l[0].replace('On', '') : 'footer';
+          panel(); changed();
+        }
+      });
+      layers.appendChild(lt);
     });
     var modes = view.querySelectorAll('[data-mode]');
     var setMode = function (m) {
@@ -7457,10 +8616,13 @@
     Object.keys(DYNMAX).forEach(function (k) {
       document.querySelectorAll('.card[data-key="' + k + '"]').forEach(function (el) {
         var mx = Math.max(1, DYNMAX[k](c));
-        el.querySelectorAll('input[type=range], input[type=number]').forEach(function (i) { i.max = mx; });
+        el.querySelectorAll('input[type=range], input[type=number]').forEach(function (i) {
+          i.max = mx;
+          if (i.type === 'range') uiSyncSlider(i);
+        });
       });
     });
-    if (query) { document.querySelectorAll('.card.dep-off').forEach(function (el) { el.classList.remove('dep-off'); }); return; }
+    if (query || onlyModified) { document.querySelectorAll('.card.dep-off').forEach(function (el) { el.classList.remove('dep-off'); }); return; }
     document.querySelectorAll('.card[data-key]').forEach(function (el) {
       var d = DEPENDS[el.dataset.key];
       if (d) el.classList.toggle('dep-off', !d(c));
@@ -7564,10 +8726,28 @@
     h.style.display = '';
     h.innerHTML = '<div class="th-txt"><h2></h2><p class="th-desc"></p>' +
       (n && !isTool ? '<p class="th-n">' + n + ' settings' + (ch ? ' · <b>' + ch + ' customized</b>' : '') +
-       (ADV ? ' · showing all' : ' · enable <b>Advanced</b> in the sidebar for more') + '</p>' : '') +
+       (ADV ? ' · showing all' : ' · enable <b>Advanced</b> for more') + '</p>' : '') +
+      (n && !isTool && !tab.plain ? '<div class="th-tools"></div>' : '') +
       (isTool ? '<div class="th-sub"></div>' : '') + '</div>';
     h.querySelector('h2').textContent = t.label;
     h.querySelector('.th-desc').textContent = t.desc || '';
+    var tools = h.querySelector('.th-tools');
+    if (tools) {
+      var modChip = document.createElement('button');
+      modChip.type = 'button';
+      modChip.className = 'ui-chip' + (onlyModified ? ' on' : '');
+      modChip.innerHTML = '<span>Modified only</span>' + (ch ? '<span class="ui-chip-n">' + ch + '</span>' : '') +
+        (onlyModified ? '<span class="ui-chip-x">×</span>' : '');
+      modChip.title = 'Show only settings changed from PS5 stock';
+      modChip.onclick = function () { onlyModified = !onlyModified; renderTabs(); };
+      tools.appendChild(modChip);
+      var qChip = document.createElement('button');
+      qChip.type = 'button';
+      qChip.className = 'ui-chip';
+      qChip.textContent = 'Quick jump (Ctrl+K)';
+      qChip.onclick = function () { openQuickSearch(); };
+      tools.appendChild(qChip);
+    }
     if (isTool) {
       var sub = h.querySelector('.th-sub');
       TOOL_IDS.forEach(function (id) {
@@ -7609,12 +8789,12 @@
     var top = document.createElement('div');
     top.className = 'side-top';
     var search = document.createElement('input');
-    search.type = 'search'; search.id = 'search'; search.placeholder = 'Search settings…'; search.value = query;
+    search.type = 'search'; search.id = 'search'; search.placeholder = 'Filter settings…'; search.value = query;
     search.oninput = function () {
       query = search.value;
       tabsEl.querySelectorAll('button.tab').forEach(function (b) { b.classList.remove('on'); });
       if (query) { view.classList.remove('wide'); tabHead(null); showSections(all, query); }
-      else { renderTabs(); document.getElementById('search').focus(); }
+      else { renderTabs(); var s = document.getElementById('search'); if (s) s.focus(); }
     };
     top.appendChild(search);
     if (adv) top.appendChild(adv);
@@ -7672,6 +8852,7 @@
     else if (tab.id === 'tiles') showTiles(tab.groups);
     else showSections(tab.groups);
   }
+
 
   /* ---- actions ---- */
   /* the PS5 changes the theme too (folders from the Options menu,
@@ -7902,6 +9083,7 @@
   var LOGO_URI = 'data:image/webp;base64,UklGRmIUAABXRUJQVlA4WAoAAAAQAAAAnwAAnwAAQUxQSD8DAAABDwShjSRJ0jqqP/6Ud+8wRER+/DeQn0GyJsvJ3sy0Tb3Nqmsmin2qWWMva6p8Cy1FskYI5TehoI0kZXefwb/he34DEf2fAPxO6zc0yH3ItbmONH+C+q0cYdqR4Tt9owkA2gad+Rm0bNtWHSFr34e7u7s7fDk0wPl36YPTGPpAI1y/3F2TPIm8jSSpW7e4B4eImAD+p7328ViClWqVCG7iwOtOPjQZZTAyIDBi+c07uEKJ0x98lmJPRNWRDnvs2ccbFWGLluruw/XPPv4spY5M3pMro/TgM0+Vw9i8/HUaqyIfdKgS5UpHz0hVgSZRslb7M2tcl9KlY1oTmtV+TJMDgzi2R2Nkxn35cb+l44I4oVkl9qRQoxoonXbSW4s9sVa/fWDx2Q/aTpbXCG8nDHidcXeVrApgJ/bq7fceSaoAjN4r84tvE6Hdb3HpxWMTGeTTUGx0EGNoIPGHr5QsBcZegd0oLPsencxRiaVi0nD2A6D77r7pSKLaHAIcfOgpFxwRFQx4nDN+KReh+giQknhx1hTh+mxc7vPCC/sUUW/pYFahARHdnhQaM6DQQEt0++CIITw9LkLVSswLca3M0BHcboYjY4aW4LYLOTJmgojNQAoN9ES3Dc88OKLDoUkMhNZa9LgMVQq6aSmulOlbClWloJ3LZbhSZoKIrBmCQ4BmlKpqDcW4UqLHhdQ6MRBaa9njHJKCAN00jwEJ0Baqk+lb8goQiC1dJ+gGnEcYieqbCYn8JgIDyiJJSYBqB30mMIAIYEtmCUQI+1yAQyDmOJeFQ9Czu9IWqlPygHel+qbvyGv0K6MtXKl2irMgwESwa8ktKwJmajlTGDsSWeUgmB7lMWHsiG4fHDEEyKFJ0TFDR3DbKY6M6TtCa2ZLOTIwIxFZM6DQQEd0oyPmwYEOhyaxiI217AluN8WRMUNHcNseR8b+nobIjvoIleTaeLnfR29oVZD2UaoLfPL8h6Jgz34ctdfkgjxO3n71h0S5ZvKcDDIIsMDoV14nwLKwACvLev9KYECA8zBOII27oZ3A+AO13WdlylZtzO5KGVybArWjWIo/er1JUdkyPEJR0bo/sxWe8GqN4iKi6/BEWOH5t0cAVlA4IPwQAACQRACdASqgAKAAPjEYiUMiIaESnf4YIAMEsg4AB4jmDq4OpeS/HX9ivipsz9q/CvILFQ7Df3n5e/7T5p/6T1Nfn32AP1A/u/5kf3v2QPdB+4vqG/m/9q/3f+j94L/Uf5L2PftB7AH86/vfWRfuT7Av8m/x3pj/tV8G37R/s78CP82/v3/D9gD0AOBG60Hhr44vJ/sdzUt2nkj+1v5r8seR34b/2n2O/IR+R/y//Aflp6DO3jrr6AXqz9A/zv5hf2X1CdSbvn/iPcA/lX89/z35q8159v/0HsAfyj+tf7r7l/jE/zf9R+X3to/Nv79/yP8L8An8j/o3+W/uH70f5P///+37s/Yl+2Xsr/reblGIwjEYPZzUlyNtl0xSa2i2Df84MXJdnR7yDacdMKCyia8JFOmsMNJEkaQb83z4OLfeqG3KbGu7DtFxuq5vEMs5/deMeqX+cBpGb6Q3fpWbbvvfYZr/appM71QCjohD1Zj1yj+uU/vRlMz1v3ztyvQiVAo4nt4+EHAgG4z96qEgLmSgWoIOHnL+H98ybj9u5oUJxLeXn2Dp9Qh49iuSrHw6ykLgmVoMSC/+09Ytc9lWSIg0e2jzjcXaFB0aZpPtmy4GqLNCIcpfz4x2svRkprdau+5bo0OMb4IuxxCxCW3HQlJx9Wa4QfSLkbA6Cau63jk3CBqEiPsRx63cr+Qu0aiPt2jy11x9u5a/O0F/LnRNiH2iLYYBy7Q87/oN/0G6AAD+/u6qAAxP/51EIIrD5Ko45/9uIGKx/beRz+PkbSONn//JMxVnbCEZ7MFiLKY/bzbJLtispk3/wYyX5nC+FTsj5sbZh3mbzLfc83cAqbf90sy8BjI7UGjENlBc3cCgI4XJx4d7YsCOnfMt6y6J7qlS45kl5Unn5HIujSTzygzORYOOozrKg9RhaIDHx5MUd/BHWZc7hRf8EcT9mIgsUVzWv45oCLUp59vIE/mSuvuzJIk6tou3xkdMLh5iUqdYn8dKKqMaSzV8t630ynzFUX7XWwcsQGXf/MbKvh/659M+ufC1ERE8qrvEvqtmcNknF2sgdYcUTFtKliURrZWKZJv6cNtgL84gncwUfuZs4gG3xH0x6owyjG8Fu9IvCDbusy/hlv7dLLArqK+vSh2RXH+fMIByQMR3HCq9ivfmX0vPg40TBHWHa7tm6q/cDlf0mYjlp3xSWJginEwr9H1sEE/YSVUjJ8O6PHBXv3krf48WhzYbhFDQvM6MLQokdoI4RmsZW9iChBwbeeJZPNcSjM9OpVSjPvbsgqc348PTrSlvV4aHlKP/RN7t6csZdpRYlqs9MAf0d8wL/AAZpSX32Bvgn3Z1jSz3Mo4vOS90f+2bxscuTqIxO9sOsFa4E+HdGwHTmeku+TtCoTE3L9YchMIj8xWNIXf9iLRl+YKQnkYqcLQORWZOxWhtqIKIb0WPOQXd7TJJjnY8ByGlIa1iSq2gmxjns2HHlAc7Hm8Z5NM6zTBKGhASD751jv2H8zic7+A02G/S1dDyMkKv/EOKV7lzvEcWTTtZhpkU06jCB+v0j17LL8Pv4drxFpuxsOcuuBUg1vJFxb6unYqftSrI9ED4AA36a9CRyOEUW0IbdiMTx4/wS7hRvBsG3vL6o0Je8gF3g0p15V6i7scNPARKkoHmDnRghghgf0w7ccIG+TcSP+lIB8meHF6xc8p9faCwAXG+MOdYBSxBNaKvuCEHGXk8Suwr/zwV9VowPrfmK8i76oKCDQZCRLMrfazrfFe/xLn907n5V0kW/KXPUU7aM2uPSgEyT6Bmvp1ZFm1m45kLnTsayRWzU8ShwIo8tkjsYCBEJQdjZLHhxll3tbvqLtTNgd6q5qMMDcGJbUQzu8STkk9gLhd1oLaqPKVPW+USraifi6R0DB0uon/bRNvBFgtDfe+/ejJBaaZn+U4hF7pUjNSQ9/mw+0ETdCaDFNWbnYr9iK4lGArggh1zWwaStpVSpAK6ui8SEIPrMurGDxEQvoQ9lWHSNxrs2mvD9W1tQiqCQklKYPfxmcbjpSl/Az4iscMqlI/Lxvvxia28M6EjDw0UM5HjTtw4MR6Oh/j4mEeol+pF9EA29lkX+3/yhIQxzGQCQxeZijFfV78Pn6acs5r1QIbct94zSPWmcVwrhcJkNU8iuzue9940SpYD+lLkGa667va2alEhNDT/NPVnja41XGahI0WlTLumG2yg5P/7TQylCcWt+itieyYSAZZP89qfrDuNAi6w1eyDLwgIm2hAFtqsmi1VV8F44/2LYSRUezmammc7rsC2MqixRGFzKIkcQ+m6u8VXfU30sIN3TR0tqyP236+dU+ZdUyR20EQapUm7oMHqQoPP460JLq0VuOKtv2yGFajERk9zQAXCSav+SHCdrUDfQSlaY/R+imoaM+exHaVUdMhG267fEdnw7fytu7dhYWGCRXw+t2HR6aMRU6YBS94sWoZaACZRBCvcAkW56e5N2+8pa0JASrl/d49VrAtKIedWVfuz/kseGWuFSdoyY+z27MWQcPgSOp1ZT4vxu1WeUwo1fL9ZbVLaBR3/PnUOI76eyU9i4egV85ena/XEkpvwzgZ24tyJh/r6DISXpQME3mEl+NOztyWK4rmZIglAKsuXFi3rZK41JS/BZSC6ESYgwRDH54YlVKnwVTbCne5eXUkm5FNsKa/VJn5iyT6ySBBFSLeA0bh4nvLYr+fuCEJYx86KQ0NN1nPkGBmj/HhVflvVhiZcG2scwdAceXIVKzqr4CsyiFvpONP8EnfXLDC/EiX5qLtF/zlZ+8SEuwIWzHKExzlCtPMerOmO9s6Mq3Tviy14DWsPn+Wv4MVwBmfOp0cQul4bzHZWdNxqdwFJDjTS9raS2sxjE5Qwa/69n2q1E7nKnmSARRkxuDrfbACAp7cT3r9sh8jRqIg3qd+nxrQXHWHPcRQpu7v2lbjGATug5eCVcokRvLJiH5R+C7fncxrJjCKmJnOoWZL0c399ljJlqzMoXfaiUvAfW4IYrbUy3SLG63G0IByc1vglM8PPnr7xMXRRRGqH4aeSZ/X6e42HJJTGHdFV4gMvFJXatbftyItfomt1PZtjRYLE7DSkl0P5pcMnj6r1/a/MPcx2qEqp0OpHuW/Zk5Ki5CsEPH/9/zLngxp8/KeUqXwe6H61ByFj9ihGhvuMYj0TDkyuKXXfr3yUDWy3V8IxsLplatrnDmDNBu4iOfe7rO+Ld/jsl26q0jWkjm1LFE7aNF/5vP8MQ9IEu8V4yriPDDckKnQvjGL5gf+ir4r39KdJzrHpZ+lC7KinSMJfz4aS2a6VKnCUyweJPfzAPXFPxtAB/0uKo5PrHcogD1OYlWsBo7r8s6//2f+po6s3KiEtEuGNz1knfJPZJ3boqV/XaNIiB0ws7KKXn4pZzfy9QsMNiGLGyQpiFB4q9XZXFTqL+fj9h+cJKmBDS/utQ+yFGYZ9VUI1Q19WcUnE94zs4o1KN0NZdDvQwEKqLp5FAuc1q6srTvsIhdLdHRu5YOgVL+RptCy/KP2QKtClsOWMmEdB2DzMzG4ROppRK1LZtOm4pXYnzzvoRYoxoseNLLLYjEIoBVGkITIUnWvXwuwmL4Sjv/1wfL2WH/B3b++WvYWE5LkHqla8YY12xKYvQk4F21TmvJNLw7+dHVsDtEgAOp56qgfFchtVxgKIKz1lGEAU08qvuprlCvvqIha+skY63Zkn8OlMtB2XqBxIn8SVU8ODOTTG2+sRAV+bZ/R3jKfJCVjmNmkxd6QSuQXv3/s8P2jt8Pjl7RR4a77Z7/zZky4fJO8biW7gpNtpdQ6QMP54HjdjchrJU96x4GD0pgdLXz55B9GVWsdZ18SjS7IFIGAgyqf2HWQ16Vid78txtDu/roPELu6uxa1q9W5fiQci//eqBpzVU9AoGf9AgbvEO2rmi8bnLxLVWraWNBdHtcgmpsj5BpLC7Y7pemxII900+mIIXJfzNCsVUBHrt74J12Qgvt0IrCQI4uaPSQbC5XwAx5e1r5JKjiNqpeszq7cuD8CHCigIAkCr6z4PTNgY3VYkX4pNCIUEs3rRPd7+lcPI+vLp6/BLveC/y7HYNDqW9CWumVk7jPsZ05Ya5bB2pRisrh3bME220ltcOp+wasNAh3ccNNLZhZKjVdOvJfN4WCjPzGF9fr8m2PSpX7z1+iqNWkuMtBNqoYnCULjEmfLoiK7ygQfaA3Jd30LSstWn70KKxbFxq8FvVF+6c0z0byiRmsJdrGuLfMm3FM1mQnu0bQGJ/L2VjSqfO7aVhocVaaC5aWS7sksLyEQJ1GiRbrhWhooOMBei/e0CIJCsVABWUEaHSIcU2cG1U5DEPaaMFkvI2Z/+xPL1FQztow0muLKM+Bi+vGPnhJtXVEUHlRc0nPUd6t1fTGqK1NtO8JbPVecc/A/iSGhFoRP8B/8g0GQktzGgWEd8fViqujGlQgFO6PsUE4Pa4nK8XKKVmtwnSYhbn5scI4BNHcplvueEZvVO383hjGtQTJ/M5DtOEZGjL3boVrmUPemBdeVESnaS3+//iZ7FcxE/LGm6Q4b1uUhhqlnTCWHUuyv+saxetQCIQmBjQEwHSRfOoFhkLYcN5SR2435X4vvyUOispDX17Frw3F44da6I0H3LVjbjjBKxwX6nZ1fuqQSdXU4/s7OmccUnnqpV3RYN3IYcfFI/j1EucXQRHJ9Ahd9MhyybtSWWwtrvd4UuzZbkn++nkzEpMRvP4qfn5V+8rvaNmW5+qaHQqmdWAg1ARtJS4LmhfWK0QNlpDL1+tmKSV2YsEM6YFHIQnEY2sz2FYqcGEsLHo01CV5dl3INOq5b2Y32PWegqvWri5qYNREmwW/YRwMb8spLiz+0VoYZZuo2IIEG4fyfzP3Zm5H2fW6lM3DrimzqJhSkMuRHkWhULeM4FkIASlDvAkf2l2H2ZAbMu1Y3BzBdy21FEI/tDfuG1R4sOequszfmz7CvhyFut+JBqxbwkKvxxgYAt0qujK4sGPX3uWhyg4UwO4QzbeTYzsJlBN9w1/sDcI7IPTzW/I6oOhiOgK1BzxgYTVYnhFHn37nGQOuRUlnA2skSwqYusSczJ7zJKaWmP///S0N/nQ16Pa23wU0I0m8WUOFkZfTvTkmolJktHaAGoXYgDeUpRq/ZCo2J1Qm5rkIJc796p0W7jMQ3Qs8r+3Zeznnid2flenNLctkE5mgp88PvnR+V9XPSuHlYNMK9+VUXWcR3nz5yRJqQXB1BdSlUFDaTPKn8j9Lk7whcb+3XJxfrvGBHtHwBACmad+8Xeq4vQg0GfRVkKsyBPlQFokOGL7Eu/AUwetNKFnwGkDuS/uP3o0+ywdfMfn0HT7WxqEegwnZQDZREW2P1vmqXkFMjiJf+0O8CEvGdRfN/lJ4qL39/MEpEXVoQAqqTPF/EJNUWQFasIjJgE3CBitiQ4iKLmH/ZlFBzL/yjhT20haRHpKLGp0p74MTTNveUfkPAkK7uH+paBeg+N54iQ5O4cOIHvbFjGKi9fMW5kMf0L1IeUTzeqw7oez8RJIucXgPWXSbOclBRen+SaDhID8Y/8NJVH/gae8p/w0koH8TMek5dga1KFWyMp1bPxekXVySGChKM2ELcl/EdZknN/BwUOhIqVKZ+QvDONOeIqKR1PgeYfw5JR/UPnF3ZV18zLwIjM7eZRN23ofTCWeKEiNEBd1X6LIF49RrfkwTIl4P9wqHdbo/lhNufC4J6szgqsj/e937B8S8JoWnMNemF0NOMpOo2nTCmTvdgYB/po9bWdQmQAAAAAAAAA';
   document.getElementById('brandLogo').src = LOGO_URI;
   document.getElementById('favicon').href = LOGO_URI;
+
   /* ================= About tab =================
      The project, its author and links. The GitHub address comes
      from the module (GET /sysinfo: home, set in folio_brand.hpp); while
@@ -7994,6 +9176,7 @@
     view.appendChild(sec);
     if (!sysInfo) loadSysinfo().then(function (i) { if (i && current === 'about') showAbout(); });
   }
+
   /* ================= theme pack (.ztheme) =================
      A .ztheme is a ZIP of the theme's folder, made and read by the PS5
      (folio_install.cpp): theme.json + wallpapers/ icons/ fonts/. Download =
@@ -8075,6 +9258,7 @@
              p.missing ? 'err' : 'ok');
     }).catch(fail);
   }
+
   /* ================= themes on the PS5 =================
      Themes/<Name>/ (theme.json + wallpapers, icons, fonts); one is
      in use (active_theme.txt). The editor always edits the one in use;
@@ -8296,6 +9480,7 @@
       })
       .catch(fail);
   };
+
   /* ---- avatar maker. The PS5 plays an animated avatar (GIF) up to
      300×300 and 150 frames. A window to place the circle (drag, zoom).
      A GIF is sent as it is with the square chosen (avatarCrop 'x,y,side'):
@@ -8661,17 +9846,32 @@
         (vid ? '<canvas class="am-time" width="720" height="68"></canvas>' +
                '<div class="am-play"><button class="btn am-pp">Pause</button><span class="am-tc"></span></div>' : '') +
         '</div><div class="am-ctl">' +
-        '<label>Zoom <input type="range" data-k="zoom" min="1" max="6" step="0.01"></label>' +
-        (vid ? '<label>Start (s) <input type="range" data-k="start" min="0" step="0.05"></label>' +
-               '<label>Length (s) <input type="range" data-k="length" min="0.2" step="0.1"></label>' : '') +
-        (!whole && (vid || frames) ? '<label>Frames per second <select data-k="fps"><option>10</option><option>12</option><option>15</option>' +
-                         '<option>20</option><option>25</option><option>30</option><option>50</option></select></label>' : '') +
+        '<label>Zoom <span class="am-slot-zoom"></span></label>' +
+        (vid ? '<label>Start (s) <span class="am-slot-start"></span></label>' +
+               '<label>Length (s) <span class="am-slot-length"></span></label>' : '') +
+        (!whole && (vid || frames) ? '<label>Frames per second <span class="am-slot-fps"></span></label>' : '') +
         '<p class="am-info"></p><p class="tip">Drag the picture to move it inside the circle; mouse wheel or Zoom to make it bigger. ' +
         (whole ? 'The GIF is sent as it is with this circle: the PS5 cuts it out and makes it fit (256 px, up to 120 frames). ' +
                  'Until that is done (a few seconds) the avatar shows still.'
                : 'The avatar is made at 256 px (the most the PS5 plays well); an animated one only smaller if it passes 2 MB.') + '</p>' +
         '<div class="am-btns"><button class="btn am-ok">Make avatar</button><button class="btn am-cancel">Cancel</button></div>' +
         '</div></div></div>';
+      var zSl = uiSlider({ min: 1, max: 6, step: 0.01, value: S.zoom, ariaLabel: 'Zoom' });
+      zSl.dataset.k = 'zoom'; ov.querySelector('.am-slot-zoom').appendChild(zSl);
+      if (vid) {
+        var stSl = uiSlider({ min: 0, max: Math.max(0, VD - 0.1), step: 0.05, value: S.start, ariaLabel: 'Start' });
+        stSl.dataset.k = 'start'; ov.querySelector('.am-slot-start').appendChild(stSl);
+        var lenSl = uiSlider({ min: 0.2, max: Math.max(0.2, VD), step: 0.1, value: S.length, ariaLabel: 'Length' });
+        lenSl.dataset.k = 'length'; ov.querySelector('.am-slot-length').appendChild(lenSl);
+      }
+      if (!whole && (vid || frames)) {
+        var fpsSel = uiSelect({
+          options: [['10', '10 fps'], ['12', '12 fps'], ['15', '15 fps'], ['20', '20 fps'], ['25', '25 fps'], ['30', '30 fps'], ['50', '50 fps']],
+          value: String(S.fps), searchable: false, ariaLabel: 'Frames per second'
+        });
+        fpsSel.dataset.k = 'fps';
+        ov.querySelector('.am-slot-fps').appendChild(fpsSel);
+      }
       document.body.appendChild(ov);
       var cv = ov.querySelector('canvas.am-view'), ctx = cv.getContext('2d'), info = ov.querySelector('.am-info');
       var crop = function () {
@@ -8732,8 +9932,10 @@
         if (k === 'start') el.max = Math.max(0, VD - 0.2);
         if (k === 'length') el.max = Math.max(0.2, VD);
         el.value = S[k];
+        if (el.type === 'range') uiSyncSlider(el);
         el.oninput = el.onchange = function () {
           S[k] = +el.value;
+          if (el.type === 'range') uiSyncSlider(el);
           if (vid && (k === 'start' || k === 'length' || k === 'fps')) restart();
           else draw();
         };
@@ -8750,7 +9952,9 @@
       cv.onwheel = function (e) {
         e.preventDefault();
         S.zoom = Math.max(1, Math.min(6, S.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)));
-        ov.querySelector('[data-k="zoom"]').value = S.zoom;
+        var zEl = ov.querySelector('[data-k="zoom"]');
+        zEl.value = S.zoom;
+        uiSyncSlider(zEl);
         draw();
       };
       /* the video part plays in a loop, shown at the GIF's frames per second */

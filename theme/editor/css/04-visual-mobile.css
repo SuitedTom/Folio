@@ -118,7 +118,8 @@
     main { padding: 12px 14px 36px; }
     main.wide { padding: 10px 10px 18px; }
     .section.rows { padding: 14px 16px 8px; border-radius: 12px; }
-    .section.rows .card { grid-template-columns: minmax(0, 1fr); row-gap: 6px; padding: 10px 0; }
+    .section.rows .card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "hint" "ctl"; row-gap: 6px; padding: 12px 0; }
+    .section.rows .card .ctl { justify-content: flex-start; }
     .section.rows.cols2 .grid { grid-template-columns: minmax(0, 1fr); }
     .section.rows.cols2 .card:has(input[type=range]) { grid-template-columns: minmax(0, 1fr); }
     .iw { padding: 14px; }

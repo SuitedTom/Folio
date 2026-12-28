@@ -437,7 +437,7 @@
     if (V.page === 'settings' || V.page === 'trophy') { showSysVisual(); return; }
     view.innerHTML =
       '<div class="vbar">' + visualPages() +
-      '<div class="group"><label class="btn" title="Every change is saved and the Home reloaded on the console"><input type="checkbox" id="vlive">Live</label>' +
+      '<div class="group" id="vlivewrap">' +
       '<button id="vmeasure" title="Ask the PS5 again where each element is on its screen">Read PS5 positions</button></div>' +
       '<div class="group"><button data-mode="preview" title="Draw an approximation of each element">Preview</button>' +
       '<button data-mode="boxes" title="Only the element boxes (best with a screenshot behind)">Boxes</button></div>' +
@@ -448,9 +448,12 @@
       '<div class="vwrap"><div class="stagebox"><div class="stage" id="vstage"><div id="vscreen" class="screen"></div></div></div>' +
       '<div class="vpanel" id="vpanel"></div></div>';
     bindPages();
-    var live = document.getElementById('vlive');
-    live.checked = V.live;
-    live.onchange = function () { V.live = live.checked; store('theme-live', V.live ? '1' : '0'); };
+    var liveSw = uiToggle({
+      id: 'vlive', label: 'Live', pill: true, checked: V.live,
+      title: 'Every change is saved and the Home reloaded on the console',
+      onChange: function (v) { V.live = v; store('theme-live', V.live ? '1' : '0'); }
+    });
+    document.getElementById('vlivewrap').insertBefore(liveSw, document.getElementById('vmeasure'));
     document.getElementById('vmeasure').onclick = function () { status('measuring…'); refreshLayout().then(function () { status(V.measured ? 'measurements read' : 'no /layout (old ELF?)', V.measured ? 'ok' : 'err'); }); };
     /* optional layers: switched on/off here; off ones are not drawn */
     var layers = document.getElementById('vlayers');
@@ -459,24 +462,22 @@
      ['box3On', 'Box 3'], ['fakeTrophies', 'Fake trophies'], ['playInfoOn', 'Play info'], ['deco1On', 'Icon 1'], ['deco2On', 'Icon 2'],
      ['deco3On', 'Icon 3'], ['deco4On', 'Icon 4'], ['powerBtnOn', 'Power button'], ['trophyBtnOn', 'Trophies button'],
      ['padInfoOn', 'Controller']].forEach(function (l) {
-      var lab = document.createElement('label');
-      lab.innerHTML = '<input type="checkbox">';
-      lab.appendChild(document.createTextNode(l[1]));
-      var cb = lab.querySelector('input');
-      cb.checked = !!values().cur[l[0]];
-      cb.onchange = function () {
-        /* the fake title is titleMode 'fake'; off = the game title */
-        if (l[0] === '__fake') setField('titleMode', jsString(cb.checked ? 'fake' : 'game'));
-        else setField(l[0], cb.checked ? 'true' : 'false');
-        if (cb.checked) V.sel = l[0] === 'topBarBgOn' ? 'topBarBgEl' : l[0] === 'footerBgOn' ? 'footerBgEl' :
-                                l[0] === '__fake' ? 'fakeTitle' : l[0] === 'logoOn' ? 'logo' : l[0] === 'user' ? 'user' : l[0] === 'ownClock' ? 'ownClock' :
-                                /^box\d/.test(l[0]) ? l[0].replace('On', '') :
-                                /Detached$/.test(l[0]) ? l[0] : l[0] === 'fakeTrophies' ? 'homeTrophies' : l[0] === 'playInfoOn' ? 'playInfo' :
-                                /^deco\dOn$/.test(l[0]) ? l[0].replace('On', '') :
-                                /^(powerBtn|trophyBtn|padInfo)On$/.test(l[0]) ? l[0].replace('On', '') : 'footer';
-        panel(); changed();
-      };
-      layers.appendChild(lab);
+      var lt = uiToggle({
+        checked: !!values().cur[l[0]],
+        label: l[1],
+        onChange: function (checked) {
+          if (l[0] === '__fake') setField('titleMode', jsString(checked ? 'fake' : 'game'));
+          else setField(l[0], checked ? 'true' : 'false');
+          if (checked) V.sel = l[0] === 'topBarBgOn' ? 'topBarBgEl' : l[0] === 'footerBgOn' ? 'footerBgEl' :
+                                  l[0] === '__fake' ? 'fakeTitle' : l[0] === 'logoOn' ? 'logo' : l[0] === 'user' ? 'user' : l[0] === 'ownClock' ? 'ownClock' :
+                                  /^box\d/.test(l[0]) ? l[0].replace('On', '') :
+                                  /Detached$/.test(l[0]) ? l[0] : l[0] === 'fakeTrophies' ? 'homeTrophies' : l[0] === 'playInfoOn' ? 'playInfo' :
+                                  /^deco\dOn$/.test(l[0]) ? l[0].replace('On', '') :
+                                  /^(powerBtn|trophyBtn|padInfo)On$/.test(l[0]) ? l[0].replace('On', '') : 'footer';
+          panel(); changed();
+        }
+      });
+      layers.appendChild(lt);
     });
     var modes = view.querySelectorAll('[data-mode]');
     var setMode = function (m) {
@@ -843,10 +844,13 @@
     Object.keys(DYNMAX).forEach(function (k) {
       document.querySelectorAll('.card[data-key="' + k + '"]').forEach(function (el) {
         var mx = Math.max(1, DYNMAX[k](c));
-        el.querySelectorAll('input[type=range], input[type=number]').forEach(function (i) { i.max = mx; });
+        el.querySelectorAll('input[type=range], input[type=number]').forEach(function (i) {
+          i.max = mx;
+          if (i.type === 'range') uiSyncSlider(i);
+        });
       });
     });
-    if (query) { document.querySelectorAll('.card.dep-off').forEach(function (el) { el.classList.remove('dep-off'); }); return; }
+    if (query || onlyModified) { document.querySelectorAll('.card.dep-off').forEach(function (el) { el.classList.remove('dep-off'); }); return; }
     document.querySelectorAll('.card[data-key]').forEach(function (el) {
       var d = DEPENDS[el.dataset.key];
       if (d) el.classList.toggle('dep-off', !d(c));
@@ -950,10 +954,28 @@
     h.style.display = '';
     h.innerHTML = '<div class="th-txt"><h2></h2><p class="th-desc"></p>' +
       (n && !isTool ? '<p class="th-n">' + n + ' settings' + (ch ? ' · <b>' + ch + ' customized</b>' : '') +
-       (ADV ? ' · showing all' : ' · enable <b>Advanced</b> in the sidebar for more') + '</p>' : '') +
+       (ADV ? ' · showing all' : ' · enable <b>Advanced</b> for more') + '</p>' : '') +
+      (n && !isTool && !tab.plain ? '<div class="th-tools"></div>' : '') +
       (isTool ? '<div class="th-sub"></div>' : '') + '</div>';
     h.querySelector('h2').textContent = t.label;
     h.querySelector('.th-desc').textContent = t.desc || '';
+    var tools = h.querySelector('.th-tools');
+    if (tools) {
+      var modChip = document.createElement('button');
+      modChip.type = 'button';
+      modChip.className = 'ui-chip' + (onlyModified ? ' on' : '');
+      modChip.innerHTML = '<span>Modified only</span>' + (ch ? '<span class="ui-chip-n">' + ch + '</span>' : '') +
+        (onlyModified ? '<span class="ui-chip-x">×</span>' : '');
+      modChip.title = 'Show only settings changed from PS5 stock';
+      modChip.onclick = function () { onlyModified = !onlyModified; renderTabs(); };
+      tools.appendChild(modChip);
+      var qChip = document.createElement('button');
+      qChip.type = 'button';
+      qChip.className = 'ui-chip';
+      qChip.textContent = 'Quick jump (Ctrl+K)';
+      qChip.onclick = function () { openQuickSearch(); };
+      tools.appendChild(qChip);
+    }
     if (isTool) {
       var sub = h.querySelector('.th-sub');
       TOOL_IDS.forEach(function (id) {
@@ -995,12 +1017,12 @@
     var top = document.createElement('div');
     top.className = 'side-top';
     var search = document.createElement('input');
-    search.type = 'search'; search.id = 'search'; search.placeholder = 'Search settings…'; search.value = query;
+    search.type = 'search'; search.id = 'search'; search.placeholder = 'Filter settings…'; search.value = query;
     search.oninput = function () {
       query = search.value;
       tabsEl.querySelectorAll('button.tab').forEach(function (b) { b.classList.remove('on'); });
       if (query) { view.classList.remove('wide'); tabHead(null); showSections(all, query); }
-      else { renderTabs(); document.getElementById('search').focus(); }
+      else { renderTabs(); var s = document.getElementById('search'); if (s) s.focus(); }
     };
     top.appendChild(search);
     if (adv) top.appendChild(adv);

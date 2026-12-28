@@ -363,17 +363,32 @@
         (vid ? '<canvas class="am-time" width="720" height="68"></canvas>' +
                '<div class="am-play"><button class="btn am-pp">Pause</button><span class="am-tc"></span></div>' : '') +
         '</div><div class="am-ctl">' +
-        '<label>Zoom <input type="range" data-k="zoom" min="1" max="6" step="0.01"></label>' +
-        (vid ? '<label>Start (s) <input type="range" data-k="start" min="0" step="0.05"></label>' +
-               '<label>Length (s) <input type="range" data-k="length" min="0.2" step="0.1"></label>' : '') +
-        (!whole && (vid || frames) ? '<label>Frames per second <select data-k="fps"><option>10</option><option>12</option><option>15</option>' +
-                         '<option>20</option><option>25</option><option>30</option><option>50</option></select></label>' : '') +
+        '<label>Zoom <span class="am-slot-zoom"></span></label>' +
+        (vid ? '<label>Start (s) <span class="am-slot-start"></span></label>' +
+               '<label>Length (s) <span class="am-slot-length"></span></label>' : '') +
+        (!whole && (vid || frames) ? '<label>Frames per second <span class="am-slot-fps"></span></label>' : '') +
         '<p class="am-info"></p><p class="tip">Drag the picture to move it inside the circle; mouse wheel or Zoom to make it bigger. ' +
         (whole ? 'The GIF is sent as it is with this circle: the PS5 cuts it out and makes it fit (256 px, up to 120 frames). ' +
                  'Until that is done (a few seconds) the avatar shows still.'
                : 'The avatar is made at 256 px (the most the PS5 plays well); an animated one only smaller if it passes 2 MB.') + '</p>' +
         '<div class="am-btns"><button class="btn am-ok">Make avatar</button><button class="btn am-cancel">Cancel</button></div>' +
         '</div></div></div>';
+      var zSl = uiSlider({ min: 1, max: 6, step: 0.01, value: S.zoom, ariaLabel: 'Zoom' });
+      zSl.dataset.k = 'zoom'; ov.querySelector('.am-slot-zoom').appendChild(zSl);
+      if (vid) {
+        var stSl = uiSlider({ min: 0, max: Math.max(0, VD - 0.1), step: 0.05, value: S.start, ariaLabel: 'Start' });
+        stSl.dataset.k = 'start'; ov.querySelector('.am-slot-start').appendChild(stSl);
+        var lenSl = uiSlider({ min: 0.2, max: Math.max(0.2, VD), step: 0.1, value: S.length, ariaLabel: 'Length' });
+        lenSl.dataset.k = 'length'; ov.querySelector('.am-slot-length').appendChild(lenSl);
+      }
+      if (!whole && (vid || frames)) {
+        var fpsSel = uiSelect({
+          options: [['10', '10 fps'], ['12', '12 fps'], ['15', '15 fps'], ['20', '20 fps'], ['25', '25 fps'], ['30', '30 fps'], ['50', '50 fps']],
+          value: String(S.fps), searchable: false, ariaLabel: 'Frames per second'
+        });
+        fpsSel.dataset.k = 'fps';
+        ov.querySelector('.am-slot-fps').appendChild(fpsSel);
+      }
       document.body.appendChild(ov);
       var cv = ov.querySelector('canvas.am-view'), ctx = cv.getContext('2d'), info = ov.querySelector('.am-info');
       var crop = function () {
@@ -434,8 +449,10 @@
         if (k === 'start') el.max = Math.max(0, VD - 0.2);
         if (k === 'length') el.max = Math.max(0.2, VD);
         el.value = S[k];
+        if (el.type === 'range') uiSyncSlider(el);
         el.oninput = el.onchange = function () {
           S[k] = +el.value;
+          if (el.type === 'range') uiSyncSlider(el);
           if (vid && (k === 'start' || k === 'length' || k === 'fps')) restart();
           else draw();
         };
@@ -452,7 +469,9 @@
       cv.onwheel = function (e) {
         e.preventDefault();
         S.zoom = Math.max(1, Math.min(6, S.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)));
-        ov.querySelector('[data-k="zoom"]').value = S.zoom;
+        var zEl = ov.querySelector('[data-k="zoom"]');
+        zEl.value = S.zoom;
+        uiSyncSlider(zEl);
         draw();
       };
       /* the video part plays in a loop, shown at the GIF's frames per second */

@@ -50,14 +50,17 @@
     view.innerHTML = '<div class="vbar">' + visualPages() +
       (V.page === 'settings' ? '<div class="group" id="vsyssub"><button data-s="list">Main list</button>' +
                                '<button data-s="side">Page with side bar</button></div>' : '') +
-      '<div class="group"><label class="btn" title="Every change is saved and the console reloaded"><input type="checkbox" id="vlive">Live</label></div>' +
+      '<div class="group" id="vlivewrap"></div>' +
       '<span class="info" id="sysinfo"></span></div>' +
       '<div class="vwrap"><div class="stagebox"><div class="stage" id="sysstage"><div id="sysscreen" class="screen"></div></div></div>' +
       '<div class="vpanel" id="vpanel"></div></div>';
     bindPages();
-    var live = document.getElementById('vlive');
-    live.checked = V.live;
-    live.onchange = function () { V.live = live.checked; store('theme-live', V.live ? '1' : '0'); };
+    var liveSw = uiToggle({
+      id: 'vlive', label: 'Live', pill: true, checked: V.live,
+      title: 'Every change is saved and the console reloaded',
+      onChange: function (v) { V.live = v; store('theme-live', V.live ? '1' : '0'); }
+    });
+    document.getElementById('vlivewrap').appendChild(liveSw);
     view.querySelectorAll('#vsyssub button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.s === V.sysSub);
       b.onclick = function () { V.sysSub = b.dataset.s; store('theme-vsys', V.sysSub); showSysVisual(); };
