@@ -3390,7 +3390,12 @@ void fbg_ask(const std::string &text) {
                  job.ids.size());
   if (start) {
     pthread_t t;
-    if (pthread_create(&t, nullptr, fbg_worker, nullptr) == 0) {
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 2 * 1024 * 1024);
+    const int rc = pthread_create(&t, &attr, fbg_worker, nullptr);
+    pthread_attr_destroy(&attr);
+    if (rc == 0) {
       pthread_detach(t);
     } else {
       std::lock_guard<std::mutex> lock(g_fbg_lock);
@@ -3469,14 +3474,23 @@ void rename_finish(const char *why) {
   g_rename_prev_focus = nullptr;
   g_rename_prev_handle = 0;
 
-  folio_log("folders: rename %s %s: '%.120s'", g_rename_fid.c_str(), why, text.c_str());
+  const std::string fid = g_rename_fid;
+  g_rename_fid.clear();
+  g_rename_ticks = 0;
+  g_rename_editing = false;
+
+  folio_log("folders: rename %s %s: '%.120s'", fid.c_str(), why, text.c_str());
   /* Drop any duplicate rename pressed while the keyboard was active */
   {
     std::lock_guard<std::mutex> lock(g_rename_lock);
     g_rename_req.clear();
   }
-  if (!completed || !rename_valid_fid(g_rename_fid))
+  if (!completed || !rename_valid_fid(fid)) {
+    std::lock_guard<std::mutex> lock(g_name_lock);
+    g_hub_data.erase("folio-rename");
+    g_sent_data.erase("folio-rename");
     return;
+  }
   std::string clean;
   for (char c : text) {
     const unsigned char uc = (unsigned char)c;
@@ -3487,10 +3501,13 @@ void rename_finish(const char *why) {
     clean.erase(clean.begin());
   while (!clean.empty() && clean.back() == ' ')
     clean.pop_back();
-  if (clean.empty())
-    return;
   std::lock_guard<std::mutex> lock(g_name_lock);
-  g_hub_data["folio-rename"] = "{\"id\":\"" + g_rename_fid + "\",\"name\":\"" + clean +
+  if (clean.empty()) {
+    g_hub_data.erase("folio-rename");
+    g_sent_data.erase("folio-rename");
+    return;
+  }
+  g_hub_data["folio-rename"] = "{\"id\":\"" + fid + "\",\"name\":\"" + clean +
                                "\",\"t\":" + std::to_string((long long)time(nullptr)) + "}";
 }
 
@@ -3668,8 +3685,15 @@ void ConsoleLog_Hook(MonoString *msg, int level, void *error, void *userarg) {
     if (text.rfind("THEME-DATA ", 0) == 0) {
       const size_t sp = text.find(' ', 11);
       if (sp != std::string::npos) {
+        const std::string key = text.substr(11, sp - 11);
+        const std::string val = text.substr(sp + 1);
         std::lock_guard<std::mutex> lock(g_name_lock);
-        g_hub_data[text.substr(11, sp - 11)] = text.substr(sp + 1);
+        if (val == "done") {
+          g_hub_data.erase(key);
+          g_sent_data.erase(key);
+        } else {
+          g_hub_data[key] = val;
+        }
       }
       return;
     }

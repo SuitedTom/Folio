@@ -3490,14 +3490,8 @@
     var which = f.rightCandidate === 'home-system' ? 'tabs' : props.name === 'home-system' ? 'bar' : null;
     if (!which) return;
     var before = f.downCandidate;
-    /* downCandidate = id of the selected tile (NPXS40071 = Game Library) */
-    if (typeof before === 'string' && before) {
-      if (T.selectedId && T.selectedId !== before && T.tabSel === T.lastProbeTab)
-        lagProbe('game change ' + T.selectedId + ' -> ' + before, 'gameLagLogs');
-      T.lastProbeTab = T.tabSel;
-      T.selectedId = before;
-    }
-    /* down to a game that went into a folder: to the folder */
+    /* down to a game that went into a folder: resolve to the folder before
+       recording T.selectedId / lagProbe so alternating calls never ping-pong */
     var inFolder = THEME.folders && folderOfGame(before);
     if (inFolder) {
       var gf = {};
@@ -3505,6 +3499,13 @@
       gf.downCandidate = inFolder;
       props.focusCustomSettings = f = gf;
       before = inFolder;
+    }
+    /* downCandidate = id of the selected tile (NPXS40071 = Game Library) */
+    if (typeof before === 'string' && before) {
+      if (T.selectedId && T.selectedId !== before && T.tabSel === T.lastProbeTab)
+        lagProbe('game change ' + T.selectedId + ' -> ' + before, 'gameLagLogs');
+      T.lastProbeTab = T.tabSel;
+      T.selectedId = before;
     }
     if (THEME.iconsNav && (typeof before !== 'string' || before === '')) {
       var g = {};
@@ -4552,7 +4553,7 @@
   }
   function filterRow(list) {
     if (!Array.isArray(list) || !list.length) return list;
-    var state = (T.allGamesVer || 0) + '|' + THEME.folders;
+    var state = (T.allGamesVer || 0) + '|' + (T.done['folders in the app list'] ? 1 : 0) + '|' + THEME.folders;
     var cached = filteredCache.get(list);
     if (cached && cached.state === state) return cached.out;
     if (!list[0] || typeof list[0].id !== 'string') return list;
@@ -4591,7 +4592,6 @@
       sendGames(list);
       out = folderRow(list, out, space);
     }
-    if (out === list) return list;
     filteredCache.set(list, { state: state, out: out });
     return out;
   }
@@ -4822,9 +4822,37 @@
     return copy;
   }
   var recordLogs = 0, fillLogs = 0;
+  function syncFolderHubs(space, uris) {
+    T.folderHubsBySpace = T.folderHubsBySpace || {};
+    var prev = T.folderHubs || {};
+    var nextSpace = {};
+    (uris || []).forEach(function (u) { if (u) nextSpace[u] = true; });
+    T.folderHubsBySpace[space] = nextSpace;
+    var merged = {};
+    Object.keys(T.folderHubsBySpace).forEach(function (sp) {
+      Object.keys(T.folderHubsBySpace[sp]).forEach(function (u) { merged[u] = true; });
+    });
+    var changed = Object.keys(prev).length !== Object.keys(merged).length;
+    if (!changed) {
+      for (var k in merged) if (!prev[k]) { changed = true; break; }
+    }
+    T.folderHubs = merged;
+    if (changed) setTimeout(folderChanged, 0);
+  }
   function folderRecords(items) {
     var fs = folderList();
-    if (!fs.length || !Array.isArray(items)) return items;
+    if (!Array.isArray(items)) return items;
+    if (!fs.length) {
+      var hadHubs = T.folderHubs && Object.keys(T.folderHubs).length;
+      T.folderHubsBySpace = {};
+      T.folderHubs = {};
+      T.folderOf = {};
+      T.folders = {};
+      T.folderTiles = {};
+      T.fbgFirst = {};
+      if (hadHubs) setTimeout(folderChanged, 0);
+      return items;
+    }
     var game = false, media = false, base = null;
     T.folderLinks = T.folderLinks || {};
     for (var i = 0; i < items.length; i++) {
@@ -4846,7 +4874,10 @@
       mine.push({ f: f, n: n });
       f.ids.forEach(function (id) { inside[id] = true; });
     });
-    if (!mine.length) return items;
+    if (!mine.length) {
+      syncFolderHubs(space, []);
+      return items;
+    }
     var res = items.filter(function (r) { return !r || !inside[r.titleId]; });
     /* the games that went into folders leave room for the next ones of
        every installed title (same order as the Home's), before the system
@@ -4891,12 +4922,18 @@
       res = res.slice(0, end).concat(extra, res.slice(end));
       if (fillLogs++ < 6) log('row: ' + moved + ' games in ' + mine.length + ' folders, ' + extra.length + ' more from all titles (' + space + ')');
     }
-    mine.map(function (m) { return { n: m.n, pos: m.f.pos, rec: folderRecord(m.f, m.n, items, base) }; })
+    var spaceHubs = [];
+    mine.map(function (m) {
+      var rec = folderRecord(m.f, m.n, items, base);
+      if (rec && rec.hubAppUri) spaceHubs.push(rec.hubAppUri);
+      return { n: m.n, pos: m.f.pos, rec: rec };
+    })
       .sort(function (a, b) { return a.pos - b.pos || a.n - b.n; })
       .forEach(function (t) {
         var at = Math.max(0, Math.min(res.length, t.pos));
         res = res.slice(0, at).concat([t.rec], res.slice(at));
       });
+    syncFolderHubs(space, spaceHubs);
     if (space === 'game') T.folderRecordsDone = true;
     if (recordLogs++ < 6)
       log('folders in the app list (' + space + '): ' + res.slice(0, 20).map(function (r) { return r && r.titleId; }).join(','));
@@ -6448,6 +6485,13 @@
     var already = false;
     for (var j = 0; j < out.length; j++)
       if (out[j] && typeof out[j].id === 'string' && out[j].id.indexOf(FOLDER) === 0) already = true;
+    /* with the folders in the Home's app list (hookAppItems) the Games
+       row always has their tiles; check before mutating T.folders / T.folderTiles
+       so unrelated lists never clobber folder entries or spam mosaics */
+    if (!already && T.done['folders in the app list']) {
+      if (!T.done['folder tiles only in the row']) done('folder tiles only in the row (' + out.length + '-item list left as it is)');
+      return out;
+    }
     var byId = {}, base = null;
     out.forEach(function (e) {
       if (!e) return;
@@ -6490,19 +6534,16 @@
       f.ids.forEach(function (id) { inside[id] = true; });
       T.folders[FOLDER + n] = { name: f.name, games: games, color: f.color, fallback: isFallback };
       games.forEach(function (g) { T.folderOf[g.id] = FOLDER + n; });
-      var tileObj = folderTile(f, n, games, base);
-      T.folderTiles[tileObj.id] = tileObj;
-      tiles.push({ n: n, pos: f.pos, tile: tileObj });
+      if (already && byId[FOLDER + n]) {
+        T.folderTiles[FOLDER + n] = byId[FOLDER + n];
+        tiles.push({ n: n, pos: f.pos, tile: byId[FOLDER + n] });
+      } else {
+        var tileObj = folderTile(f, n, games, base);
+        T.folderTiles[tileObj.id] = tileObj;
+        tiles.push({ n: n, pos: f.pos, tile: tileObj });
+      }
     });
     if (!tiles.length) return out;
-    /* with the folders in the Home's app list (hookAppItems) the Games
-       row always has their tiles; a list without them is another list of the
-       Home (a 2-item list while a game installed got the tiles and ShellUI
-       went down) */
-    if (!already && T.done['folders in the app list']) {
-      if (!T.done['folder tiles only in the row']) done('folder tiles only in the row (' + out.length + '-item list left as it is)');
-      return out;
-    }
     if (already) {
       /* the app list has them (hookAppItems): the row's own items are the tiles */
       out.forEach(function (e) { if (e && T.folders[e.id]) T.folderTiles[e.id] = e; });
@@ -6779,6 +6820,10 @@
     } catch (e) { T.folderAS = false; log('folder: no AppState ' + e); }
   }
   function folderOpenSet(id) {
+    if (id !== T.folderOpen) {
+      T.stripOpeners = [];
+      T.stripOpenerIds = [];
+    }
     if (id) {
       T.folderSel = id;
       folderEntry(id);
@@ -6846,10 +6891,13 @@
     folderChanged();
   }
   function stripLaunch() {
-    var f = T.folders[T.folderSel], g = f && f.games[T.stripIdx], open = T.stripOpeners[T.stripIdx];
+    var f = T.folders[T.folderSel], g = f && f.games[T.stripIdx];
+    var open = T.stripOpeners && T.stripOpeners[T.stripIdx];
+    var openId = T.stripOpenerIds && T.stripOpenerIds[T.stripIdx];
     if (!g) return;
-    log('folder launch ' + g.id + (typeof open === 'function' ? '' : ' (no useLink)'));
-    try { if (typeof open === 'function') open(); } catch (e) { log('folder launch error: ' + e); }
+    var ok = typeof open === 'function' && (!openId || openId === g.id);
+    log('folder launch ' + g.id + (ok ? '' : ' (no useLink)'));
+    try { if (ok) open(); } catch (e) { log('folder launch error: ' + e); }
   }
   /* the folder tile's focusable View: { name: <folder id>, focusable } */
   var tileKeyFns = {};
@@ -6929,6 +6977,8 @@
     var React = T.React, rn = T.rn, g = props.game;
     var open = T.useLink ? T.useLink(folderLink(g.id)) : null;
     T.stripOpeners[props.index] = open;
+    T.stripOpenerIds = T.stripOpenerIds || [];
+    T.stripOpenerIds[props.index] = g.id;
     var size = THEME.foldersStripSize > 0 ? THEME.foldersStripSize : 120;
     /* the tile shape (vertical); size stays the width */
     var sizeH = Math.round(size * tileRatio());
@@ -7000,6 +7050,8 @@
   }
   function FolderLink(props) {
     T.stripOpeners[props.index] = T.useLink ? T.useLink(folderLink(props.game.id)) : null;
+    T.stripOpenerIds = T.stripOpenerIds || [];
+    T.stripOpenerIds[props.index] = props.game.id;
     return null;
   }
   function FolderStrip() {
@@ -7626,8 +7678,26 @@
     if (live) {
       var tLive = T.toastNext;
       T.toastNext = null;
+      clearSelectTimers();
       /* Wait briefly for the Options menu to close, then apply live */
-      setTimeout(function () {
+      T.selectTimers.push(setTimeout(function () {
+        clearSelectTimers();
+        T.lastBounce = null;
+        T.toldFolder = '';
+        T.toldData = null;
+        T.selectGuard = null;
+        if (!kept.length) {
+          T.folderOpen = '';
+          T.folderSel = '';
+          T.stripOpeners = [];
+          T.stripOpenerIds = [];
+          T.folderHubsBySpace = {};
+          T.folderHubs = {};
+          T.folderOf = {};
+          T.folders = {};
+          T.folderTiles = {};
+          T.fbgFirst = {};
+        }
         THEME.folders = value;
         try {
           mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
@@ -7637,8 +7707,8 @@
         refreshTitleRows();
         folderChanged();
         if (tLive && tLive.text) setTimeout(function () { showToast(tLive.text, tLive.tone); }, 80);
-        if (sel) setTimeout(function () { bounceTo(sel, 'live'); }, 220);
-      }, 300);
+        if (sel) T.selectTimers.push(setTimeout(function () { bounceTo(sel, 'live'); }, 220));
+      }, 300));
       return;
     }
     /* Fallback (no title listeners on this Home): reload as before.
@@ -7759,7 +7829,14 @@
      "circle" was a tile selected for the Home but small in the row). With
      the newest row list (it changes after a reload); userInitiated true so
      the Home keeps it as its own choice */
+  T.selectTimers = [];
+  function clearSelectTimers() {
+    if (!T.selectTimers) { T.selectTimers = []; return; }
+    T.selectTimers.forEach(function (id) { try { clearTimeout(id); } catch (e) {} });
+    T.selectTimers = [];
+  }
   function bounceTo(id, why) {
+    if (!id || (folderIsOpen() && why !== 'guard')) return;
     var tell = T.rowOnFocus, data = null, at = -1, ref = null;
     [[T.rowData, T.strandRefGame], [T.rowDataMedia, T.strandRefMedia]].forEach(function (pair) {
       var d = pair[0];
@@ -7802,6 +7879,7 @@
       var it = props.data[i];
       if (it && it.id === id) {
         T.selectAfter = '';
+        clearSelectTimers();
         /* the Home put its first game back after the list came (move
            left/right): keep it on the target for 4 s */
         T.selectGuard = { id: id, until: Date.now() + 4000, last: Date.now(), n: 0 };
@@ -7810,7 +7888,7 @@
            move left/right stayed small until the final list came: the
            last ones run after it */
         [300, 1500, 2500, 4000].forEach(function (ms) {
-          setTimeout(function () { bounceTo(id, ms); }, ms);
+          T.selectTimers.push(setTimeout(function () { bounceTo(id, ms); }, ms));
         });
         return;
       }
@@ -8909,9 +8987,11 @@
         T.fbgReady = {};
         made.forEach(function (n) { T.fbgReady[n] = true; });
         log('folder backgrounds ready: ' + made.length);
-        /* the folder focused now shows it (not while its games are open) */
-        if (T.lastBgImg && folderBgUri(T.lastBgImg) && !folderIsOpen() && T.sceneControl)
-          try { T.sceneControl.setBackground(T.lastBgImg); } catch (e) {}
+        /* defer setBackground out of the re-entrant THEME-ASK ConsoleLog hook */
+        setTimeout(function () {
+          if (T.lastBgImg && folderBgUri(T.lastBgImg) && !folderIsOpen() && T.sceneControl)
+            try { T.sceneControl.setBackground(T.lastBgImg); } catch (e) {}
+        }, 0);
         return;
       }
       if (key === 'folio-rename') {
@@ -11996,14 +12076,16 @@
              null): hidden too; a folder's first game is never in the row
              itself, so that page is the folder's. It showed the first game's
              title over the folder title for a moment */
-          if (folderHubHidden(props)) {
+          /* decided again when the folders change: keep HubPageGate always on
+             when folders are enabled so creating/deleting the first/last folder
+             live never remounts a native HubPage surface. Only mutate props.style
+             when HubPageGate is not active so hiding never gets permanently stuck. */
+          var useHubGate = (THEME.folders || folderMenuOn()) && T.React && typeof T.React.useState === 'function';
+          if (useHubGate) hubGateProps = props;
+          else if (folderHubHidden(props)) {
             props.style = [props.style, { top: 2000 }];
             if (!T.done['folder hub hidden']) done('folder hub hidden');
           }
-          /* decided again when the folders change: after a reload the page
-             was drawn before the folder existed and was not drawn again for
-             seconds (the first game's title over the folder title) */
-          if (THEME.folders && T.React && typeof T.React.useState === 'function') hubGateProps = props;
         }
         tabItem(props);
         spaceKeyProps(props);
@@ -12033,14 +12115,14 @@
            row is not remounted) whose opacity follows the Home lift only
            while the Game Library tile is selected. */
         /* the fake title follows the row's onFocus (also without folders) */
-        if (!(THEME.folders || DEBUG.on) && (titleMode() === 'fake' || focusSlotUsed() || logoOn() || THEME.rowWindow) && props.loadComponents &&
+        if (!(THEME.folders || folderMenuOn() || DEBUG.on) && (titleMode() === 'fake' || focusSlotUsed() || logoOn() || THEME.rowWindow) && props.loadComponents &&
             'selected' in props && props.spaceId != null)
           folderRowProps(props);
-        if (THEME.folders || DEBUG.on) {
+        if (THEME.folders || folderMenuOn() || DEBUG.on) {
           folderItem(props);
           if (props.loadComponents && 'selected' in props && props.spaceId != null) {
             folderRowProps(props);
-            if (THEME.folders && type && typeof type !== 'string' && !type.__folioFolder) {
+            if ((THEME.folders || folderMenuOn()) && type && typeof type !== 'string' && !type.__folioFolder) {
               var fRow = folderRowType(type);
               if (fRow) {
                 var fArgs = Array.prototype.slice.call(arguments);
@@ -12162,7 +12244,7 @@
         front = front.concat(decoElements());
         if ((THEME.folders || folderMenuOn()) && T.React && APP === 'home')
           front.push(T.React.createElement(FolderStrip, { key: 'theme-folder-strip' }));
-        if (THEME.folders && T.haul && T.React && APP === 'home' && typeof T.React.useState === 'function')
+        if ((THEME.folders || folderMenuOn()) && T.haul && T.React && APP === 'home' && typeof T.React.useState === 'function')
           front.push(T.React.createElement(FolderRenameDialog, { key: 'theme-folder-rename' }));
         if (THEME.menuMove && T.React && APP === 'home')
           front.push(T.React.createElement(MenuAnchor, { key: 'theme-menu-anchor' }));

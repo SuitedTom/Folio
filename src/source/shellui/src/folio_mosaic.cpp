@@ -275,7 +275,8 @@ bool save_png(const char *path, const Image &img) {
   chunk("IHDR", ihdr, 13);
   z_stream zs;
   memset(&zs, 0, sizeof(zs));
-  ok = ok && deflateInit(&zs, 6) == Z_OK;
+  const bool zinit = ok && deflateInit(&zs, 6) == Z_OK;
+  ok = ok && zinit;
   std::vector<unsigned char> row((size_t)img.w * 4 + 1, 0), out(65536);
   for (int y = 0; ok && y <= img.h; ++y) {
     const bool last = y == img.h;
@@ -297,10 +298,14 @@ bool save_png(const char *path, const Image &img) {
         chunk("IDAT", out.data(), made);
     } while (ok && (last ? r != Z_STREAM_END : zs.avail_in > 0 || zs.avail_out == 0));
   }
-  deflateEnd(&zs);
+  if (zinit)
+    deflateEnd(&zs);
   chunk("IEND", nullptr, 0);
   close(fd);
-  return ok && rename(tmp.c_str(), path) == 0;
+  const bool done = ok && rename(tmp.c_str(), path) == 0;
+  if (!done)
+    unlink(tmp.c_str());
+  return done;
 }
 
 /* coverage (0..1) of pixel (x, y) by a round rectangle */
