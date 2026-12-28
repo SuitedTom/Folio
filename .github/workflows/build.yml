@@ -85,7 +85,7 @@ jobs:
           files: |
             release/Folio.elf
             release/Folio-diag.elf
-          generate_release_notes: true
+          generate_release_notes: false
 
       - name: Upload build artifacts
         continue-on-error: true
