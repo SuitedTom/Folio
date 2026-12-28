@@ -44,6 +44,7 @@ fi
 python3 "${THEME}/make_factory.py" "${THEME}/theme.js" "${THEME}/theme_factory.js"
 python3 "${THEME}/gen_theme_header.py" "${THEME}/theme_factory.js" \
   "${SRC}/source/shellui/include/theme_default_js.hpp" kThemeDefaultJs
+python3 "${THEME}/build_editor.py"
 python3 "${THEME}/gen_theme_header.py" "${THEME}/editor.html" \
   "${SRC}/source/shellui/include/theme_web_page.hpp" kThemeWebPage
 # the textures of the built-in particle styles (theme/particles, from AniketosHEN)

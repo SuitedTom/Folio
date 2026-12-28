@@ -1,0 +1,111 @@
+  /* ---- folders tab ---- */
+  .fold-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .fold-wrap { grid-template-columns: minmax(0, 1fr); } }
+  .fold-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; min-height: 120px; }
+  .fold-box h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .fold-games { display: flex; flex-wrap: wrap; gap: 8px; min-height: 84px; border-radius: 8px; padding: 4px; }
+  .fold-games.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  .fold-game { width: 76px; cursor: grab; text-align: center; font-size: 11px; color: var(--muted); position: relative; }
+  .fold-game img, .fold-game .noimg { width: 76px; height: 76px; border-radius: 10px; display: block; background: var(--panel2);
+                                      border: 2px solid transparent; object-fit: cover; box-sizing: border-box; }
+  .fold-game.sel img, .fold-game.sel .noimg { border-color: var(--accent); }
+  .fold-game.over img, .fold-game.over .noimg { border-color: var(--accent2); }
+  .fold-game span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+  /* Tiles tab (custom tile pictures per game) */
+  .ct-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .ct-wrap { grid-template-columns: minmax(0, 1fr); } }
+  .ct-games { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ct-game { width: 84px; cursor: pointer; text-align: center; font-size: 11px; color: var(--muted); position: relative; }
+  .ct-game img, .ct-game .noimg, .ct-pic img, .ct-pic .noimg { width: 100%; display: block; object-fit: cover;
+    border-radius: 10px; background: var(--panel2); border: 2px solid transparent; box-sizing: border-box; }
+  .ct-game .noimg, .ct-pic .noimg { display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .ct-game.sel img, .ct-game.sel .noimg { border-color: var(--accent); }
+  .ct-game span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+  .ct-game .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 11px; line-height: 20px; box-sizing: border-box; }
+  .ct-pics { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .ct-pic { width: 104px; cursor: pointer; text-align: center; font-size: 11px; color: var(--muted); }
+  .ct-pic.on img, .ct-pic.on .noimg, .ct-pic.on video { border-color: var(--accent); }
+  .ct-pic span { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-v img, .ct-v .noimg { aspect-ratio: 2 / 3; }
+  .ct-w { width: 160px; } .ct-w img, .ct-w .noimg { aspect-ratio: 16 / 9; }
+  .ct-h { width: 160px; } .ct-h img, .ct-h .noimg { aspect-ratio: 1920 / 620; }
+  .ct-block { margin-top: 12px; } .ct-block .row { display: flex; gap: 8px; }
+  .sg-box .row + .row { margin-top: 8px; }
+  .sg-prev { width: 100%; aspect-ratio: 16 / 9; margin-top: 0; border-radius: 10px; background-color: var(--panel2);
+    background-repeat: no-repeat; background-size: auto 100%; border: 2px solid var(--accent); box-sizing: border-box; }
+  .sg-range { flex: 1; min-width: 0; }
+  .sg-box { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .sg-box .row { display: flex; gap: 8px; }
+  .sg-box .sg-q { flex: 1; min-width: 0; }
+  .sg-game { display: block; width: 100%; text-align: left; margin-top: 6px; }
+  .ct-s img, .ct-s .noimg { aspect-ratio: 1 / 1; }
+  /* Steam horizontal, the four formats of a game, the picked result */
+  .ct-st { width: 150px; } .ct-st img, .ct-st .noimg { aspect-ratio: 92 / 43; }
+  /* logos, any shape, on a checkerboard */
+  .ct-lg { width: 180px; } .ct-lg img, .ct-lg .noimg { aspect-ratio: 16 / 7; object-fit: contain !important;
+    background: repeating-conic-gradient(#8884 0% 25%, #0000 0% 50%) 50% / 16px 16px, #333 !important; }
+  .sg-pick .sg-big.ct-lg { width: 100%; }
+  .ct-fmts { display: grid; grid-template-columns: 0.7fr 0.7fr 1.2fr 1.3fr 1.2fr; gap: 8px; margin-top: 8px; align-items: end; }
+  .ct-fmt { cursor: pointer; text-align: center; font-size: 11px; color: var(--muted); padding: 6px; border-radius: 10px;
+            border: 2px solid var(--line); background: var(--panel); min-width: 0; width: auto; }
+  .ct-fmt.on { border-color: var(--accent); color: var(--text); }
+  .ct-fmt img, .ct-fmt .noimg { width: 100%; display: block; object-fit: cover; border-radius: 6px; background: var(--panel2);
+                                box-sizing: border-box; }
+  .ct-fmt .noimg { display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .ct-fmt span { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-fmt .tag { display: inline-block; margin-top: 3px; padding: 0 6px; border-radius: 8px; background: var(--accent);
+                 color: var(--accent-ink); font-size: 10px; max-width: 100%; box-sizing: border-box; }
+  /* Animated only (SteamGridDB) next to the game name; animated thumbnails can be videos */
+  .imp-prev { display: block; max-width: 100%; margin: 6px 0; border-radius: 8px; border: 2px solid var(--accent);
+              background: repeating-conic-gradient(#8884 0% 25%, #0000 0% 50%) 50% / 16px 16px, #222; cursor: grab; touch-action: none; }
+  .sg-anim { font-size: 12px; font-weight: normal; color: var(--muted); cursor: pointer;
+             display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .ct-pic video { width: 100%; display: block; object-fit: cover; border-radius: 10px; background: var(--panel2);
+                  border: 2px solid transparent; box-sizing: border-box; }
+  .ct-v video { aspect-ratio: 2 / 3; } .ct-s video { aspect-ratio: 1 / 1; } .ct-st video { aspect-ratio: 92 / 43; }
+  .ct-h video { aspect-ratio: 1920 / 620; } .ct-lg video { aspect-ratio: 16 / 7; object-fit: contain; }
+  .ct-pic .tag.low { background: #a33; color: #fff; margin-left: 3px; }
+  .ct-pic .tag { display: inline-block; margin-top: 3px; padding: 0 6px; border-radius: 8px; background: var(--accent);
+                 color: var(--accent-ink); font-size: 10px; }
+  .sg-big { position: relative; }
+  .sg-prog { position: absolute; left: 8px; right: 8px; top: 8px; padding: 6px 8px; border-radius: 8px; background: #000b;
+             color: #fff; font-size: 11px; overflow: hidden; }
+  .sg-prog i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--accent); transition: width .2s; }
+  .sg-prog b { font-weight: normal; position: relative; }
+  .sg-pick { margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--panel2); }
+  .sg-pick .row { margin-top: 8px; align-items: center; }
+  .sg-pick .sg-big { width: 200px; cursor: default; }
+  .sg-pick .sg-big.ct-st { width: 100%; } .sg-pick .sg-big.ct-s { width: 160px; }
+  canvas.sg-prev { display: block; height: auto; }
+  .fold-game .x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%;
+                  font-size: 12px; line-height: 18px; display: none; }
+  .fold-game:hover .x { display: block; }
+  .fold-card { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; margin-bottom: 10px; }
+  .fold-card.over { border-color: var(--accent); }
+  .fold-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .fold-head input { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+                     border-radius: 8px; padding: 6px 9px; font: inherit; font-weight: 600; }
+  .fold-head select { max-width: 160px; }
+  .fold-head .pos { width: 64px; flex: none; font-weight: 400; text-align: center; }
+  .fold-head input.fc { flex: none; width: 44px; height: 30px; padding: 2px; cursor: pointer; border-radius: 8px; }
+  .fold-head input.fa { flex: 1; min-width: 80px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+  .fold-head .cnt { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .fold-card .fold-game .noimg { background: var(--panel); }
+  .fold-game .noimg { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 10px; }
+  .fold-search { flex: 1; min-width: 160px; max-width: 320px; background: var(--panel); color: var(--text);
+                 border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+  .fold-pager { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .fold-pager button { padding: 4px 10px; }
+  .fold-game .mv { position: absolute; top: 28px; width: 20px; height: 22px; padding: 0; border-radius: 6px;
+                   font-size: 11px; line-height: 20px; display: none; }
+  .fold-game .mv.l { left: -8px; } .fold-game .mv.r { right: -8px; }
+  .fold-game:hover .mv { display: block; }
+  .vname { width: 200px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 10px; font: inherit; font-weight: 600; }
+  .vname::placeholder { color: var(--dim); font-weight: 400; }
+  .fold-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .fold-seg button { border: 0; border-radius: 0; }
+  .fold-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .fold-empty { color: var(--dim); font-size: 12px; padding: 24px 8px; text-align: center; width: 100%; }
+

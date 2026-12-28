@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio Editor (based on ZhiThemes by Zhi)</title>
+<link rel="icon" id="favicon" type="image/webp" href="data:,">
+<style>
+/*__FOLIO_EDITOR_CSS__*/
+</style>
+</head>
+<body>
+<div class="top">
+<header>
+  <div class="brand"><img class="logo" id="brandLogo" alt=""><div class="brand-txt"><h1>Folio</h1><span class="brand-sub">Modified from ZhiThemes by Zhi</span></div></div>
+  <div id="themeTitleBox"><div id="themeTitle" title="The theme in use. To change its name: Theme ▾ → Rename">…</div></div><span class="grow"></span>
+  <span id="fwinfo" title="PS5 firmware and Folio version"></span>
+  <span id="status"><span id="statusTxt">loading…</span><i id="stBar"></i></span>
+  <span class="sep"></span>
+  <label class="btn advsw" title="Show all advanced settings"><input type="checkbox" id="advSwitch"><span class="advtxt">Advanced</span></label>
+  <div id="themesWrap">
+    <button id="btnThemes" title="Switch, create, rename or delete themes">Theme: <b id="themeNow">…</b> ▾</button>
+    <div id="themesPanel"></div>
+  </div>
+  <label class="btn" for="file" title="Install a .ztheme pack">Install</label>
+  <input type="file" id="file" accept=".ztheme,.zip,.js,text/javascript,text/plain">
+  <!-- "Letra…" cancelado (Folio 11) -->
+  <input type="file" id="fontfile" accept=".otf,.ttf,.ttc">
+  <input type="file" id="ps5bgfile" accept=".png,.jpg,.jpeg,.mp4">
+  <button id="btnDownload" title="Save the active theme as a .ztheme pack">Download</button>
+  <button id="btnFactory" title="Put every field back to the PS5 stock value and apply">Reset all</button>
+  <div id="moreWrap"><button id="btnMore" title="More actions" aria-label="More actions">⋯</button>
+    <div id="moreMenu"><button data-do="install">Install theme…</button><button data-do="download">Download .ztheme</button><button data-do="reset" class="danger">Reset all to stock</button></div></div>
+  <button id="btnApply" class="primary" title="Save on the console and reload Home (Ctrl+S)">Apply</button>
+  <span id="reloadCount" hidden title="Home reloads in this ShellUI since it started" style="align-self:center;font-size:12px;opacity:.75;white-space:nowrap"></span>
+</header>
+</div>
+<nav id="tabs"></nav>
+<div id="tabhead"></div>
+<main id="view"></main>
+<script>
+/*__FOLIO_EDITOR_JS__*/
+</script>
+</body>
+</html>
