@@ -8169,7 +8169,12 @@
     var close = function (save, why) {
       if (T.renameAsk !== ask) return;
       T.renameAsk = null;
-      var nm = String(text.current || '').trim();
+      var r = input.current;
+      try {
+        if (r && typeof r.endEdit === 'function') r.endEdit();
+        if (r && typeof r.blur === 'function') r.blur();
+      } catch (e) {}
+      var nm = String(text.current || '').replace(/[;:|,'"\\\r\n]/g, '').trim();
       log('folder rename (old Home): ' + why + (save ? ', name "' + nm + '"' : ''));
       renameListeners.forEach(function (f) { try { f(); } catch (e) {} });
       if (save && nm && nm !== ask.name)
@@ -8867,16 +8872,16 @@
         return;
       }
       if (key === 'folio-rename') {
-        /* the keyboard closed (Folio' TextField): save the name; the
-           reload also gives the focus back to the row */
+        /* the keyboard closed (Folio' TextField): save only if changed */
         var rn = null;
         try { rn = JSON.parse(String(text)); } catch (e) {}
         if (!rn || !rn.id || Date.now() / 1000 - rn.t > 300) return;
         console.log('THEME-DATA folio-rename done');
         var rpart = folderPart(folderParts(), rn.id);
-        var nm = String(rn.name || '').trim() || (rpart ? rpart.head.split('|')[0].trim() : '');
-        log('folder rename: ' + rn.id + ' -> "' + nm + '"');
-        if (nm) folderAction('foliofolder:rename?' + rn.id + ',' + nm);
+        var curName = rpart ? rpart.head.split('|')[0].trim() : '';
+        var nm = String(rn.name || '').replace(/[;:|,'"\\\r\n]/g, '').trim();
+        log('folder rename: ' + rn.id + ' -> "' + nm + '"' + (!nm || nm === curName ? ' (unchanged)' : ''));
+        if (nm && nm !== curName) folderAction('foliofolder:rename?' + rn.id + ',' + nm);
         return;
       }
       if (key === 'allgames') {

@@ -3405,32 +3405,109 @@ std::mutex g_rename_lock;
 std::string g_rename_req; /* "FOLIOFOLDERn|current name" from the Home */
 MonoObject *g_rename_field = nullptr;
 uint32_t g_rename_handle = 0;
+MonoObject *g_rename_prev_focus = nullptr;
+uint32_t g_rename_prev_handle = 0;
 std::string g_rename_fid;
 int g_rename_ticks = 0;
 bool g_rename_editing = false;
 
+bool rename_widget_disposed(MonoObject *w) {
+  if (!w)
+    return true;
+  MonoClass *k = mono_object_get_class(w);
+  if (!k || !find_method(k, "get_IsDisposed", 0))
+    return false;
+  bool ok = false;
+  MonoObject *r = call(w, "get_IsDisposed", 0, nullptr, "rename", &ok);
+  void *ub = (ok && r) ? mono_object_unbox(r) : nullptr;
+  return ub ? *reinterpret_cast<bool *>(ub) : false;
+}
+
+bool rename_valid_fid(const std::string &fid) {
+  if (fid.rfind("FOLIOFOLDER", 0) != 0 || fid.size() <= 11 || fid.size() > 24)
+    return false;
+  for (size_t i = 11; i < fid.size(); ++i)
+    if (!isdigit((unsigned char)fid[i]))
+      return false;
+  return true;
+}
+
 void rename_finish(const char *why) {
   std::string text;
-  if (MonoObject *t = call(g_rename_field, "get_Text", 0, nullptr, "rename"))
-    text = Mono_to_String(reinterpret_cast<MonoString *>(t));
-  call(g_rename_field, "RemoveFromParent", 0, nullptr, "rename");
-  mono_gchandle_free(g_rename_handle);
+  const bool completed = why && strcmp(why, "done") == 0;
+  if (g_rename_field && !rename_widget_disposed(g_rename_field)) {
+    if (completed) {
+      if (MonoObject *t = call(g_rename_field, "get_Text", 0, nullptr, "rename"))
+        text = Mono_to_String(reinterpret_cast<MonoString *>(t));
+    } else if (g_rename_editing) {
+      MonoClass *fk = mono_object_get_class(g_rename_field);
+      if (fk && find_method(fk, "EndEdit", 0))
+        call(g_rename_field, "EndEdit", 0, nullptr, "rename");
+    }
+    call(g_rename_field, "RemoveFromParent", 0, nullptr, "rename");
+    MonoClass *fk = mono_object_get_class(g_rename_field);
+    if (fk && find_method(fk, "Dispose", 0))
+      call(g_rename_field, "Dispose", 0, nullptr, "rename");
+  }
+  if (g_rename_handle)
+    mono_gchandle_free(g_rename_handle);
   g_rename_field = nullptr;
   g_rename_handle = 0;
+
+  /* Restore focus to whichever widget had it before renaming so controller
+     input never gets stranded on a removed/disposed TextField. */
+  if (g_rename_prev_focus && !rename_widget_disposed(g_rename_prev_focus)) {
+    MonoClass *pk = mono_object_get_class(g_rename_prev_focus);
+    if (pk && find_method(pk, "SetFocus", 0)) {
+      bool restored = false;
+      call(g_rename_prev_focus, "SetFocus", 0, nullptr, "rename", &restored);
+      folio_log("folders: rename focus restored=%d", restored);
+    }
+  }
+  if (g_rename_prev_handle)
+    mono_gchandle_free(g_rename_prev_handle);
+  g_rename_prev_focus = nullptr;
+  g_rename_prev_handle = 0;
+
   folio_log("folders: rename %s %s: '%.120s'", g_rename_fid.c_str(), why, text.c_str());
+  /* Drop any duplicate rename pressed while the keyboard was active */
+  {
+    std::lock_guard<std::mutex> lock(g_rename_lock);
+    g_rename_req.clear();
+  }
+  if (!completed || !rename_valid_fid(g_rename_fid))
+    return;
   std::string clean;
-  for (char c : text)
-    if ((unsigned char)c >= 32 && !strchr("'\"\\;:|", c) && clean.size() < 120)
+  for (char c : text) {
+    const unsigned char uc = (unsigned char)c;
+    if (uc >= 32 && uc != 127 && !strchr("'\"\\;:|,", c) && clean.size() < 120)
       clean += c;
+  }
+  while (!clean.empty() && clean.front() == ' ')
+    clean.erase(clean.begin());
+  while (!clean.empty() && clean.back() == ' ')
+    clean.pop_back();
+  if (clean.empty())
+    return;
   std::lock_guard<std::mutex> lock(g_name_lock);
   g_hub_data["folio-rename"] = "{\"id\":\"" + g_rename_fid + "\",\"name\":\"" + clean +
-                            "\",\"t\":" + std::to_string((long long)time(nullptr)) + "}";
+                               "\",\"t\":" + std::to_string((long long)time(nullptr)) + "}";
 }
 
 bool rename_begin();
 
 void rename_tick() {
   if (g_rename_field) {
+    /* Ignore extra THEME-RENAME requests arriving while already open */
+    {
+      std::lock_guard<std::mutex> lock(g_rename_lock);
+      if (!g_rename_req.empty())
+        g_rename_req.clear();
+    }
+    if (rename_widget_disposed(g_rename_field)) {
+      rename_finish("field disposed");
+      return;
+    }
     ++g_rename_ticks;
     if (g_rename_ticks == 2 && !rename_begin()) {
       rename_finish("BeginEdit failed");
@@ -3438,9 +3515,14 @@ void rename_tick() {
     }
     if (g_rename_ticks < 2)
       return;
-    MonoObject *r = call(g_rename_field, "IsEditing", 0, nullptr, "rename");
-    const bool editing = r && *reinterpret_cast<bool *>(mono_object_unbox(r));
-    /* where it stops if ShellUI goes down (went down after tick 1) */
+    bool ok = false;
+    MonoObject *r = call(g_rename_field, "IsEditing", 0, nullptr, "rename", &ok);
+    if (!ok || !r) {
+      rename_finish("IsEditing failed");
+      return;
+    }
+    void *ub = mono_object_unbox(r);
+    const bool editing = ub && *reinterpret_cast<bool *>(ub);
     if (g_rename_ticks <= 12 || g_rename_ticks % 60 == 0)
       folio_log("folders: rename tick %d editing=%d", g_rename_ticks, editing);
     if (editing && !g_rename_editing) {
@@ -3451,7 +3533,7 @@ void rename_tick() {
       rename_finish("done");
     else if (!g_rename_editing && g_rename_ticks > 300)
       rename_finish("keyboard never opened");
-    else if (g_rename_ticks > 60 * 300)
+    else if (g_rename_ticks > 60 * 60)
       rename_finish("timeout");
     return;
   }
@@ -3464,6 +3546,10 @@ void rename_tick() {
     return;
   const size_t bar = req.find('|');
   const std::string fid = req.substr(0, bar), name = bar == std::string::npos ? "" : req.substr(bar + 1);
+  if (!rename_valid_fid(fid)) {
+    folio_log("folders: rename refused invalid id '%.40s'", fid.c_str());
+    return;
+  }
   MonoClass *tf = mono_class_from_name(g_pui, "Sce.PlayStation.PUI.UI3", "TextField");
   /* the real focused widget and scene: FocusManager.Instance.FocusedWidget /
      FocusActiveScene (focus_widgets() gave the FocusRenderWidget, the frame,
@@ -3499,7 +3585,7 @@ void rename_tick() {
   folio_log("folders: rename %s: TextField=%d manager=%d focus=%s scene=%s root=%d (up %d)", fid.c_str(),
                  tf != nullptr, fm != nullptr, fk ? fk->name : "none", sk ? sk->name : "none", root != nullptr,
                  depth);
-  if (!tf || !root)
+  if (!tf || !root || rename_widget_disposed(root))
     return;
   MonoDomain *domain = mono_domain_get();
   MonoObject *f = mono_object_new(domain, tf);
@@ -3508,9 +3594,12 @@ void rename_tick() {
   mono_runtime_object_init(f);
   g_rename_field = f;
   /* pinned: the raw pointer is used on later ticks; unpinned, the GC moved
-     the field while the keyboard was open (tick 6 "IsEditing/0 not
-     found"; earlier builds went down there) */
+     the field while the keyboard was open */
   g_rename_handle = mono_gchandle_new(f, true);
+  if (focus && !rename_widget_disposed(focus)) {
+    g_rename_prev_focus = focus;
+    g_rename_prev_handle = mono_gchandle_new(focus, true);
+  }
   g_rename_fid = fid;
   g_rename_ticks = 0;
   g_rename_editing = false;
@@ -3538,9 +3627,7 @@ void rename_tick() {
   a[0] = f;
   bool ok = false;
   call(root, "AppendChild", 1, a, "rename", &ok);
-  /* BeginEdit right away opened the keyboard and ShellUI went down a
-     tick later; now the field gets the focus first and BeginEdit waits for
-     the next tick (rename_tick, g_rename_ticks == 2) */
+  /* BeginEdit waits for the next tick (g_rename_ticks == 2) after focus */
   bool yes = true, focused = false;
   a[0] = &yes;
   if (ok) {
@@ -3548,12 +3635,14 @@ void rename_tick() {
     call(f, "SetFocus", 0, nullptr, "rename", &focused);
   }
   folio_log("folders: rename %s: field added=%d focus=%d", fid.c_str(), ok, focused);
-  if (!ok)
-    rename_finish("not started");
+  if (!ok || !focused)
+    rename_finish(!ok ? "not started" : "focus failed");
 }
 
 /* the BeginEdit of the field, a tick after it got the focus */
 bool rename_begin() {
+  if (!g_rename_field || rename_widget_disposed(g_rename_field))
+    return false;
   bool throws = false, began = false;
   void *a[1] = {&throws};
   call(g_rename_field, "BeginEdit", 1, a, "rename", &began);
