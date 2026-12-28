@@ -7644,16 +7644,54 @@
     var value = kept.map(function (p) {
       return p.head + ': ' + p.ids.join(', ');
     }).join('; ').replace(/['\\\r\n]/g, '');
-    /* Always reload Home for structural folder changes: live title-store
-       refresh mutates the row while Strand/HubPage still hold the replaced
-       selected tile and crashed SceShellUI. */
+    /* Safe live folder update helpers:
+       - In-place edits (rename, sort, gleft, gright) keep every Home row ID
+         and position unchanged, so they refresh immediately without moving focus.
+       - Structural edits (put, out, delete, left, right) park focus on a stable
+         neighbor tile BEFORE refreshTitleRows() whenever the focused tile is
+         leaving the row or shifting position, then focus the target after the
+         new row settles.
+       - If no title-store listeners exist, or a vanishing focused tile has no
+         safe neighbor / strand.focus(), fall back to THEME-SET Home reload. */
+    function liveVanishing(prevList, nextKept, cmdWhy, cur) {
+      var out = {}, prevIn = {}, nextIn = {};
+      prevList.forEach(function (f) { (f.ids || []).forEach(function (id) { prevIn[id] = true; }); });
+      nextKept.forEach(function (p) { (p.ids || []).forEach(function (id) { nextIn[id] = true; }); });
+      for (var nid in nextIn) if (!prevIn[nid]) out[nid] = true;
+      for (var n = nextKept.length; n < prevList.length; n++) out[FOLDER + n] = true;
+      if (cur && cur.indexOf(FOLDER) === 0 && /^(left|right|delete)\b/.test(cmdWhy || '')) out[cur] = true;
+      return out;
+    }
+    function liveSafePark(vanishing, cur) {
+      if (!cur || !vanishing[cur]) return null;
+      var pair = T.space === 'media' ? [T.rowDataMedia, T.strandRefMedia] : [T.rowData, T.strandRefGame];
+      var data = pair[0], ref = pair[1], strand = ref && ref.current;
+      if (!Array.isArray(data) || !strand || typeof strand.focus !== 'function') return { failed: true };
+      var curIdx = -1;
+      for (var i = 0; i < data.length; i++) if (data[i] && data[i].id === cur) { curIdx = i; break; }
+      if (curIdx < 0) return { failed: true };
+      var best = -1, bestDist = 1e9, bestAny = -1, bestAnyDist = 1e9;
+      for (var j = 0; j < data.length; j++) {
+        var it = data[j];
+        if (!it || typeof it.id !== 'string' || j === curIdx || vanishing[it.id]) continue;
+        var d = Math.abs(j - curIdx);
+        if (it.id.indexOf(FOLDER) !== 0 && d < bestDist) { best = j; bestDist = d; }
+        if (d < bestAnyDist) { bestAny = j; bestAnyDist = d; }
+      }
+      var idx = best >= 0 ? best : bestAny;
+      if (idx < 0) return { failed: true };
+      return { id: data[idx].id, idx: idx, strand: strand };
+    }
     var sel = typeof select === 'string' ? select : select && kept.indexOf(select) >= 0 ? FOLDER + kept.indexOf(select) : '';
-    log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + (sel ? ' (then select ' + sel + ')' : '') +
-        (quiet ? ' (quiet)' : ' (reload)'));
     /* Game / App Library: saved without the reload, so more games can be
        added; updated when the library is left */
-    if (APP === 'library') { libraryFolderSave(value, mosaics, sel); return; }
+    if (APP === 'library') {
+      log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + (sel ? ' (then select ' + sel + ')' : '') + ' (library)');
+      libraryFolderSave(value, mosaics, sel);
+      return;
+    }
     if (quiet) {
+      log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + ' (quiet)');
       /* nothing the Home lists changes: no reload, this Home goes on with it */
       THEME.folders = value;
       try {
@@ -7668,7 +7706,76 @@
       }
       return;
     }
-    /* (THEME.folders is not changed here: the old Home would draw the folder
+    var inPlaceOnly = /^(rename|sort|gleft|gright)\b/.test(why || '');
+    var curSel = T.lastSelId || T.selectedId || T.folderSel || '';
+    var hasListeners = !!(T.titleListeners && T.titleListeners.length);
+    var vanishing = hasListeners && !inPlaceOnly ? liveVanishing(folderList(), kept, why, curSel) : {};
+    var park = hasListeners && !inPlaceOnly ? liveSafePark(vanishing, curSel) : null;
+    var canLive = hasListeners && !(park && park.failed);
+    log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + (sel ? ' (then select ' + sel + ')' : '') +
+        (canLive ? (park ? ' (live, park ' + park.id + ')' : inPlaceOnly ? ' (live, in-place)' : ' (live)') : ' (reload)'));
+    if (canLive) {
+      var tLive = T.toastNext;
+      T.toastNext = null;
+      clearSelectTimers();
+      var applyLive = function () {
+        clearSelectTimers();
+        T.lastBounce = null;
+        T.toldFolder = '';
+        T.toldData = null;
+        T.selectGuard = null;
+        if (!kept.length) {
+          T.folderOpen = '';
+          T.folderSel = '';
+          T.folderInStrip = false;
+          T.stripOpeners = [];
+          T.stripOpenerIds = [];
+          T.folderHubsBySpace = {};
+          T.folderHubs = {};
+          T.folderOf = {};
+          T.folders = {};
+          T.folderTiles = {};
+          T.fbgFirst = {};
+        } else if (park) {
+          T.folderSel = '';
+          T.folderOpen = '';
+          T.folderInStrip = false;
+        }
+        THEME.folders = value;
+        try {
+          mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
+          console.log('THEME-SETQ folders ' + value);
+        } catch (e) {}
+        if (!inPlaceOnly && sel) T.selectAfter = sel;
+        refreshTitleRows();
+        folderChanged();
+        if (tLive && tLive.text) setTimeout(function () { showToast(tLive.text, tLive.tone); }, 120);
+        if (!inPlaceOnly && sel && (!folderIsOpen() || park)) {
+          T.selectTimers.push(setTimeout(function () { bounceTo(sel, 'live'); }, 240));
+        }
+      };
+      /* Wait for the Options menu to close; if the focused tile is vanishing,
+         move focus to the safe neighbor first and let Strand/HubPage settle. */
+      T.selectTimers.push(setTimeout(function () {
+        if (park) {
+          try {
+            log('folder live: parking focus on ' + park.id + ' before swapping ' + curSel);
+            T.folderSel = '';
+            T.folderOpen = '';
+            T.folderInStrip = false;
+            park.strand.focus(park.idx, true);
+          } catch (e) {
+            log('folder live park error: ' + e);
+          }
+          T.selectTimers.push(setTimeout(applyLive, 220));
+          return;
+        }
+        applyLive();
+      }, 300));
+      return;
+    }
+    /* Fallback: clean Home reload (no listeners or no safe neighbor to park on).
+       (THEME.folders is not changed here: the old Home would draw the folder
        without it in its app list; the reload brings it.) */
     clearSelectTimers();
     T.selectTimers.push(setTimeout(function () {
@@ -7734,10 +7841,24 @@
     var s = T.libFold;
     if (!s) return;
     T.libFold = null;
-    log('folder: ' + why + ', Home reload for the folders (' + s.n + ' change' + (s.n > 1 ? 's' : '') + ')');
+    var live = !!(T.titleListeners && T.titleListeners.length);
+    log('folder: ' + why + ', ' + (live ? 'updating Home live' : 'Home reload') + ' for the folders (' + s.n + ' change' + (s.n > 1 ? 's' : '') + ')');
     try {
       /* used: the Home must not apply it again */
       console.log('THEME-DATA folio-libfold done');
+      if (live) {
+        THEME.folders = s.value;
+        T.lastBounce = null;
+        T.toldFolder = '';
+        T.toldData = null;
+        T.selectGuard = null;
+        if (s.sel) T.selectAfter = s.sel;
+        refreshTitleRows();
+        folderChanged();
+        if (s.toast && THEME.animToast) setTimeout(function () { showToast(s.toast, 'folder'); }, 150);
+        if (s.sel) setTimeout(function () { bounceTo(s.sel, 'live'); }, 240);
+        return;
+      }
       if (s.sel) {
         T.sentSelect = Date.now();
         console.log('THEME-DATA folio-select ' + JSON.stringify({ id: s.sel, t: T.sentSelect }));
@@ -9585,8 +9706,9 @@
      a message drawn while the Home was still starting left an empty
      screen (the bar never laid out, the Home's later modules never came) */
   function toastWhenReady(text, from, tone) {
-    /* newer firmwares: the bar's 4 s fallback is enough (a theme may hide the tabs) */
-    if (T.tabLaidOut || (T.barShown && !T.haul)) { setTimeout(function () { showToast(text, tone); }, 900); return; }
+    /* newer firmwares: tabs/homeReady or the bar's 4 s fallback is enough
+       (themes without boxes/groups never create T.barOp, so T.tabLaidOut stays unset) */
+    if (T.tabLaidOut || ((T.homeReady || T.barShown) && !T.haul)) { setTimeout(function () { showToast(text, tone); }, 900); return; }
     if (Date.now() - from > 10000) { log('toast after the reload dropped: the tab bar never came'); return; }
     setTimeout(function () { toastWhenReady(text, from, tone); }, 250);
   }
