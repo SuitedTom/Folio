@@ -5342,7 +5342,7 @@
     }
   }
   function extraTab(id) {
-    if (typeof id !== 'string' || id.indexOf('folio_') !== 0) return null;
+    if (typeof id !== 'string' || id.indexOf('zt_') !== 0) return null;
     var all = extraTabs();
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
