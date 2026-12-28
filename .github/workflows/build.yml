@@ -1,0 +1,98 @@
+name: Build Folio (PS5 14.42)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a GitHub release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bash build-essential ca-certificates clang-18 cmake curl git \
+            librsvg2-bin lld-18 llvm-18 make ninja-build python3 \
+            python3-pyelftools unzip xz-utils nodejs
+
+      - name: Install ps5-payload-sdk with homebrew libs and 14.42 CRT
+        run: |
+          # 1) Prebuilt SDK + homebrew libs (libcurl, OpenSSL, zlib, libpsl, zstd, libiconv, libc++)
+          curl -fsSL --retry 3 -o /tmp/ps5-payload-dev.tar.gz \
+            https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.41.1/ps5-payload-dev.tar.gz
+          sudo tar -xzf /tmp/ps5-payload-dev.tar.gz -C /
+          rm -f /tmp/ps5-payload-dev.tar.gz
+
+          # 2) Upgrade SDK CRT/headers from ps5-payload-dev/sdk main for PS5 14.42
+          git clone --depth 1 https://github.com/ps5-payload-dev/sdk.git /tmp/ps5-sdk
+          export PATH="/usr/lib/llvm-18/bin:${PATH}"
+          export LLVM_CONFIG="/usr/lib/llvm-18/bin/llvm-config"
+          sudo -E make -C /tmp/ps5-sdk DESTDIR=/opt/ps5-payload-sdk install
+          rm -rf /tmp/ps5-sdk
+
+      - name: Verify theme JS syntax and harness
+        run: |
+          cd theme
+          node --check theme.js
+          THEME_APP=home node theme_harness.js theme.js
+          THEME_APP=hub node theme_harness.js theme.js
+          THEME_APP=settings node theme_harness.js theme.js
+          THEME_APP=trophy node theme_harness.js theme.js
+
+      - name: Normalize shell script line endings
+        run: |
+          find . -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
+          chmod +x scripts/build_folio.sh
+
+      - name: Set version from run number
+        run: |
+          BRAND=src/source/shellui/include/folio_brand.hpp
+          sed -i "s/^#define FOLIO_VERSION .*/#define FOLIO_VERSION \"0.1.${GITHUB_RUN_NUMBER}\"/" "$BRAND"
+          sed -i "s/^#define FOLIO_BUILD .*/#define FOLIO_BUILD $((452 + GITHUB_RUN_NUMBER))/" "$BRAND"
+          grep -E '^#define FOLIO_(VERSION|BUILD) ' "$BRAND"
+
+      - name: Build Folio.elf (Release)
+        run: |
+          ./scripts/build_folio.sh --clean
+
+      - name: Build Folio-diag.elf (Diagnostic)
+        run: |
+          ./scripts/build_folio.sh --clean --diag
+
+      - name: Show built ELFs and SHA-256
+        run: |
+          ls -lh release/
+          sha256sum release/*.elf
+
+      - name: Publish GitHub Release
+        if: inputs.release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: |
+            release/Folio.elf
+            release/Folio-diag.elf
+          generate_release_notes: true
+
+      - name: Upload build artifacts
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Folio
+          path: |
+            release/Folio.elf
+            release/Folio-diag.elf
+          if-no-files-found: error
