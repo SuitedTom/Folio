@@ -418,16 +418,15 @@ bool build(MonoObject *panel, const std::string &file, bool sound) {
   mono_field_set_value(create, uri_field, mono_string_new(mono_domain_get(), uri));
   set_option(create, player_class, "createMode", "CreateMode", "CreateModeForPlayback");
   set_option(create, player_class, "frameBufferSize", "FrameBufferSizeType", "Size1920x1080");
-  /* the UHD decoder share only for files bigger than Full HD (as
-     AniketosHEN). Always UHD made the PS5 ask "Stopping
-     Features: <game>" when coming back from a game, and failed to start */
+  /* Always ask for FullHD, never the exclusive UHD (4K) decoder share:
+     requesting UHD while a game or homebrew app is open triggers the PS5
+     "Stopping Features: <app>" prompt and can close or crash the app. */
   int vw = 0, vh = 0;
   const bool sized = mp4_video_size((folio_theme_dir("wallpapers") + "/" + file).c_str(), &vw, &vh) ||
                      mp4_video_size((std::string(FOLIO_LEGACY "/") + file).c_str(), &vw, &vh);
-  const bool uhd = !sized || vw > 1920 || vh > 1080;
-  set_option(create, player_class, "coreResourceType", "CoreResourceType", uhd ? "UHD" : "FullHD");
-  folio_log("sys video: %s %dx%d%s -> decoder share %s", file.c_str(), vw, vh, sized ? "" : " (size unknown)",
-         uhd ? "UHD" : "FullHD");
+  set_option(create, player_class, "coreResourceType", "CoreResourceType", "FullHD");
+  folio_log("sys video: %s %dx%d%s -> decoder share FullHD", file.c_str(), vw, vh,
+            sized ? (vw > 1920 || vh > 1080 ? " (downscaled/safe)" : "") : " (size unknown)");
   set_option(create, player_class, "behaviorTypeOnInactive", "BehaviorTypeOnInactive", "Pause");
   set_option(create, player_class, "behaviorTypeOnActive", "BehaviorTypeOnActive", "Play");
 
@@ -788,11 +787,12 @@ void folio_sys_video_tick() {
   if (g_view_obj && disposed(g_view_obj))
     teardown("its view went away");
   if (!wanted) {
-    /* let go once the stage has faded out: kept 20 s it held
-       the decoder while the Home's own video played (the Home video
-       stalled and ended), and it came back paused (black) */
-    if (g_player_obj && g_hidden_frames >= (powering ? 60 : shared ? 120 : 60))
-      teardown(powering ? "the PS5 turns off or rests" : "out of sight");
+    /* Release immediately when a game takes focus or the console rests/turns off,
+       so Folio never contends with a game for the hardware video decoder. */
+    const bool in_game = g_focus_game >= 0 && focus == g_focus_game;
+    const int release_after = (powering || in_game) ? 30 : shared ? 120 : 60;
+    if (g_player_obj && g_hidden_frames >= release_after)
+      teardown(powering ? "the PS5 turns off or rests" : in_game ? "game in front" : "out of sight");
     return;
   }
   if (!g_player_obj) {

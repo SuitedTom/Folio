@@ -2278,7 +2278,7 @@
     var wait = React.useState(false), mounted = wait[0], setMounted = wait[1];
     var tries = React.useState(0), attempt = tries[0], setAttempt = tries[1];
     var restarts = React.useState(0), restart = restarts[0], setRestart = restarts[1];
-    var kinds = videoKinds(props.file, ['fullHD', '', 'UHD']);
+    var kinds = videoKinds(props.file, ['fullHD', '']);
     var me = React.useState(function () { return {}; })[0];
     React.useEffect(function () {
       /* one player per video: the focused game is also in the rows of
@@ -9831,13 +9831,10 @@
   }
   /* Decoder sizes asked for a video (coreResourceType), in order. The
      PS5 has one 4K decoder: asking 'UHD' while another app holds it (a
-     homebrew like ProsperoStore open in the background) shows "Stopping
-     Features: <app>". So fullHD first (it also plays a 3440x1440 file);
-     'UHD' only after that fails, and never for a file known to be
-     1920x1080 or smaller (globalThis.__folioVideoSizes, read by Folio
-     from the MP4). Size unknown: the old order. videoResourceTry: only
-     that one type (the player's other types, Full, Basic,
-     LimitedForSpectating2Streams and Custom, did not play at all). */
+     game or homebrew open in the background) shows "Stopping Features:
+     <app>" and can close or crash it. Auto mode therefore never escalates
+     to 'UHD' — it tries 'fullHD' then no resource type. Only an explicit
+     videoResourceTry: 'UHD' requests the 4K decoder. */
   var VIDEO_TYPES = /^(fullHD|UHD)$/;
   /* A video wallpaper that is not 16:9 (3440x1440): the PS5 video view
      has no 'cover' (it showed the whole video with black bands; a view
@@ -9870,11 +9867,9 @@
     if (VIDEO_TYPES.test(test)) out = [test];
     else if (test === 'none') out = [''];
     else {
-      var sizes = globalThis.__folioVideoSizes, wh = sizes && sizes[name];
-      /* a bigger file tries fullHD first too (it plays 3440x1440 there);
-         UHD only if that fails */
-      if (wh && wh[0] > 0) out = wh[0] > 1920 || wh[1] > 1080 ? ['fullHD', 'UHD', ''] : ['fullHD', ''];
-      else out = fallback;
+      /* Never auto-escalate to 'UHD' (even for >1080p or unknown-size files)
+         to avoid triggering "Stopping Features: <app>" when another app is open. */
+      out = ['fullHD', ''];
     }
     var key = name + ':' + out.join(',');
     if (!T.videoKindsLogged) T.videoKindsLogged = {};
@@ -9898,9 +9893,8 @@
        4K trailers); without one a 4K file gave Error_SrcNotSupported.
        On an error the next one is tried. */
     var tries = React.useState(0), attempt = tries[0], setAttempt = tries[1];
-    /* fullHD first (a 4K file errors and goes on to UHD): asking UHD
-       made the PS5 show "Stopping Features: <game>" after a game */
-    var kinds = videoKinds(own ? props.uri : videoUri(), ['fullHD', 'UHD', '']);
+    /* Never auto-request UHD so games/apps are never asked to close */
+    var kinds = videoKinds(own ? props.uri : videoUri(), ['fullHD', '']);
     /* every kind failed (the decoder still busy just after a game):
        tried again later instead of never again */
     var rounds = React.useState(0), round = rounds[0], setRound = rounds[1];
@@ -9916,7 +9910,7 @@
         clearTimeout(timer);
         if (!away(s)) { setActive(true); setReleased(false); setAttempt(0); setRound(0); return; }
         setActive(false);
-        timer = setTimeout(function () { setReleased(true); log('video: released (Home in the background)'); }, 20000);
+        timer = setTimeout(function () { setReleased(true); log('video: released (Home in the background)'); }, 2000);
       };
       var sub = AS.addEventListener('change', onChange);
       return function () {
@@ -9950,7 +9944,7 @@
       onError: function (e) {
         videoEvent('error', e);
         if (attempt + 1 < kinds.length) log('video: trying ' + (kinds[attempt + 1] || 'no resource type'));
-        else log(round < 5 ? 'video: no resource type worked; again in 4 s' : 'video: no resource type worked; the file itself is not supported (try H.264 1080p)');
+        else log(round < 5 ? 'video: FullHD decoder failed; retrying in 4 s' : 'video: file not supported in FullHD mode (convert to H.264 1080p MP4; auto mode avoids the 4K decoder so running games are not closed)');
         setAttempt(attempt + 1);
       },
       onPlaybackStalled: function (e) { videoEvent('stalled', e); },
@@ -12576,7 +12570,7 @@
     var st = React.useState(!away(AS && AS.currentState)), active = st[0], setActive = st[1];
     var tries = React.useState(0), attempt = tries[0], setAttempt = tries[1];
     var restarts = React.useState(0), restart = restarts[0], setRestart = restarts[1];
-    var kinds = ['fullHD', '', 'UHD'];
+    var kinds = ['fullHD', ''];
     React.useEffect(function () {
       var f = function () { tick(function (n) { return n + 1; }); };
       musicListeners.push(f);
