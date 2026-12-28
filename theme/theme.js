@@ -6475,9 +6475,20 @@
                 (games.length < f.ids.length ? ' missing ' + f.ids.filter(function (id) { return !folderGame(id, byId); }).join(',') : '') +
                 (had && !games.length ? ' - entry REMOVED' : '');
       if (!folderRowLogs[why] && Object.keys(folderRowLogs).length < 30) { folderRowLogs[why] = true; log('folder row: ' + why); }
-      if (!games.length) return;
+      var isFallback = false;
+      if (!games.length) {
+        /* If the folder tile is already in this row or currently open, keep a
+           fallback entry from its configured IDs so it can still open while
+           allGames is loading or unavailable. */
+        if ((already && byId[FOLDER + n]) || T.folderOpen === FOLDER + n) {
+          games = f.ids.map(function (id) { return folderFallbackGame(id); });
+          isFallback = true;
+        } else {
+          return;
+        }
+      }
       f.ids.forEach(function (id) { inside[id] = true; });
-      T.folders[FOLDER + n] = { name: f.name, games: games, color: f.color };
+      T.folders[FOLDER + n] = { name: f.name, games: games, color: f.color, fallback: isFallback };
       games.forEach(function (g) { T.folderOf[g.id] = FOLDER + n; });
       var tileObj = folderTile(f, n, games, base);
       T.folderTiles[tileObj.id] = tileObj;
@@ -6723,20 +6734,33 @@
   /* the keys belong to the strip only after X (with foldersOpenWithX off the
      strip already shows on selection, but left / right still leave it) */
   function folderIsOpen() { return !!T.folderOpen && T.folderOpen === T.folderSel && !!T.folders[T.folderSel]; }
+  /* fallback game entry from a configured ID when allGames is not ready yet */
+  function folderFallbackGame(id) {
+    var g = T.allGames && T.allGames[id];
+    if (g) return { id: id, name: g.name || id, icon: g.icon || '' };
+    return { id: id, name: gameName(id), icon: '/user/appmeta/' + id + '/icon0.png' };
+  }
   /* a folder's games for the strip, from its ids and every installed title,
      when the row has not made the entry (the strip never showed) */
   function folderEntry(id) {
-    if (!id || T.folders[id]) return T.folders[id];
-    log('folder ' + id + ': no entry (folders: ' + (Object.keys(T.folders).join(',') || 'none') + '; folderRow ran ' +
-        (T.folderRowRuns || 0) + ' times, last ' + (T.folderRowAt ? Math.round((Date.now() - T.folderRowAt) / 1000) + ' s ago' : 'never') + ')');
+    if (!id) return null;
+    var existing = T.folders[id];
+    if (existing && !existing.fallback) return existing;
     var f = folderList()[parseInt(id.slice(FOLDER.length), 10)];
-    if (!f) return null;
-    var games = f.ids.map(function (g) { return folderGame(g, null); }).filter(function (g) { return g; });
+    if (!f) return existing || null;
+    if (!existing) {
+      log('folder ' + id + ': no entry (folders: ' + (Object.keys(T.folders).join(',') || 'none') + '; folderRow ran ' +
+          (T.folderRowRuns || 0) + ' times, last ' + (T.folderRowAt ? Math.round((Date.now() - T.folderRowAt) / 1000) + ' s ago' : 'never') + ')');
+    }
+    var resolved = f.ids.map(function (g) { return folderGame(g, null); }).filter(function (g) { return g; });
+    var isFallback = !resolved.length;
+    var games = isFallback ? f.ids.map(function (g) { return folderFallbackGame(g); }) : resolved;
     if (!games.length) return null;
-    T.folders[id] = { name: f.name, games: games, color: f.color };
+    if (existing && existing.fallback && isFallback) return existing;
+    T.folders[id] = { name: f.name, games: games, color: f.color, fallback: isFallback };
     T.folderOf = T.folderOf || {};
     games.forEach(function (g) { T.folderOf[g.id] = id; });
-    log('folder ' + id + ': games from every title (' + games.length + ')');
+    log('folder ' + id + ': games from ' + (isFallback ? 'ids fallback (' : 'every title (') + games.length + ')');
     return T.folders[id];
   }
   /* a game started from the strip (or the PS button / a game over the
@@ -6755,7 +6779,11 @@
     } catch (e) { T.folderAS = false; log('folder: no AppState ' + e); }
   }
   function folderOpenSet(id) {
-    if (id) { folderEntry(id); folderAwayWatch(); }
+    if (id) {
+      T.folderSel = id;
+      folderEntry(id);
+      folderAwayWatch();
+    }
     T.folderOpen = id || '';
     T.stripIdx = 0;
     /* X opened it (the hint pulses); the Options menu renders again right
@@ -6985,7 +7013,7 @@
         if (i >= 0) folderListeners.splice(i, 1);
       };
     }, []);
-    var folder = stripShown() && T.folders[T.folderSel];
+    var folder = stripShown() && (T.folders[T.folderSel] || folderEntry(T.folderSel));
     var fid = T.folderSel, idx = T.stripIdx, exiting = false;
     if (!folder) {
       T.stripAnimKey = '';
@@ -7591,7 +7619,7 @@
       if (T.toastNext) {
         var tq = T.toastNext;
         T.toastNext = null;
-        setTimeout(function () { showToast(tq.text); }, 350);
+        setTimeout(function () { showToast(tq.text, tq.tone); }, 350);
       }
       return;
     }
@@ -7608,7 +7636,7 @@
         if (sel) T.selectAfter = sel;
         refreshTitleRows();
         folderChanged();
-        if (tLive && tLive.text) setTimeout(function () { showToast(tLive.text); }, 80);
+        if (tLive && tLive.text) setTimeout(function () { showToast(tLive.text, tLive.tone); }, 80);
         if (sel) setTimeout(function () { bounceTo(sel, 'live'); }, 220);
       }, 300);
       return;
@@ -7627,7 +7655,7 @@
         /* the message for the new Home */
         if (T.toastNext) {
           T.sentToast = Date.now();
-          console.log('THEME-DATA folio-toast ' + JSON.stringify({ text: T.toastNext.text, t: T.sentToast }));
+          console.log('THEME-DATA folio-toast ' + JSON.stringify({ text: T.toastNext.text, tone: T.toastNext.tone || '', t: T.sentToast }));
           T.toastNext = null;
         }
         console.log('THEME-SET folders ' + value);
@@ -7689,7 +7717,7 @@
         if (s.sel) T.selectAfter = s.sel;
         refreshTitleRows();
         folderChanged();
-        if (s.toast && THEME.animToast) setTimeout(function () { showToast(s.toast); }, 120);
+        if (s.toast && THEME.animToast) setTimeout(function () { showToast(s.toast, 'folder'); }, 120);
         if (s.sel) setTimeout(function () { bounceTo(s.sel, 'live'); }, 220);
         return;
       }
@@ -7700,7 +7728,7 @@
       var text = s.toast;
       if (text && THEME.animToast) {
         T.sentToast = Date.now();
-        console.log('THEME-DATA folio-toast ' + JSON.stringify({ text: text, t: T.sentToast }));
+        console.log('THEME-DATA folio-toast ' + JSON.stringify({ text: text, tone: 'folder', t: T.sentToast }));
       }
       console.log('THEME-SET folders ' + s.value);
     } catch (e) { log('folder: library update error: ' + e); }
@@ -8206,7 +8234,9 @@
     var cmd = m[1], a = m[2].split(',');
     log('folder menu: ' + cmd + ' ' + m[2]);
     if (cmd === 'open') {
-      if (T.folderSel === a[0]) folderOpenSet(folderIsOpen() ? '' : a[0]);
+      if (!a[0]) return;
+      var closing = folderIsOpen() && T.folderOpen === a[0];
+      folderOpenSet(closing ? '' : a[0]);
       return;
     }
     if (cmd === 'renamekb') {
@@ -8261,7 +8291,7 @@
       if (!adding.length) return;
       adding.forEach(function (x) { if (to.ids.indexOf(x) < 0) to.ids.push(x); });
       if (a[0] === '*') T.picked = [];
-      T.toastNext = folderToast(tx('tAdded', { name: to.head.split('|')[0].trim() }));
+      T.toastNext = folderToast(tx('tAdded', { name: to.head.split('|')[0].trim() }), 'folder');
       return folderSave(parts, 'put ' + a[0], to);
     }
     var select = null;
@@ -8298,9 +8328,10 @@
       p.ids[j] = a[1];
     } else return;
     var fname = p.head.split('|')[0].trim();
+    var toastTone = cmd === 'delete' || cmd === 'out' ? 'danger' : 'folder';
     T.toastNext = folderToast(cmd === 'rename' ? tx('tRenamed', { name: fname }) : cmd === 'sort' ? tx('tSorted') :
                               cmd === 'delete' ? tx('tFldDeleted') : cmd === 'out' ? tx('tRemovedFrom', { name: fname }) :
-                              tx(cmd === 'left' || cmd === 'right' ? 'tFldMoved' : 'tMoved'));
+                              tx(cmd === 'left' || cmd === 'right' ? 'tFldMoved' : 'tMoved'), toastTone);
     folderSave(parts, cmd + ' ' + m[2], select || p);
   }
   /* the items of a tile's Options menu: Folio on top, the folder /
@@ -8453,6 +8484,18 @@
         done('options menu hook' + (React ? '' : ' (no React yet)'));
     }
   }
+  function folderSpaceClear(v) {
+    /* Space atoms can flicker while switching or refreshing; ignore atoms
+       that disagree with the visible tab, and only clear when leaving the
+       selected folder's own space so T.folderOpen never desyncs. */
+    if (!T.folderSel) return;
+    if (T.tabSel && v !== T.tabSel) return;
+    var f = folderList()[parseInt(String(T.folderSel).slice(FOLDER.length), 10)];
+    if (f && f.space === v) return;
+    T.folderSel = '';
+    if (T.folderOpen) { T.folderOpen = ''; T.folderInStrip = false; T.stripIdx = 0; }
+    setTimeout(folderChanged, 0);
+  }
   function hookAtom(exp) {
     /* the Home's useAtomValue comes from the bundled jotai/utils (module 6),
        which also exports atomFamily, selectAtom, ... but not atom */
@@ -8468,7 +8511,7 @@
       if ((v === 'game' || v === 'media' || isExtraSpace(v)) && T.space !== v) {
         T.space = v;
         if (APP === 'home' && THEME.fakeTrophies) tileChanged();
-        if (T.folderSel) { T.folderSel = ''; setTimeout(folderChanged, 0); }
+        folderSpaceClear(v);
       }
       return filterRow(v);
     };
@@ -8490,7 +8533,7 @@
       if ((v === 'game' || v === 'media' || isExtraSpace(v)) && T.space !== v) {
         T.space = v;
         if (APP === 'home' && THEME.fakeTrophies) tileChanged();
-        if (T.folderSel) { T.folderSel = ''; setTimeout(folderChanged, 0); }
+        folderSpaceClear(v);
       }
       return filterRow(v);
     };
@@ -9405,15 +9448,29 @@
      front layer mounts again when the tab changes (played it again in
      every tab), so a mount after it played draws nothing. One
      Animated.Value 0 -> 1 (native driver), the rest interpolated. */
-  var favFxListeners = [], FAV_MS = 3000;
-  function showToast(text) {
+  var favFxListeners = [], FAV_MS = 2300;
+  var TOAST_TONES = {
+    folder: '#f2cf3a', /* Folio icon yellow */
+    fav:    '#f5c542', /* warm gold */
+    danger: '#f87171', /* soft coral */
+    ok:     '#4ade80'  /* crisp green */
+  };
+  function toastToneOf(text, explicit) {
+    if (explicit && TOAST_TONES[explicit]) return TOAST_TONES[explicit];
+    var s = String(text || '').toLowerCase();
+    if (/delet|remov|elimin|supprim|rimoss|usu[nń]|entfern|error|fail|crash/.test(s)) return TOAST_TONES.danger;
+    if (/backup|restor|saved|done|ok|copied/.test(s)) return TOAST_TONES.ok;
+    if (/favou?rit|favorit/.test(s)) return TOAST_TONES.fav;
+    return TOAST_TONES.folder;
+  }
+  function showToast(text, tone) {
     if (APP !== 'home' || !text) return;
-    T.favFx = { n: ((T.favFx && T.favFx.n) || 0) + 1, text: text, at: Date.now(), played: false };
+    T.favFx = { n: ((T.favFx && T.favFx.n) || 0) + 1, text: text, tone: tone || '', at: Date.now(), played: false };
     favFxListeners.forEach(function (f) { try { f(); } catch (e) {} });
   }
   function favEffect(add, name) {
     var text = THEME.animFav !== false ? tx(add ? 'favAdded' : 'favRemoved') : '';
-    showToast(text);
+    showToast(text, add ? 'fav' : 'danger');
   }
   function toastOn() {
     return APP === 'home' && canAnimate() && T.React && typeof T.React.useState === 'function' &&
@@ -9450,17 +9507,34 @@
     }, [n]);
     if (!live) return null;
     var v = p.current, kids = [];
-    var w = THEME.focusSize || 168, h = THEME.focusSize ? focusHeight() : 168;
-    var left = 172 + (THEME.rowX || 0) + (THEME.focusX || 0), top = 126 + (THEME.rowOffsetY || 0) + (THEME.focusY || 0);
     var ip = function (inR, outR) { return v.interpolate({ inputRange: inR, outputRange: outR, extrapolate: 'clamp' }); };
     if (fx.text) {
-      var tpx = fontSize(28) || 28;
+      var tpx = fontSize(26) || 26;
+      var accent = toastToneOf(fx.text, fx.tone);
+      /* Eased curve via native-driver keyframes: quick pop-in, steady hold, soft exit */
+      var opacity = ip([0, 0.05, 0.12, 0.84, 0.94, 1], [0, 0.65, 1, 1, 0.35, 0]);
+      var slideY  = ip([0, 0.06, 0.13, 0.84, 1], [24, 6, 0, 0, 12]);
+      var scale   = ip([0, 0.06, 0.13, 0.84, 1], [0.92, 1.015, 1, 1, 0.96]);
+      var barX    = ip([0.10, 0.84], [1, 0]);
       kids.push(React.createElement(A.View, { key: 'label', style: {
-        position: 'absolute', left: left - 300, top: top - tpx - 40, width: w + 600, alignItems: 'center',
-        opacity: ip([0, 0.07, 0.9, 1], [0, 1, 1, 0]), transform: [{ translateY: ip([0, 0.07], [-14, 0]) }] } },
-        React.createElement(rn.View, { style: { paddingLeft: 20, paddingRight: 20, paddingTop: 6, paddingBottom: 6,
-                                                borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.65)' } },
-          React.createElement(rn.Text, { style: { fontSize: tpx, color: '#ffffff' } }, fx.text))));
+        position: 'absolute', left: 0, right: 0, bottom: 72, alignItems: 'center',
+        opacity: opacity, transform: [{ translateY: slideY }, { scale: scale }] } },
+        React.createElement(rn.View, { style: {
+          maxWidth: 960, overflow: 'hidden', borderRadius: 16,
+          backgroundColor: 'rgba(20,20,17,0.92)',
+          borderWidth: 1.5, borderColor: 'rgba(255,250,230,0.14)',
+          shadowColor: '#000000', shadowOpacity: 0.48, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } } },
+          React.createElement(rn.View, { style: {
+            flexDirection: 'row', alignItems: 'center',
+            paddingLeft: 20, paddingRight: 26, paddingTop: 13, paddingBottom: 14 } },
+            React.createElement(rn.View, { style: {
+              width: 4, height: Math.max(20, Math.round(tpx * 0.92)), borderRadius: 2,
+              backgroundColor: accent, marginRight: 14 } }),
+            React.createElement(rn.Text, { numberOfLines: 1, style: {
+              fontSize: tpx, fontWeight: '600', color: '#f5f3ec', letterSpacing: 0.2 } }, fx.text)),
+          React.createElement(A.View, { style: {
+            height: 3, backgroundColor: accent, opacity: 0.85,
+            transform: [{ scaleX: barX }] } }))));
     }
     if (!T.done['favourites message ready']) done('favourites message ready');
     return React.createElement(rn.View, { pointerEvents: 'none', style: FOLIO_SCREEN }, kids);
@@ -9468,9 +9542,9 @@
   /* animToast: the folder menu's message. A change that reloads the
      Home goes over as data 'folio-toast' (like folio-select) and the new Home shows
      it. */
-  function folderToast(text) {
+  function folderToast(text, tone) {
     /* the library always says it: the Home decides (its animToast) */
-    return THEME.animToast || APP === 'library' ? { text: text } : null;
+    return THEME.animToast || APP === 'library' ? { text: text, tone: tone || 'folder' } : null;
   }
   function toastData(key, text) {
     if (key !== 'folio-toast') return false;
@@ -9480,7 +9554,7 @@
         T.toastSeen = s.t;
         log('toast after the reload: ' + s.text + (toastOn() ? '' : ' (toasts off in this theme)'));
         console.log('THEME-DATA folio-toast done');
-        toastWhenReady(s.text, Date.now());
+        toastWhenReady(s.text, Date.now(), s.tone);
       }
     } catch (e) {}
     return true;
@@ -9488,11 +9562,11 @@
   /* the message after a reload waits for the new Home's tab bar: on 4.03
      a message drawn while the Home was still starting left an empty
      screen (the bar never laid out, the Home's later modules never came) */
-  function toastWhenReady(text, from) {
+  function toastWhenReady(text, from, tone) {
     /* newer firmwares: the bar's 4 s fallback is enough (a theme may hide the tabs) */
-    if (T.tabLaidOut || (T.barShown && !T.haul)) { setTimeout(function () { showToast(text); }, 900); return; }
+    if (T.tabLaidOut || (T.barShown && !T.haul)) { setTimeout(function () { showToast(text, tone); }, 900); return; }
     if (Date.now() - from > 10000) { log('toast after the reload dropped: the tab bar never came'); return; }
-    setTimeout(function () { toastWhenReady(text, from); }, 250);
+    setTimeout(function () { toastWhenReady(text, from, tone); }, 250);
   }
 
   /* animInfo: play info / Home trophies come in when the game changes */
@@ -12077,7 +12151,7 @@
           front.push(T.React.createElement(FavEmptyMsg, { key: 'theme-fav-empty' }));
         if (logoOn() && T.React && typeof T.React.useState === 'function')
           front.push(T.React.createElement(GameLogo, { key: 'theme-game-logo' }));
-        if (THEME.folders && titleMode() !== 'fake' && THEME.foldersTitle !== false && T.React && APP === 'home')
+        if ((THEME.folders || folderMenuOn()) && titleMode() !== 'fake' && THEME.foldersTitle !== false && T.React && APP === 'home')
           front.push(T.React.createElement(FolderTitle, { key: 'theme-folder-title' }));
         if (THEME.fakeTrophies && T.React && APP === 'home')
           front.push(T.React.createElement(HomeTrophies, { key: 'theme-trophies' }));
@@ -12086,7 +12160,7 @@
         if (toastOn())
           front.push(T.React.createElement(FavBurst, { key: 'theme-fav-burst' }));
         front = front.concat(decoElements());
-        if (THEME.folders && T.React && APP === 'home')
+        if ((THEME.folders || folderMenuOn()) && T.React && APP === 'home')
           front.push(T.React.createElement(FolderStrip, { key: 'theme-folder-strip' }));
         if (THEME.folders && T.haul && T.React && APP === 'home' && typeof T.React.useState === 'function')
           front.push(T.React.createElement(FolderRenameDialog, { key: 'theme-folder-rename' }));
