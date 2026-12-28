@@ -3410,11 +3410,72 @@ std::mutex g_rename_lock;
 std::string g_rename_req; /* "FOLIOFOLDERn|current name" from the Home */
 MonoObject *g_rename_field = nullptr;
 uint32_t g_rename_handle = 0;
+MonoObject *g_rename_backdrop = nullptr;
+uint32_t g_rename_backdrop_handle = 0;
 MonoObject *g_rename_prev_focus = nullptr;
 uint32_t g_rename_prev_handle = 0;
 std::string g_rename_fid;
 int g_rename_ticks = 0;
 bool g_rename_editing = false;
+
+struct RenameUIColor {
+  float r, g, b, a;
+  int32_t color_space;
+};
+static_assert(sizeof(RenameUIColor) == 20, "RenameUIColor");
+
+bool rename_call_opt(MonoObject *obj, const char *name, int argc, void **args = nullptr) {
+  if (!obj)
+    return false;
+  MonoClass *k = mono_object_get_class(obj);
+  if (!k || !find_method(k, name, argc))
+    return false;
+  bool ok = false;
+  call(obj, name, argc, args, "rename", &ok);
+  return ok;
+}
+
+bool rename_set_rect(MonoObject *obj, float x, float y, float w, float h) {
+  void *pos[2] = {&x, &y};
+  void *sz[2] = {&w, &h};
+  bool pos_ok = rename_call_opt(obj, "SetPosition", 2, pos);
+  if (!pos_ok) {
+    void *xa[1] = {&x}, *ya[1] = {&y};
+    pos_ok = rename_call_opt(obj, "set_X", 1, xa) && rename_call_opt(obj, "set_Y", 1, ya);
+  }
+  bool sz_ok = rename_call_opt(obj, "SetSize", 2, sz);
+  if (!sz_ok) {
+    void *wa[1] = {&w}, *ha[1] = {&h};
+    sz_ok = rename_call_opt(obj, "set_Width", 1, wa) && rename_call_opt(obj, "set_Height", 1, ha);
+  }
+  return pos_ok && sz_ok;
+}
+
+bool rename_set_color(MonoObject *obj, const char *setter, float r, float g, float b, float a) {
+  RenameUIColor col{r, g, b, a, 0};
+  void *args[1] = {&col};
+  return rename_call_opt(obj, setter, 1, args);
+}
+
+MonoObject *rename_make_panel(MonoDomain *domain, MonoClass *panel_cls, float x, float y, float w,
+                              float h, float r, float g, float b, float a, float radius = 0.0f) {
+  if (!domain || !panel_cls)
+    return nullptr;
+  MonoObject *p = mono_object_new(domain, panel_cls);
+  if (!p)
+    return nullptr;
+  mono_runtime_object_init(p);
+  bool no = false;
+  void *fa[1] = {&no};
+  rename_call_opt(p, "set_Focusable", 1, fa);
+  rename_set_rect(p, x, y, w, h);
+  rename_set_color(p, "set_BackgroundColor", r, g, b, a);
+  if (radius > 0.0f) {
+    void *ra[1] = {&radius};
+    rename_call_opt(p, "set_CornerRadius", 1, ra);
+  }
+  return p;
+}
 
 bool rename_widget_disposed(MonoObject *w) {
   if (!w)
@@ -3458,6 +3519,16 @@ void rename_finish(const char *why) {
     mono_gchandle_free(g_rename_handle);
   g_rename_field = nullptr;
   g_rename_handle = 0;
+  if (g_rename_backdrop && !rename_widget_disposed(g_rename_backdrop)) {
+    call(g_rename_backdrop, "RemoveFromParent", 0, nullptr, "rename");
+    MonoClass *bk = mono_object_get_class(g_rename_backdrop);
+    if (bk && find_method(bk, "Dispose", 0))
+      call(g_rename_backdrop, "Dispose", 0, nullptr, "rename");
+  }
+  if (g_rename_backdrop_handle)
+    mono_gchandle_free(g_rename_backdrop_handle);
+  g_rename_backdrop = nullptr;
+  g_rename_backdrop_handle = 0;
 
   /* Restore focus to whichever widget had it before renaming so controller
      input never gets stranded on a removed/disposed TextField. */
@@ -3641,6 +3712,70 @@ void rename_tick() {
     rename_finish("no user");
     return;
   }
+  /* Layout constants for centered 1920x1080 rename card above the PS5 IME keyboard */
+  constexpr float kCardW = 780.0f, kCardH = 190.0f;
+  constexpr float kCardX = (1920.0f - kCardW) * 0.5f, kCardY = 250.0f;
+  constexpr float kFieldX = kCardX + 54.0f, kFieldY = kCardY + 80.0f;
+  constexpr float kFieldW = kCardW - 86.0f, kFieldH = 74.0f;
+
+  /* Add backdrop/card as a sibling behind the TextField so FocusManager sees
+     the exact same direct-child TextField hierarchy that works on 14.42. */
+  MonoClass *panel_cls = mono_class_from_name(g_pui, "Sce.PlayStation.PUI.UI3", "Panel");
+  MonoClass *label_cls = mono_class_from_name(g_pui, "Sce.PlayStation.PUI.UI3", "Label");
+  bool card_ok = false, label_ok = false;
+  if (panel_cls) {
+    MonoObject *dim =
+        rename_make_panel(domain, panel_cls, 0.0f, 0.0f, 1920.0f, 1080.0f, 0.0f, 0.0f, 0.0f, 0.52f);
+    if (dim) {
+      MonoObject *card = rename_make_panel(domain, panel_cls, kCardX, kCardY, kCardW, kCardH,
+                                           0.08f, 0.08f, 0.09f, 0.94f, 20.0f);
+      if (card) {
+        MonoObject *accent = rename_make_panel(domain, panel_cls, 28.0f, 30.0f, 5.0f,
+                                               kCardH - 60.0f, 0.95f, 0.81f, 0.23f, 1.0f, 3.0f);
+        if (accent) {
+          void *aa[1] = {accent};
+          rename_call_opt(card, "AppendChild", 1, aa);
+        }
+        MonoObject *well = rename_make_panel(domain, panel_cls, 54.0f, 80.0f, kFieldW, kFieldH,
+                                             0.03f, 0.03f, 0.04f, 0.85f, 12.0f);
+        if (well) {
+          void *wa[1] = {well};
+          rename_call_opt(card, "AppendChild", 1, wa);
+        }
+        if (label_cls) {
+          MonoObject *lbl = mono_object_new(domain, label_cls);
+          if (lbl) {
+            mono_runtime_object_init(lbl);
+            bool no = false;
+            void *fa[1] = {&no};
+            rename_call_opt(lbl, "set_Focusable", 1, fa);
+            rename_set_rect(lbl, 56.0f, 28.0f, kFieldW, 38.0f);
+            void *ta[1] = {mono_string_new(domain, "Rename folder")};
+            rename_call_opt(lbl, "set_Text", 1, ta);
+            rename_set_color(lbl, "set_TextColor", 0.82f, 0.81f, 0.76f, 1.0f);
+            void *la[1] = {lbl};
+            label_ok = rename_call_opt(card, "AppendChild", 1, la);
+          }
+        }
+        void *ca[1] = {card};
+        card_ok = rename_call_opt(dim, "AppendChild", 1, ca);
+      }
+      void *da[1] = {dim};
+      if (rename_call_opt(root, "AppendChild", 1, da)) {
+        g_rename_backdrop = dim;
+        g_rename_backdrop_handle = mono_gchandle_new(dim, true);
+      } else {
+        card_ok = false;
+        rename_call_opt(dim, "Dispose", 0, nullptr);
+      }
+    }
+  }
+
+  /* Center and size the TextField directly over the card's input well */
+  const bool rect_ok = rename_set_rect(f, kFieldX, kFieldY, kFieldW, kFieldH);
+  const bool bg_ok = rename_set_color(f, "set_BackgroundColor", 0.0f, 0.0f, 0.0f, 0.0f);
+  rename_set_color(f, "set_TextColor", 0.96f, 0.95f, 0.93f, 1.0f);
+
   a[0] = f;
   bool ok = false;
   call(root, "AppendChild", 1, a, "rename", &ok);
@@ -3651,7 +3786,8 @@ void rename_tick() {
     call(f, "set_Focusable", 1, a, "rename");
     call(f, "SetFocus", 0, nullptr, "rename", &focused);
   }
-  folio_log("folders: rename %s: field added=%d focus=%d", fid.c_str(), ok, focused);
+  folio_log("folders: rename %s: field added=%d focus=%d card=%d label=%d rect=%d bg=%d",
+            fid.c_str(), ok, focused, card_ok, label_ok, rect_ok, bg_ok);
   if (!ok || !focused)
     rename_finish(!ok ? "not started" : "focus failed");
 }
