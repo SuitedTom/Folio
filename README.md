@@ -41,7 +41,7 @@ All Folio data, themes, folders, and logs live in `/data/Folio/`.
 
 ## Updates
 
-Download the latest `Folio.elf` from [Releases](https://github.com/SuitedTom/Folio/releases) and send it to the ELF loader (port `9021`). Rebooting first is safest. Your folders, themes, and settings are kept in `/data/Folio/`.
+Download the latest `Folio.elf` from [Releases](https://github.com/SuitedTom/Folio/releases/latest) and send it to the ELF loader (port `9021`). Rebooting first is safest. Your folders, themes, and settings are kept in `/data/Folio/`.
 
 ## Building
 

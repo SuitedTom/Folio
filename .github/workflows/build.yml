@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Publish a GitHub release
+        description: Full release (unticked = pre-release)
         type: boolean
         default: false
 
@@ -76,12 +76,14 @@ jobs:
           sha256sum release/*.elf
 
       - name: Publish GitHub Release
-        if: inputs.release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          make_latest: true
+          prerelease: ${{ !inputs.release }}
+          make_latest: ${{ inputs.release }}
+          body: |
+            Download `Folio.elf` and send it to the ELF loader (port `9021`). Rebooting first is safest. Your folders, themes, and settings are kept in `/data/Folio/`.
           files: |
             release/Folio.elf
             release/Folio-diag.elf

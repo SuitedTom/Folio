@@ -50,5 +50,5 @@ The workflow sets them: version `0.1.<run number>`, build `452 + run number`. Lo
 
 ## Release
 
-1. GitHub > Actions > Build Folio > Run workflow, tick **Publish a GitHub release**.
+1. GitHub > Actions > Build Folio > Run workflow. Every successful run publishes a pre-release; tick **Full release** to publish it as the latest release instead.
 2. Users download `Folio.elf` from [Releases](https://github.com/SuitedTom/Folio/releases) and send it to port 9021. Rebooting first is safest. Folders stay, since they are saved in `/data/Folio/`.
