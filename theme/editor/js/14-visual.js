@@ -430,6 +430,7 @@
     });
     var square = measured && base !== null && r > 1 && c.foldersVertical === 'square';
     var bottom = base + Math.round(num(rec.tileSize) * r), rf = num(rec.focusSize);
+    var gapDelta = measured ? 0 : (c.rowTileGap === '' || c.rowTileGap == null ? 8 : num(c.rowTileGap)) - (rec.rowTileGap == null ? 8 : num(rec.rowTileGap));
     xs.forEach(function (x, i) {
       var isFocus = i === f, size = isFocus ? num(c.focusSize) : num(c.tileSize), y = pts[i][1];
       /* focusShape: the focused tile (any, folders too) keeps its height,
@@ -445,13 +446,20 @@
       /* top = the row's bottom − the tile's height (sizes changed in the
          editor keep the bottom); the focused one keeps its measured offset */
       if (sq) b[3] = size;
-      if (measured && base !== null && r > 1) {
-        var off = isFocus ? y + (sq ? rf : Math.round(rf * r)) - bottom + num(c.focusY) - num(rec.focusY) : 0;
-        b[1] = base + dy + Math.round(num(c.tileSize) * r) - b[3] + off;
+      if (r > 1 && base !== null) {
+        if (measured) {
+          var off = isFocus ? y + (sq ? rf : Math.round(rf * r)) - bottom + num(c.focusY) - num(rec.focusY) : 0;
+          b[1] = base + dy + Math.round(num(c.tileSize) * r) - b[3] + off;
+        } else {
+          /* unmeasured vertical row: keep all tiles aligned to the same bottom edge */
+          var fH = Math.round(num(c.focusSize) * r);
+          b[1] = src.y + dy + fH - b[3] + (isFocus ? num(c.focusY) - num(rec.focusY) : 0);
+        }
       }
       if (fr) b[2] = Math.round(b[3] / fr);
       out.push({ b: b, focus: isFocus, store: i === 0 && f > 0 && !c.hideStore, folder: sq, shape: fr ? c.focusShape : '' });
       shift += size - (isFocus ? num(rec.focusSize) : num(rec.tileSize));
+      if (!measured && i >= f) shift += gapDelta;
       /* the measure was taken with its own shape (rec.focusShape, if it has one) */
       if (isFocus) {
         var rfr = rec.focusShape != null ? focusRatio(rec) : 0;
@@ -609,7 +617,7 @@
     }
     if (e.id === 'playInfo') {
       var pp = num(c.playInfoFontSize) || 24, mp = V.layout['home:playInfo'];
-      var pw = Math.round(pp * 0.55 * 'Last played: 3 days ago'.length + pp * 7), ph = Math.round(pp * 1.9);
+      var pw = Math.round(pp * 0.54 * 'Last played: 3 days ago'.length + pp * 1.6), ph = Math.round(pp * 1.9);
       if (mp && mp.box) { pw = mp.box[2]; ph = mp.box[3]; }
       return { b: [num(c.playInfoX), num(c.playInfoY), pw, ph], measured: !!(mp && mp.box) };
     }
@@ -668,6 +676,8 @@
        (TITLE_Y + focusHeight − focusSize, as theme.js does) */
     if (e.id === 'tileName' && !measured && tileRatio(c) > 1)
       b[1] += Math.round(num(c.focusSize) * tileRatio(c)) - num(c.focusSize);
+    if (e.id === 'row' && !measured && tileRatio(c) > 1)
+      b[3] = Math.round(num(c.focusSize) * tileRatio(c));
     /*  the icons and the clock move with left/top (the measure
        already includes them). An icon with …Scale s shows on the console
        (s−1)·width to the right and (s−1)·height/2 below the measured box
@@ -688,7 +698,7 @@
   function hidden(e, c) {
     if (e.toggle && !c[e.toggle]) return true;
     if (e.id === 'footerBgEl' && !c.footer) return true;
-    if (e.id === 'title' && c.__mode === 'none') return true;
+    if (e.id === 'title' && c.__mode !== 'game') return true;
     if (e.id === 'folderTitle' && (c.__fake || c.foldersTitle === false)) return true;
     /* the own clock takes the stock one's place */
     if (e.id === 'clock' && c.ownClock) return true;
@@ -769,7 +779,7 @@
     var size = num(c.tabsIconSize) || 48, gap = num(c.tabsSpacing);
     return tabs.map(function (t, i) {
       var v = typeof c[t[0]] === 'string' ? c[t[0]] : t[1];
-      return '<span style="display:inline-flex;padding:8px;' + (i ? 'margin-left:' + gap + 'px;opacity:' + num(c.tabsInactiveOpacity) : '') + '">' +
+      return '<span style="display:inline-flex;align-items:center;justify-content:center;padding:8px;' + (i ? 'margin-left:' + gap + 'px;opacity:' + num(c.tabsInactiveOpacity) : '') + '">' +
              tabBarIcon(v, size, col) + '</span>';
     }).join('');
   }
@@ -780,8 +790,35 @@
     var s = '';
     if (e.id === 'tabs') {
       var fs = c.tabsFontSize || 32, col = c.tabsColor || '#fff';
-      var tabsTxt = c.tabsIconsOn ? tabIconsHtml(c, col)
-        : '<b style="padding:8px">Games</b><span style="padding:8px;margin-left:' + num(c.tabsSpacing) + 'px;opacity:' + num(c.tabsInactiveOpacity) + '">Media</span>';
+      var pillStyle = function () {
+        if (!c.tabsPillOn) return '';
+        var pcol = c.tabsPillColor || '#fff', pop = c.tabsPillOpacity === '' || c.tabsPillOpacity == null ? 0.18 : num(c.tabsPillOpacity);
+        var prad = c.tabsPillCorners === '' || c.tabsPillCorners == null ? 30 : num(c.tabsPillCorners);
+        var px = c.tabsPillPadX === '' || c.tabsPillPadX == null ? 24 : num(c.tabsPillPadX);
+        var py = c.tabsPillPadY === '' || c.tabsPillPadY == null ? 6 : num(c.tabsPillPadY);
+        var ptxt = c.tabsPillTextColor ? ';color:' + html(c.tabsPillTextColor) : '';
+        return 'position:relative;border-radius:' + prad + 'px;padding:' + py + 'px ' + px + 'px' + ptxt +
+               ';background:color-mix(in srgb,' + html(pcol) + ' ' + Math.round(pop * 100) + '%,transparent)';
+      };
+      var tabsTxt;
+      if (c.tabsIconsOn) {
+        tabsTxt = tabIconsHtml(c, col);
+        if (c.tabsPillOn) {
+          var p0 = pillStyle();
+          tabsTxt = tabsTxt.replace(/^<span style="([^"]*)"/, '<span style="$1;' + p0 + '"');
+        }
+      } else {
+        var names = ['Games', 'Media'];
+        if (c.tabRecentOn) names.push('Recently played');
+        if (c.tabFavOn) { if (c.tabFavFirst) names.unshift('Favourites'); else names.push('Favourites'); }
+        if (c.tabNeverOn) names.push('Never played');
+        var gapT = num(c.tabsSpacing);
+        tabsTxt = names.map(function (nm, i) {
+          return i === 0
+            ? '<b style="padding:8px;' + pillStyle() + '">' + html(nm) + '</b>'
+            : '<span style="padding:8px;margin-left:' + gapT + 'px;opacity:' + num(c.tabsInactiveOpacity) + '">' + html(nm) + '</span>';
+        }).join('');
+      }
       if (c.tabsGroup) {
         /* the group: [bg [L1] Games Media [R1]], fixed height, centred in the 126 px bar */
         var gsz = num(c.tabsGroupIconSize) || 40, ggap = num(c.tabsGroupIconGap), gh = num(c.tabsGroupHeight) || 72;
@@ -847,14 +884,22 @@
           'px;color:' + html(c.clockColor || '#fff') + '">12:34</div>';
     } else if (e.id === 'row') {
       var r = num(c.tileCorners);
+      var refl = num(c.tileReflection), rh = Math.min(1, Math.max(0.1, num(c.tileReflectionHeight) || 0.5)), rgap = num(c.tileReflectionGap);
       var tlay = tileLayout(c), hideL = c.rowHideLeft === true || c.rowHideLeft === 'true';
       tlay.tiles.forEach(function (t, i) {
         if (t.focus || t.b[0] > 1920 || t.b[0] + t.b[2] < 0) return;
         /* rowHideLeft: the tiles left of the focused one are gone */
         if (hideL && tlay.focus && t.b[0] < tlay.focus.b[0]) return;
+        var bgT = t.store ? '#0b5fd6' : 'linear-gradient(135deg,hsl(' + (i * 47 % 360) + ',45%,38%),hsl(' + (i * 47 % 360 + 40) + ',45%,22%))';
         s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1]) + 'px;width:' + t.b[2] + 'px;height:' + t.b[3] +
-             'px;opacity:' + edgeFadeOp(c, t.b[0], t.b[2]) + ';border-radius:' + r + 'px;background:' + (t.store ? '#0b5fd6' : 'linear-gradient(135deg,hsl(' + (i * 47 % 360) + ',45%,38%),hsl(' + (i * 47 % 360 + 40) + ',45%,22%))') +
+             'px;opacity:' + edgeFadeOp(c, t.b[0], t.b[2]) + ';border-radius:' + r + 'px;background:' + bgT +
              ';font-size:18px;display:grid;place-items:center">' + (t.store ? 'Store' : '') + '</div>';
+        if (refl > 0) {
+          var rH = Math.round(t.b[3] * rh);
+          s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1] + t.b[3] + rgap) + 'px;width:' + t.b[2] + 'px;height:' + rH +
+               'px;border-radius:' + r + 'px;background:' + bgT + ';opacity:' + (refl * edgeFadeOp(c, t.b[0], t.b[2])) +
+               ';transform:scaleY(-1);-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);pointer-events:none"></div>';
+        }
       });
     } else if (e.id === 'focusTile') {
       /* native frame: the line is focusThickness/2 px wide and starts
@@ -863,7 +908,12 @@
       var th = Math.max(2, E / 2), gap = num(c.focusGap), out = gap + th;
       var line = c.focusLineColorOn ? rgb(c, 'focusLine') : '#f2f4f8';
       var glow = c.hideGlow ? 'none' : '0 0 22px ' + (c.focusGlowColorOn ? rgb(c, 'focusGlow') : line);
+      var frefl = num(c.tileReflection), frh = Math.min(1, Math.max(0.1, num(c.tileReflectionHeight) || 0.5)), frgap = num(c.tileReflectionGap);
       s = '<div class="sim" style="position:absolute;inset:0;border-radius:' + rad + 'px;background:linear-gradient(135deg,#8a4fd6,#1f3f8a)"></div>';
+      if (frefl > 0)
+        s += '<div class="sim" style="position:absolute;left:0;right:0;top:' + (b[3] + frgap) + 'px;height:' + Math.round(b[3] * frh) +
+             'px;border-radius:' + rad + 'px;background:linear-gradient(135deg,#8a4fd6,#1f3f8a);opacity:' + frefl +
+             ';transform:scaleY(-1);-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);pointer-events:none"></div>';
       if (!c.hideFocus)
         s += '<div class="sim" style="position:absolute;inset:-' + out + 'px;border:' + th + 'px solid ' + line + ';border-radius:' +
              (num(c.focusCorners) || rad + out) + 'px;box-shadow:' + glow + '"></div>';
@@ -915,11 +965,18 @@
       var otime = (o24 ? p2(on.getHours()) : ((on.getHours() % 12) || 12)) + ':' + p2(on.getMinutes()) + (osec ? ':' + p2(on.getSeconds()) : '') +
                   (o24 ? '' : on.getHours() < 12 ? ' AM' : ' PM');
       var oal = ({ left: 'left', center: 'center' }[c.ownClockAlign] || 'right');
+      var oDate = String(c.ownClockDateFormat || 'ddd d MMM');
+      var oDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var oMons = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      oDate = oDate.replace(/\bdddd\b/g, oDays[on.getDay()]).replace(/\bddd\b/g, oDays[on.getDay()])
+                   .replace(/\bdd\b/g, p2(on.getDate())).replace(/\bd\b/g, String(on.getDate()))
+                   .replace(/\bMMMM\b/g, oMons[on.getMonth()]).replace(/\bMMM\b/g, oMons[on.getMonth()])
+                   .replace(/\bMM\b/g, p2(on.getMonth() + 1)).replace(/\byyyy\b/g, String(on.getFullYear()));
       s = '<div style="height:100%;text-align:' + oal + ';white-space:nowrap;line-height:1.3">' +
           '<div style="font-size:' + (num(c.ownClockFontSize) || 31) + 'px;color:' + html(c.ownClockColor || '#fff') + '">' + otime + '</div>' +
           (c.ownClockDate === true || c.ownClockDate === 'true'
             ? '<div style="margin-top:' + num(c.ownClockDateGap) + 'px;font-size:' + (num(c.ownClockDateFontSize) || 17) + 'px;color:' +
-              html(c.ownClockDateColor || '#ffffffb7') + '">' + html(String(c.ownClockDateFormat || 'ddd d MMM')) + '</div>' : '') + '</div>';
+              html(c.ownClockDateColor || '#ffffffb7') + '">' + html(oDate) + '</div>' : '') + '</div>';
     } else if (e.id === 'user') {
       var uf = num(c.userFontSize) || 27;
       s = '<div style="height:100%;display:flex;align-items:center;justify-content:' + ({ center: 'center', right: 'flex-end' }[c.userAlign] || 'flex-start') +

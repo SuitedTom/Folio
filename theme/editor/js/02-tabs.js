@@ -1,31 +1,41 @@
-  /* tabs by what you see on the PS5 screen, in a side bar with an
-     icon and a short line. Logs / Code / About are the sub-tabs of Tools
-     (tool: true, not in the side bar). */
+  /* 5 calm top-level workspaces in the sidebar; multi-view workspaces show
+     clean sub-tabs in the page header. Legacy screen sections (row/top/hub)
+     stay registered with hidden:true so Ctrl+K Quick Search and direct jumps
+     keep working seamlessly. */
   var TABS = [
-    { id: 'visual', group: 'Customize', label: 'Screen', desc: 'Drag and arrange Home elements visually' },
-    { id: 'background', group: 'Customize', label: 'Background', desc: 'Wallpaper, video, dim and particles', sections: ['background', 'system background'] },
-    { id: 'row', group: 'Customize', label: 'Games row', desc: 'Tile size, focus frame, names and logos', sections: ['general', 'row', 'focus frame', 'tile name', 'logo', 'hide row'] },
-    { id: 'top', group: 'Customize', label: 'Top bar', desc: 'Tabs, icons, clock and profile', sections: ['tabs', 'extra tabs', 'top icons', 'clock', 'own clock', 'user', 'avatar', 'top bar background', 'bars', 'hide top'] },
-    { id: 'hub', group: 'Customize', label: 'Game page', desc: 'Title, action buttons and sections', sections: ['game hub', 'hide hub'] },
-    { id: 'folders', group: 'Customize', label: 'Folders', desc: 'Create and organize game folders', sections: ['folders'] },
-    { id: 'tiles', group: 'Customize', label: 'Pictures', desc: 'Covers, backgrounds and logos', sections: ['tiles'] },
-    { id: 'system', group: 'System', label: 'System UI', desc: 'Settings, Trophies and native panels', sections: ['system screens', 'native panels'] },
-    { id: 'extras', group: 'System', label: 'More tweaks', desc: 'Fonts, Options menu, footer and extras',
-      sections: ['font', 'fake trophies', 'options menu', 'footer', 'boxes', 'decorations', 'animations', 'shadows', 'system colours'] },
+    { id: 'visual', group: 'Studio', label: 'Studio', desc: 'Click any part of the PS5 screen to customize it' },
+    { id: 'artwork', group: 'Studio', label: 'Artwork', desc: 'Wallpapers, videos, game covers and logos', workspace: true },
+    { id: 'tiles', label: 'Pictures', desc: 'Covers, backgrounds and logos', sections: ['tiles'], subOf: 'artwork' },
+    { id: 'background', label: 'Background', desc: 'Wallpaper, video, dim and particles', sections: ['background', 'system background'], subOf: 'artwork' },
+    { id: 'folders', group: 'Studio', label: 'Folders', desc: 'Create and organize game folders', sections: ['folders'] },
+    { id: 'syswork', group: 'More', label: 'System', desc: 'Settings UI, fonts, animations and tweaks', workspace: true, advOnly: true },
+    { id: 'system', label: 'System UI', desc: 'Settings, Trophies and native panels', sections: ['system screens', 'native panels'], subOf: 'syswork' },
+    { id: 'extras', label: 'Tweaks & Fonts', desc: 'Fonts, Options menu, footer, animations and colours',
+      sections: ['font', 'fake trophies', 'options menu', 'footer', 'boxes', 'decorations', 'animations', 'shadows', 'system colours'], subOf: 'syswork' },
+    { id: 'experimental', label: 'Experimental', desc: 'Features still being tested', sections: ['experimental'], subOf: 'syswork' },
+    /* Kept registered (not in sidebar) so Ctrl+K search & quick links still open them */
+    { id: 'row', label: 'Games row', desc: 'Tile size, focus frame, names and logos', sections: ['general', 'row', 'focus frame', 'tile name', 'logo', 'hide row'], subOf: 'visual', hidden: false, quiet: true },
+    { id: 'top', label: 'Top bar', desc: 'Tabs, icons, clock and profile', sections: ['tabs', 'extra tabs', 'top icons', 'clock', 'own clock', 'user', 'avatar', 'top bar background', 'bars', 'hide top'], subOf: 'visual', hidden: false, quiet: true },
+    { id: 'hub', label: 'Game page', desc: 'Title, action buttons and sections', sections: ['game hub', 'hide hub'], subOf: 'visual', hidden: false, quiet: true },
     /* Home music: not working on the PS5 yet */
-    { id: 'sounds', group: 'System', label: 'Sounds', desc: 'Coming soon', sections: ['sounds'], soon: true, hidden: true },
-    { id: 'experimental', group: 'Tools', label: 'Experimental', desc: 'Features still being tested', sections: ['experimental'] },
-    { id: 'tools', group: 'Tools', label: 'Info & Logs', desc: 'Logs, theme code and about', tools: true },
-    { id: 'log', label: 'Logs', sections: ['logs'], tool: true },
-    { id: 'code', label: 'Code', tool: true },
-    { id: 'about', label: 'About', tool: true }
+    { id: 'sounds', group: 'More', label: 'Sounds', desc: 'Coming soon', sections: ['sounds'], soon: true, hidden: true },
+    { id: 'tools', group: 'More', label: 'Tools', desc: 'Logs and about', workspace: true, tools: true },
+    { id: 'log', label: 'Logs', sections: ['logs'], subOf: 'tools', tool: true },
+    { id: 'about', label: 'About', subOf: 'tools', tool: true }
   ];
-  var TOOL_IDS = ['log', 'code', 'about'];
+  var WORKSPACES = {
+    artwork: ['tiles', 'background'],
+    syswork: ['system', 'extras', 'experimental'],
+    tools: ['log', 'about']
+  };
+  var wsLast = { artwork: 'tiles', syswork: 'system', tools: 'log' };
+  var TOOL_IDS = ['log', 'about'];
   var toolLast = 'log';
   /* side bar icons (24×24, stroked) */
   var TAB_ICONS = {
     sounds: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
     visual: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    artwork: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
     background: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/>',
     row: '<rect x="2" y="8" width="5" height="8" rx="1"/><rect x="9" y="6" width="6" height="12" rx="1.5"/><rect x="17" y="8" width="5" height="8" rx="1"/>',
     top: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6 6.5h4M16 6.5h2"/>',
@@ -33,6 +43,7 @@
     folders: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     tiles: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
     text: '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
+    syswork: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     system: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     extras: '<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
     experimental: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7 15h10"/>',

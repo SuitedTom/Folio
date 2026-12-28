@@ -104,14 +104,14 @@
               ' in the folder of this theme that it does not use (' + themeBytes(t.use.unusedBytes) + ')">Clean ' + themeBytes(t.use.unusedBytes) + '</button>' : '') +
            (on ? '<span class="th-size">in use</span>' : '<button data-a="use" title="Use this theme (the Home reloads)">Use</button>') +
            '<button data-a="ren" title="Rename">Rename</button>' +
-           '<button data-a="info" title="Author and description (they go with the theme in its .ztheme)">Info</button>' +
+           '<button data-a="info" title="Author and description (they go with the theme in its .folio)">Info</button>' +
            (on ? '' : '<button data-a="del" title="Delete this theme and its files from the PS5">Delete</button>') + '</div>';
     });
     if (!themesInfo.themes.length) h += '<p class="th-tip">No themes found on the PS5.</p>';
     h += '<div class="th-new"><button data-a="copy" title="A new theme with the settings and files of the one in use">New: copy of ' +
          html(themesInfo.active) + '</button><button data-a="factory" title="A new theme with the PS5 stock look">New: stock look</button></div>' +
          '<p class="th-tip">Each theme keeps its wallpapers, icons and fonts in Themes/&lt;name&gt;/ on the PS5 (a file two themes share is stored once). ' +
-         'Your folders, custom tiles and game backgrounds are the same in every theme. <b>Install</b> adds a .ztheme as a new theme.</p>';
+         'Your folders, custom tiles and game backgrounds are the same in every theme. <b>Install</b> adds a .folio (or legacy .ztheme) as a new theme.</p>';
     themesPanel.innerHTML = h;
   }
   themesPanel.addEventListener('click', function (ev) {
@@ -143,7 +143,7 @@
       });
     } else if (a === 'info') {
       var ti = themesInfo.themes.filter(function (x) { return x.name === n; })[0] || {};
-      var au = prompt('Author of ' + n + ' (people who install your .ztheme see it):', ti.author || '');
+      var au = prompt('Author of ' + n + ' (people who install your .folio see it):', ti.author || '');
       if (au === null) return;
       var de = prompt('A short description of ' + n + ':', ti.description || '');
       if (de === null) return;
@@ -182,7 +182,7 @@
   document.getElementById('btnDownload').onclick = savePack;
   /* Install: the file goes to the PS5 (POST /install), which installs it
      as a theme of its own and uses it, as from the Install folder or USB:
-     a .ztheme, or an older theme file (translated to theme.json). A theme
+     a .folio (or legacy .ztheme), or an older theme file (translated to theme.json). A theme
      with the file's name already there: replace it, or keep both (-2). */
   document.getElementById('file').onchange = function (ev) {
     var file = ev.target.files && ev.target.files[0];

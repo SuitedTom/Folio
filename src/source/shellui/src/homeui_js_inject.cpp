@@ -3339,7 +3339,7 @@ void fbg_ask(const std::string &text) {
       break;
     at = bar + 1;
   }
-  bool ok = f.size() >= 4 && f[0].rfind("zt_fbg_", 0) == 0 && f[0].size() < 64 &&
+  bool ok = f.size() >= 4 && (f[0].rfind("folio_fbg_", 0) == 0 || f[0].rfind("zt_fbg_", 0) == 0) && f[0].size() < 64 &&
             f[0].find_first_of("/\\\"") == std::string::npos && f[0].find("..") == std::string::npos;
   FolderBgJob job;
   if (ok) {
@@ -3874,7 +3874,7 @@ void ConsoleLog_Hook(MonoString *msg, int level, void *error, void *userarg) {
       const double ratio = b2 == std::string::npos ? 1.5 : atof(rest.c_str() + b2 + 1);
       bool ok = src.rfind("/system_ex/rnps/apps/", 0) == 0 && src.find("..") == std::string::npos &&
                 src.size() > 4 && src.compare(src.size() - 4, 4, ".png") == 0 &&
-                name.rfind("zt_sys_", 0) == 0 && name.size() < 64;
+                (name.rfind("folio_sys_", 0) == 0 || name.rfind("zt_sys_", 0) == 0) && name.size() < 64;
       for (char c : name)
         if (!(isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_'))
           ok = false;
@@ -3897,7 +3897,7 @@ void ConsoleLog_Hook(MonoString *msg, int level, void *error, void *userarg) {
           break;
         at = bar + 1;
       }
-      bool ok = f.size() >= 3 && f[0].rfind("zt_folder_", 0) == 0 && f[0].size() < 64 &&
+      bool ok = f.size() >= 3 && (f[0].rfind("folio_folder_", 0) == 0 || f[0].rfind("zt_folder_", 0) == 0) && f[0].size() < 64 &&
                 f[0].find_first_of("/\\") == std::string::npos && f[0].find("..") == std::string::npos;
       std::vector<std::string> icons;
       int more = 0; /* "+N": games that do not fit */

@@ -66,7 +66,8 @@
       b.onclick = function () { V.sysSub = b.dataset.s; store('theme-vsys', V.sysSub); showSysVisual(); };
     });
     var p = document.getElementById('vpanel'), v = values();
-    p.innerHTML = '<h3>' + (V.page === 'trophy' ? 'Trophies' : 'Settings') + '</h3><p class="tip">Turn on <b>Own look</b> and press ' +
+    p.innerHTML = '<div class="st-grip" aria-hidden="true"></div>' +
+      '<h3>' + (V.page === 'trophy' ? 'Trophies' : 'Settings') + '</h3><p class="tip">Turn on <b>Own look</b> and press ' +
       '<b>Apply</b>. Text, icon and switch colours are system colours: they show after the Home reloads, in every menu. ' +
       'Users and Family are native pages: only some rows change there.</p>';
     (SYS_GROUPS[V.page] || SYS_GROUPS.settings).forEach(function (g) {
@@ -168,11 +169,4 @@
     });
     out += '</div>';
     screen.innerHTML = out;
-  }
-  function showCode() {
-    view.innerHTML = '<p class="tip">The whole theme.js with the values of this theme. Only the values are kept (theme.json on the PS5); changes made here only take effect after <b>Apply</b>.</p>';
-    var ta = document.createElement('textarea');
-    ta.spellcheck = false; ta.value = source;
-    ta.oninput = function () { source = ta.value; };
-    view.appendChild(ta);
   }

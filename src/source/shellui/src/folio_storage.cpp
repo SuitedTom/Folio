@@ -440,7 +440,7 @@ bool folio_theme_name_ok(const std::string &name) {
   for (char c : name)
     if (!(isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_'))
       return false;
-  return !ends(name, ".ztheme") && !ends(name, ".part") && !ends(name, ".tmp");
+  return !ends(name, ".folio") && !ends(name, ".ztheme") && !ends(name, ".part") && !ends(name, ".tmp");
 }
 
 void folio_carry_personal(const std::string &from_text, const std::string &to_file) {
@@ -781,13 +781,13 @@ void folio_storage_setup() {
     const std::string from = std::string(FOLIO_LEGACY "/") + n;
     if (ends(n, ".part"))
       continue;
-    if (starts(n, "zt_folder_"))
+    if (starts(n, "folio_folder_") || starts(n, "zt_folder_"))
       move_file(from, FOLIO_CACHE_MOSAICS, n, moved);
-    else if (starts(n, "zt_fbg_"))
+    else if (starts(n, "folio_fbg_") || starts(n, "zt_fbg_"))
       move_file(from, FOLIO_CACHE_FOLDERBG, n, moved);
-    else if (starts(n, "zt_sys_"))
+    else if (starts(n, "folio_sys_") || starts(n, "zt_sys_"))
       move_file(from, FOLIO_CACHE_ICONS, n, moved);
-    else if (starts(n, "zt_up_") || folders.count(n))
+    else if (starts(n, "folio_up_") || starts(n, "zt_up_") || folders.count(n))
       move_file(from, FOLIO_FOLDERS, n, moved);
     else if (icons.count(n))
       move_file(from, icons_dir, n, moved);
@@ -796,7 +796,7 @@ void folio_storage_setup() {
   }
   /* folder icons uploaded  went to customtile */
   for (const std::string &n : list_dir(FOLIO_CUSTOMTILE))
-    if (starts(n, "zt_up_"))
+    if (starts(n, "folio_up_") || starts(n, "zt_up_"))
       move_file(std::string(FOLIO_CUSTOMTILE "/") + n, FOLIO_FOLDERS, n, moved);
   if (moved)
     folio_log("storage: %d files moved out of backgrounds/ (one folder per kind)", moved);

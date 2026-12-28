@@ -12,7 +12,7 @@ Folio combines native-style game folders with the full [ZhiThemes](https://githu
 - Back up and restore folders locally (`/data/Folio/folders-backup.txt`) or to USB (`Folio/folders-backup.txt`)
 
 ### Home & System Theming
-- Install, switch, export, and back up `.ztheme` theme packs (via the web editor or USB)
+- Install, switch, export, and back up `.folio` (and legacy `.ztheme`) theme packs (via the web editor or USB)
 - Customize **Backgrounds** (images, MP4 videos, dimming, and particle effects)
 - Customize the **Games row** (tile sizes, focus frame, names, logos, and hidden tiles)
 - Customize the **Top bar** (tabs, icons, clock, profile, avatar maker, and bars) and add extra tabs (*Recently played*, *Never played*, *Favourites*)
@@ -23,7 +23,7 @@ Folio combines native-style game folders with the full [ZhiThemes](https://githu
 Open `http://<PS5-IP>:4444` from any browser on your local network while Folio is running:
 - **Screen** tab to visually drag and arrange Home screen elements
 - Organized tabs (**Customize**, **System**, **Tools**) with instant search and an **Advanced** toggle
-- Theme switcher, `.ztheme` **Install** / **Download**, and **Reset all to stock** menu
+- Theme switcher, `.folio` (and legacy `.ztheme`) **Install** / **Download**, and **Reset all to stock** menu
 - Built-in **Logs** viewer, debug mode toggle, and **Code** editor
 
 ### On-Console Menu & Safe Mode

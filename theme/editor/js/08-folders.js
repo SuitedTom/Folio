@@ -73,7 +73,7 @@
      game added while an icon was being made, is kept) */
   var foldQueue = Promise.resolve();
   function foldSave(list) {
-    list.forEach(function (f) { if (f.icon === 'auto') f.icon = 'zt_folder_new.png'; });
+    list.forEach(function (f) { if (f.icon === 'auto') f.icon = 'folio_folder_new.png'; });
     foldWrite(list);
     if (!foldGames) return;
     list.forEach(function (f) {
@@ -103,7 +103,7 @@
     foldCount();
   }
   /* PS4-style folder icon made here and sent as a background image
-     (zt_folder_<hash of the first 3 games>.png): a 2x2 grid with the first
+     (folio_folder_<hash of the first 3 games>.png): a 2x2 grid with the first
      three games and the folder symbol in the 4th square */
   function foldField(key) {
     var f = groups(source).reduce(function (a, g) { return a.concat(g.fields); }, [])
@@ -122,7 +122,7 @@
     return isNaN(a) ? 1 : Math.max(0, Math.min(1, a));
   }
   function foldAlpha(f) { return f.alpha != null ? f.alpha : foldAlphaDef(); }
-  function foldIsAuto(f) { return f.icon === 'auto' || /^zt_folder_/.test(f.icon || ''); }
+  function foldIsAuto(f) { return f.icon === 'auto' || /^(folio|zt)_folder_/.test(f.icon || ''); }
   function foldHash(t) {
     var h = 5381;
     for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
@@ -143,7 +143,7 @@
     var col = f.color || foldField('foldersColor') || '#24345a';
     var alpha = foldAlpha(f);
     var more = f.ids.length > 3 ? '+' + (f.ids.length - 3) : '';
-    return 'zt_folder_' + foldHash(f.ids.slice(0, 3).join(',') + col + alpha + (more ? more + 'b' : '')) + '.png';
+    return 'folio_folder_' + foldHash(f.ids.slice(0, 3).join(',') + col + alpha + (more ? more + 'b' : '')) + '.png';
   }
   /* "+N" as round-capped strokes on a 0.6 x 1 box, the same as Folio'
      folio_mosaic.cpp draws on the console */

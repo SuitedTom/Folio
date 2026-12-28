@@ -24,9 +24,9 @@ later version. See LICENSE and NOTICE.  */
 #define FOLIO_CUSTOMBG FOLIO_ASSETS "/custombg"          /* <titleId>_16x9_<n>.png (+ .mp4) */
 #define FOLIO_AVATARS FOLIO_ASSETS "/avatars"            /* avatar pictures */
 #define FOLIO_CACHE FOLIO_ASSETS "/cache"                /* made by Folio; can be deleted any time */
-#define FOLIO_CACHE_MOSAICS FOLIO_CACHE "/mosaics"       /* folder mosaics (zt_folder_*) */
-#define FOLIO_CACHE_FOLDERBG FOLIO_CACHE "/folderbg"     /* folder backgrounds (zt_fbg_*) */
-#define FOLIO_CACHE_ICONS FOLIO_CACHE "/icons"           /* tall system tile icons (folio_sys_*) */
+#define FOLIO_CACHE_MOSAICS FOLIO_CACHE "/mosaics"       /* folder mosaics (folio_folder_*, legacy zt_folder_*) */
+#define FOLIO_CACHE_FOLDERBG FOLIO_CACHE "/folderbg"     /* folder backgrounds (folio_fbg_*, legacy zt_fbg_*) */
+#define FOLIO_CACHE_ICONS FOLIO_CACHE "/icons"           /* tall system tile icons (folio_sys_*, legacy zt_sys_*) */
 #define FOLIO_PARTICLES FOLIO_ASSETS "/particles"      /* built-in particle textures (written at start) */
 #define FOLIO_LEGACY FOLIO_ASSETS "/backgrounds"         /* in older versions; read when a file is still there */
 #define FOLIO_SGDB_KEY_FILE FOLIO_DIR "/steamgrid.key"   /* the SteamGridDB API key, never in a theme */

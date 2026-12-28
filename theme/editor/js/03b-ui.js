@@ -326,6 +326,16 @@
       uiSyncSlider(sl);
       if (typeof opts.onChange === 'function') opts.onChange(Number(sl.value), sl);
     });
+    var dropTouchFocus = function (ev) {
+      if (!ev || !ev.pointerType || ev.pointerType === 'touch' || ev.pointerType === 'pen') {
+        if (document.activeElement === sl) sl.blur();
+      }
+    };
+    sl.addEventListener('pointerup', dropTouchFocus);
+    sl.addEventListener('pointercancel', dropTouchFocus);
+    sl.addEventListener('touchend', function () {
+      if (document.activeElement === sl) sl.blur();
+    }, { passive: true });
     sl.addEventListener('keydown', function (ev) {
       if (!ev.shiftKey) return;
       var st = parseFloat(sl.step) || 1;

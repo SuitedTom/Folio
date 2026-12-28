@@ -69,8 +69,17 @@
     list.forEach(function (e) {
       if ((e.toggle && !c[e.toggle]) || (e.vanishes && hidden(e, c)) || (e.free && c[e.free]) ||
           (e.id === 'footerBgEl' && !c.footer)) return;
+      var r = all[e.id], b = r.b;
+      /* In Preview mode, keep overlays & below-the-fold hub cards out of the way
+         unless the user selected them (they still appear in Boxes mode). */
+      if (V.mode === 'preview' && V.sel !== e.id) {
+        if (e.id === 'optionsMenu' || e.id === 'folderStrip' || e.id === 'trophies' || e.id === 'friends') return;
+        if (e.id === 'buttons' && (c.logoOn || c.__fake || c.__mode === 'none' || b[1] + b[3] > 970)) return;
+        if (e.id === 'title' && (c.__mode !== 'game' || c.logoOn || b[1] + b[3] > 970)) return;
+        if (e.id === 'clock' && c.ownClock) return;
+      }
       V.drawn.push(e.id);
-      var r = all[e.id], b = r.b, d = document.createElement('div');
+      var d = document.createElement('div');
       total++; if (r.measured) measured++;
       d.className = 'el' + (b[1] < 50 ? ' low' : '') + (e.group ? ' grp' : '') + (V.sel === e.id ? ' sel' : '') +
                     (V.multi.indexOf(e.id) >= 0 ? ' multi' : '') + (hidden(e, c) ? ' hiddenEl' : '');
@@ -121,31 +130,62 @@
       return k.charAt(0) !== '#' && fields[k] && !PANEL_SKIP.test(k) && !EDITOR_HIDE.test(k) && !RGB_FOLDED.test(k) && !retiredNow(fields[k]) &&
              (ADV || !ADV_ONLY.test(k));
     };
-    var split = !!basic && !ADV, box = p, head = null, n = 0;
+    var split = !!basic && !ADV, head = null, n = 0;
+    var essCount = 0;
+    var det = null, body = p;
     if (split) {
-      keys.forEach(function (k) { if (ok(k) && basic.indexOf(k) >= 0) p.appendChild(card(fields[k])); });
-      box = document.createElement('div');
-      box.className = 'more';
+      var essList = ESSENTIAL[id] || basic;
+      keys.forEach(function (k) {
+        if (ok(k) && essList.indexOf(k) >= 0) { p.appendChild(card(fields[k])); essCount++; }
+      });
+      det = document.createElement('details');
+      det.className = 'st-finetune';
+      if (moreOpen[id] || essCount === 0) det.open = true;
+      var sum = document.createElement('summary');
+      sum.innerHTML = '<span class="st-ft-lbl">More tweaks</span><span class="st-ft-n"></span>';
+      body = document.createElement('div');
+      body.className = 'st-ft-body';
+      det.appendChild(sum);
+      det.appendChild(body);
+      det.addEventListener('toggle', function () { moreOpen[id] = det.open; });
     }
+    var essSkip = split ? (ESSENTIAL[id] || basic) : null;
     keys.forEach(function (k) {
       if (k.charAt(0) === '#') { head = k.slice(1); return; }
-      if (!ok(k) || (split && basic.indexOf(k) >= 0)) return;
-      if (head) { box.insertAdjacentHTML('beforeend', '<h4 class="sub">' + html(head) + '</h4>'); head = null; }
-      box.appendChild(card(fields[k]));
+      if (!ok(k) || (split && essSkip.indexOf(k) >= 0)) return;
+      if (head) { body.insertAdjacentHTML('beforeend', '<h4 class="sub">' + html(head) + '</h4>'); head = null; }
+      body.appendChild(card(fields[k]));
       n++;
     });
     if (!split || !n) return;
-    var bt = document.createElement('button');
-    bt.className = 'morebtn';
-    var show = function () {
-      box.style.display = moreOpen[id] ? '' : 'none';
-      bt.textContent = moreOpen[id] ? 'Fewer options ▴' : 'More options (' + n + ') ▾';
-    };
-    bt.onclick = function () { moreOpen[id] = !moreOpen[id]; show(); };
-    p.appendChild(bt);
-    p.appendChild(box);
-    show();
+    det.querySelector('.st-ft-n').textContent = n;
+    p.appendChild(det);
   }
+  /* Minimal plain-English allowlist shown directly in Simple mode (ADV = false).
+     Every other option stays tucked inside "More tweaks" or under "All options". */
+  var ESSENTIAL = {
+    row: ['tileSize', 'focusSize', 'rowTileGap', 'tileCorners', 'tileVertical', 'hideTileName'],
+    focusTile: ['focusSize', 'focusShape', 'hideFocus', 'hideGlow', 'focusThickness'],
+    tabs: ['hideTabs', 'tabsAlign', 'tabsPillOn', 'tabsIconsOn', 'tabsColor'],
+    tileName: ['hideTileName', 'tileNameColor', 'tileNameScale'],
+    clock: ['hideClock', 'clockColor', 'clockFontSize'],
+    search: ['hideSearch', 'hideIconLabels', 'iconSize'],
+    settings: ['hideSettings', 'hideIconLabels', 'iconSize'],
+    profile: ['hideProfile', 'hideIconLabels', 'avatarOn', 'avatar'],
+    user: ['user', 'userColor', 'avatarOn', 'avatar'],
+    logo: ['logoOn', 'logoAlign', 'logoOpacity'],
+    footer: ['footer', 'footerColor'],
+    scrBackground: ['bgClean', 'wallpaperOn', 'wallpaper', 'wallpaperVideoFit', 'bgDim'],
+    scrParticles: ['particlesOn', 'particlesStyle', 'particlesOpacity'],
+    scrFonts: ['systemFont'],
+    scrAnimations: ['animTabs', 'animNames']
+  };
+  /* Essential keys shown directly on non-Studio tabs (Background, Folders, etc.) in Simple mode */
+  var SIMPLE_KEYS = {
+    bgClean: 1, wallpaperOn: 1, wallpaper: 1, wallpaperVideoFit: 1, wallpaperVideoSound: 1, bgDim: 1,
+    particlesOn: 1, particlesStyle: 1, particlesOpacity: 1,
+    systemFont: 1
+  };
   /* the main fields of each module (the element's on / hide / position /
      size fields are always shown) */
   var BASIC = {
@@ -190,71 +230,360 @@
     var b = BASIC[e.id];
     return b ? [e.toggle, e.hideKey, e.mx, e.my, e.grow, e.growW, e.growH].filter(Boolean).concat(b) : null;
   }
+  /* Curated one-click starter looks (uses only existing theme.js fields;
+     Ctrl+Z undoes the whole look in one step). */
+  var PRESET_BASE = {
+    tileVertical: 'false', focusShape: "''", rowX: '0', rowOffsetY: '0', focusX: '0', focusY: '0', rowTileGap: '8',
+    tileReflection: '0', tileReflectionHeight: '0.5', tileReflectionGap: '4', tileReflectionWaves: '0',
+    tabsAlign: "''", tabsWidth: '1752', tabsX: '0', tabsY: '0', tabsIconsOn: 'false', tabsFontSize: '32', tabsSpacing: '36',
+    tabsGroup: 'false', tabsGroupBgOn: 'true', tabsGroupBg: "'#000000'", tabsGroupBgOpacity: '0.5', tabsGroupCorners: '36',
+    tabsPillOn: 'false', tabsPillColor: "'#ffffff'", tabsPillOpacity: '0.18', tabsPillCorners: '30', tabsPillTextColor: "''",
+    tabsPillPadX: '22', tabsPillPadY: '6',
+    tabFavOn: 'false', tabRecentOn: 'false', tabNeverOn: 'false',
+    hideTabs: 'false', hideClock: 'false', hideSearch: 'false', hideSettings: 'false', hideProfile: 'false',
+    hideIconLabels: 'false', hideTileName: 'false', hideStore: 'false', hideFocus: 'false', hideGlow: 'false',
+    focusThickness: '0', focusGap: '0', focusCorners: '0', focusLineColorOn: 'false',
+    ownClock: 'false', ownClockX: '1596', ownClockY: '28', ownClockAlign: "'right'", ownClockFontSize: '36', ownClock24h: 'true', ownClockDate: 'false',
+    clockX: '0', clockY: '0', settingsX: '0', settingsY: '0', profileX: '0', profileY: '0',
+    powerBtnOn: 'false', powerBtnX: '0', powerBtnY: '0', trophyBtnOn: 'false', trophyBtnX: '0', trophyBtnY: '0',
+    padInfoOn: 'false', padInfoX: '0', padInfoY: '0',
+    user: 'false', userX: '0', userY: '0', userWidth: '220', userAlign: "'left'", userDot: 'true', avatarOn: 'false',
+    titleMode: "'game'", fakeTitleX: '172', fakeTitleY: '689', nameCopyFontSize: '56', nameCopyBgOn: 'false',
+    logoOn: 'false', logoX: '120', logoY: '700', logoWidth: '640', logoHeight: '220', logoOpacity: '1',
+    fakeTrophies: 'false', fakeTrophiesX: '1420', fakeTrophiesY: '150', fakeTrophiesScale: '1', fakeTrophiesBgOpacity: '0.45', fakeTrophiesProgress: 'true', fakeTrophiesBarColor: "'#2fd0e6'",
+    playInfoOn: 'false', playInfoX: '1420', playInfoY: '320',
+    footer: 'true', footerX: '96', footerY: '990', footerWidth: '1728', footerAlign: "'left'", footerIcon1: "'x'", footerIcon2: "'options'", footerIcon3: "'ps'",
+    box1On: 'false', deco1On: 'false', particlesOn: 'false', topBarBgOn: 'false', bgDim: '0', bgColor: "'#000000'"
+  };
+  function presetSet(over) {
+    var out = {};
+    Object.keys(PRESET_BASE).forEach(function (k) { out[k] = PRESET_BASE[k]; });
+    Object.keys(over).forEach(function (k) { out[k] = over[k]; });
+    return out;
+  }
+  var STUDIO_PRESETS = [
+    {
+      id: 'stock', name: 'Stock+', desc: 'Clean PS5 defaults',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#182235"/><rect x="5" y="5" width="14" height="3" rx="1.5" fill="#fff" opacity=".8"/><rect x="5" y="11" width="6" height="6" rx="1.5" fill="#5e7296"/><rect x="13" y="10" width="9" height="9" rx="2" fill="#f2cf3a"/><rect x="24" y="11" width="6" height="6" rx="1.5" fill="#5e7296"/>',
+      set: presetSet({ tileSize: '106', focusSize: '168', tileCorners: '16' })
+    },
+    {
+      id: 'minimal', name: 'Minimal', desc: 'Quiet bar, airy row',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#121417"/><rect x="23" y="5" width="18" height="3" rx="1.5" fill="#fff" opacity=".75"/><rect x="5" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="14" y="13" width="11" height="11" rx="2.5" fill="#e5e7eb"/><rect x="27" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="36" y="15" width="7" height="7" rx="2" fill="#3a404a"/>',
+      set: presetSet({ tileSize: '124', focusSize: '188', tileCorners: '20', rowOffsetY: '120', rowTileGap: '12',
+             tabsAlign: "'center'", tabsPillOn: 'true', hideIconLabels: 'true', hideTileName: 'true', hideStore: 'true',
+             hideGlow: 'true', focusThickness: '4', focusGap: '4', bgDim: '0.2' })
+    },
+    {
+      id: 'large', name: 'Large tiles', desc: 'Big artwork, bold focus',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#181c28"/><rect x="5" y="4" width="14" height="3" rx="1.5" fill="#fff" opacity=".8"/><rect x="5" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/><rect x="17" y="10" width="15" height="15" rx="3" fill="#f2cf3a"/><rect x="34" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/><rect x="46" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/>',
+      set: presetSet({ tileSize: '150', focusSize: '238', tileCorners: '22', rowOffsetY: '130', rowTileGap: '10',
+             hideStore: 'true', focusThickness: '6', bgDim: '0.15' })
+    },
+    {
+      id: 'pillbar', name: 'Centered bar', desc: 'Floating pill header',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#101824"/><rect x="16" y="4" width="32" height="6" rx="3" fill="#ffffff" opacity=".18"/><rect x="20" y="6" width="8" height="2" rx="1" fill="#f2cf3a"/><rect x="31" y="6" width="12" height="2" rx="1" fill="#fff" opacity=".6"/><rect x="6" y="15" width="8" height="8" rx="2" fill="#3e5575"/><rect x="16" y="13" width="12" height="12" rx="2.5" fill="#f2cf3a"/><rect x="30" y="15" width="8" height="8" rx="2" fill="#3e5575"/>',
+      set: presetSet({ tileSize: '132', focusSize: '204', tileCorners: '18', rowOffsetY: '90', rowTileGap: '10',
+             hideStore: 'true', tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsPillOn: 'true', tabsPillOpacity: '0.22' })
+    },
+    {
+      id: 'sharp', name: 'Sharp Classic', desc: 'Square tiles, PS particles',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#1c2029"/><rect x="20" y="4" width="24" height="5" rx="2" fill="#ffffff" opacity=".2"/><circle cx="12" cy="8" r="1.2" fill="#f472b6"/><circle cx="52" cy="14" r="1.2" fill="#38bdf8"/><rect x="6" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="18" y="11" width="11" height="11" fill="#f2cf3a" stroke="#fff" stroke-width=".6"/><rect x="31" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="43" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="6" y="27" width="16" height="2" rx="1" fill="#fff" opacity=".7"/>',
+      set: presetSet({ tileSize: '190', focusSize: '260', tileCorners: '0', rowOffsetY: '130', rowTileGap: '12', hideStore: 'true',
+             tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsGroupBgOpacity: '0.45', tabsGroupCorners: '16',
+             powerBtnOn: 'true', powerBtnX: '-1426', trophyBtnOn: 'true', trophyBtnX: '-1322', hideSearch: 'true',
+             settingsX: '-1300', profileX: '-1196', hideIconLabels: 'true', user: 'true', userX: '464', userY: '44', userWidth: '200', userDot: 'true',
+             hideClock: 'true', ownClock: 'true', ownClockX: '1596', ownClockDate: 'true',
+             particlesOn: 'true', particlesStyle: "'ps_symbols'", particlesOpacity: '0.65',
+             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '600', nameCopyFontSize: '56', hideTileName: 'true',
+             hideGlow: 'true', focusThickness: '4', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'triangle'" })
+    },
+    {
+      id: 'widehero', name: 'Wide Hero', desc: 'Steam-style wide focus',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#1b2119"/><rect x="14" y="4" width="36" height="4" rx="2" fill="#fff" opacity=".2"/><rect x="22" y="4" width="10" height="4" rx="2" fill="#ece6c8"/><rect x="5" y="11" width="22" height="11" rx="2.5" fill="#f2cf3a" stroke="#fff" stroke-width=".7"/><rect x="30" y="12" width="9" height="9" rx="2" fill="#5e6b5d"/><rect x="41" y="12" width="9" height="9" rx="2" fill="#5e6b5d"/><rect x="5" y="27" width="16" height="4" rx="1" fill="#fff" opacity=".8"/><rect x="43" y="25" width="16" height="6" rx="1.5" fill="#000" opacity=".45"/>',
+      set: presetSet({ focusShape: "'steam'", tileSize: '190', focusSize: '280', tileCorners: '24', rowOffsetY: '90', rowTileGap: '16', hideStore: 'true',
+             tabsAlign: "'center'", tabsFontSize: '26', tabsSpacing: '24', tabsGroup: 'true', tabsGroupBgOn: 'false', tabsPillOn: 'true',
+             tabsPillColor: "'#ece6c8'", tabsPillOpacity: '0.88', tabsPillTextColor: "'#141414'", tabsPillCorners: '20',
+             tabFavOn: 'true', tabFavFirst: 'true', tabRecentOn: 'true', tabNeverOn: 'true',
+             trophyBtnOn: 'true', trophyBtnX: '-1306', hideSearch: 'true', settingsX: '-1388', profileX: '66', hideIconLabels: 'true',
+             titleMode: "'none'", hideTileName: 'false', logoOn: 'true', logoX: '172', logoY: '680', logoWidth: '640', logoHeight: '220',
+             fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '710', fakeTrophiesScale: '0.95', fakeTrophiesBarColor: "'#6ee7b7'",
+             playInfoOn: 'true', playInfoX: '1420', playInfoY: '860',
+             focusThickness: '5', particlesOn: 'true', particlesStyle: "'golden_dust'", particlesOpacity: '0.45', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'triangle'" })
+    },
+    {
+      id: 'posterreflect', name: 'Poster Reflect', desc: '2:3 covers + reflection',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#141e26"/><rect x="5" y="4" width="12" height="4" rx="2" fill="#14b8c4"/><rect x="6" y="10" width="14" height="2" rx="1" fill="#fff" opacity=".8"/><rect x="6" y="14" width="10" height="14" rx=".8" fill="#4f5d7a" stroke="#2fd0e6" stroke-width=".9"/><rect x="18" y="17" width="8" height="11" rx=".6" fill="#4f5d7a"/><rect x="28" y="17" width="8" height="11" rx=".6" fill="#4f5d7a"/><rect x="6" y="29" width="10" height="4" fill="#2fd0e6" opacity=".2"/><rect x="18" y="29" width="8" height="4" fill="#fff" opacity=".1"/><rect x="44" y="16" width="15" height="7" rx="1.5" fill="#000" opacity=".45"/>',
+      set: presetSet({ tileVertical: 'true', tileSize: '180', focusSize: '260', tileCorners: '4', rowOffsetY: '270', rowTileGap: '20', hideStore: 'true',
+             tileReflection: '0.45', tileReflectionHeight: '0.4', tileReflectionGap: '4',
+             focusThickness: '6', focusCorners: '6', focusLineColorOn: 'true', focusLineR: '47', focusLineG: '208', focusLineB: '230', focusLineAlpha: '1',
+             tabsAlign: "'left'", tabsWidth: '700', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
+             tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
+             hideSearch: 'true', hideIconLabels: 'true', settingsX: '170',
+             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true',
+             playInfoOn: 'true', playInfoX: '1420', playInfoY: '290',
+             fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '368', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
+             footerX: '172', footerY: '990', footerIcon3: "'triangle'",
+             user: 'true', userX: '1450', userY: '991', userWidth: '180', userAlign: "'right'", userDot: 'true',
+             profileX: '106', profileY: '947', powerBtnOn: 'true', powerBtnX: '304', powerBtnY: '947' })
+    },
+    {
+      id: 'squarereflect', name: 'Square Reflect', desc: '1:1 tiles + reflection',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#181c24"/><rect x="5" y="4" width="12" height="4" rx="2" fill="#14b8c4"/><rect x="6" y="10" width="16" height="2" rx="1" fill="#fff" opacity=".8"/><rect x="6" y="14" width="14" height="14" rx=".8" fill="#4f5d7a" stroke="#2fd0e6" stroke-width=".9"/><rect x="22" y="19" width="9" height="9" rx=".6" fill="#4f5d7a"/><rect x="33" y="19" width="9" height="9" rx=".6" fill="#4f5d7a"/><rect x="6" y="29" width="14" height="4" fill="#2fd0e6" opacity=".2"/><rect x="22" y="29" width="9" height="4" fill="#fff" opacity=".1"/><rect x="44" y="16" width="15" height="7" rx="1.5" fill="#000" opacity=".45"/>',
+      set: presetSet({ tileSize: '210', focusSize: '300', tileCorners: '4', rowOffsetY: '340', focusY: '-90', rowTileGap: '16', hideStore: 'true',
+             tileReflection: '0.45', tileReflectionHeight: '0.4', tileReflectionGap: '4',
+             focusThickness: '6', focusCorners: '6', focusLineColorOn: 'true', focusLineR: '47', focusLineG: '208', focusLineB: '230', focusLineAlpha: '1',
+             tabsAlign: "'left'", tabsWidth: '700', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
+             tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
+             hideSearch: 'true', hideIconLabels: 'true', settingsX: '170',
+             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true',
+             playInfoOn: 'true', playInfoX: '1420', playInfoY: '250',
+             fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '320', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
+             footerX: '172', footerY: '990', footerIcon3: "'triangle'",
+             user: 'true', userX: '1450', userY: '991', userWidth: '180', userAlign: "'right'", userDot: 'true',
+             profileX: '106', profileY: '947', powerBtnOn: 'true', powerBtnX: '304', powerBtnY: '947' })
+    },
+    {
+      id: 'sidedock', name: 'Side Dock', desc: 'Dark matte + left rail',
+      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#111114"/><rect x="1" y="1" width="8" height="34" rx="2" fill="#1c1c21"/><circle cx="5" cy="6" r="1.8" fill="#f2cf3a"/><circle cx="5" cy="24" r="1.1" fill="#ccc"/><circle cx="5" cy="28" r="1.1" fill="#ccc"/><circle cx="5" cy="32" r="1.1" fill="#ccc"/><rect x="13" y="4" width="12" height="3" rx="1.5" fill="#6b7280"/><rect x="13" y="10" width="16" height="2.2" rx="1" fill="#fff" opacity=".8"/><rect x="13" y="15" width="12" height="12" rx="2" fill="#f2cf3a" stroke="#fff" stroke-width=".6"/><rect x="27" y="16" width="10" height="10" rx="2" fill="#3a3d46"/><rect x="39" y="16" width="10" height="10" rx="2" fill="#3a3d46"/>',
+      set: presetSet({ bgDim: '0.78', bgColor: "'#111114'",
+             box1On: 'true', box1: "'#16161a'", box1X: '0', box1Y: '0', box1Width: '156', box1Height: '1080', box1Opacity: '0.92', box1Corners: '0',
+             deco1On: 'true', deco1Icon: "'ps'", deco1X: '50', deco1Y: '44', deco1Size: '56', deco1Opacity: '0.92',
+             hideSearch: 'true', hideIconLabels: 'true',
+             profileX: '-1518', profileY: '121', trophyBtnOn: 'true', trophyBtnX: '-1361', trophyBtnY: '695',
+             settingsX: '-1414', settingsY: '801', powerBtnOn: 'true', powerBtnX: '-1257', powerBtnY: '907',
+             padInfoOn: 'true', padInfoX: '-91', padInfoY: '0',
+             hideClock: 'true', ownClock: 'true', ownClockX: '1610', ownClockDate: 'true',
+             tabsAlign: "'left'", tabsX: '124', tabsWidth: '600', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
+             tabsPillOn: 'true', tabsPillColor: "'#6b7280'", tabsPillOpacity: '0.45', tabsPillCorners: '16',
+             hideStore: 'true', rowX: '64', rowOffsetY: '280', focusY: '-40', tileSize: '210', focusSize: '290', tileCorners: '22', rowTileGap: '18',
+             titleMode: "'fake'", fakeTitleX: '236', fakeTitleY: '220', nameCopyFontSize: '68', hideTileName: 'true',
+             hideGlow: 'true', focusThickness: '4', focusCorners: '24', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'ps'",
+             particlesOn: 'true', particlesStyle: "'golden_dust'", particlesOpacity: '0.2' })
+    }
+  ];
+  function applyPreset(preset) {
+    var fields = values().fields;
+    history.push(source);
+    if (history.length > 100) history.shift();
+    lastPush = Date.now();
+    syncUndoBtn();
+    Object.keys(preset.set).forEach(function (k) {
+      if (fields[k]) setField(k, preset.set[k], true);
+    });
+    renderTabs();
+    status('Starter look applied: ' + preset.name + ' (Ctrl+Z to undo)', 'ok');
+    if (V.live) changed();
+  }
+  function elemFieldKeys(x) {
+    if (!x) return [];
+    return (VBY[x.id] ? x.keys : fieldKeys(x)).filter(function (k) {
+      return k && k.charAt(0) !== '#' && !PANEL_SKIP.test(k) && !EDITOR_HIDE.test(k) && !RGB_FOLDED.test(k);
+    });
+  }
+  function elemChangedKeys(x, fields) {
+    var out = [], seen = {};
+    elemFieldKeys(x).forEach(function (k) {
+      if (seen[k] || !fields[k]) return;
+      seen[k] = 1;
+      var fb = factoryOf(fields[k].hint);
+      if (fb !== null && fb !== fields[k].value) out.push(k);
+    });
+    return out;
+  }
+  function resetElement(x) {
+    var fields = values().fields;
+    var keys = elemChangedKeys(x, fields);
+    if (!keys.length) return;
+    history.push(source);
+    if (history.length > 100) history.shift();
+    lastPush = Date.now();
+    syncUndoBtn();
+    keys.forEach(function (k) {
+      var fb = factoryOf(fields[k].hint);
+      if (fb !== null) setField(k, fb);
+    });
+    panel();
+    changed();
+    status('Reset ' + x.name + ' to stock (' + keys.length + ' changed)', 'ok');
+  }
+  function updatePanelStatus() {
+    var p = document.getElementById('vpanel');
+    if (!p) return;
+    var x = BY[V.sel] || VBY[V.sel];
+    if (!x) return;
+    var v = values();
+    var ch = elemChangedKeys(x, v.fields).length;
+    var badge = p.querySelector('.st-ch-badge');
+    var rst = p.querySelector('.st-reset');
+    if (badge) { badge.textContent = ch ? ch + ' changed' : 'Stock'; badge.classList.toggle('on', !!ch); }
+    if (rst) { rst.disabled = !ch; rst.hidden = !ch; }
+    if (BY[x.id]) {
+      var r = box(BY[x.id], v);
+      var coords = p.querySelector('.st-coords');
+      if (coords) coords.textContent = 'x ' + Math.round(r.b[0]) + ' · y ' + Math.round(r.b[1]) + ' · ' + Math.round(r.b[2]) + '×' + Math.round(r.b[3]);
+    }
+  }
+  function inspectorHeader(p, x, v, isVirt) {
+    var ch = elemChangedKeys(x, v.fields).length;
+    var head = document.createElement('div');
+    head.className = 'st-head';
+    var topRow = document.createElement('div');
+    topRow.className = 'st-head-top';
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'st-back';
+    back.textContent = '← Studio';
+    back.onclick = function () { select(null); };
+    var actions = document.createElement('div');
+    actions.className = 'st-head-act';
+    var badge = document.createElement('span');
+    badge.className = 'st-ch-badge' + (ch ? ' on' : '');
+    badge.textContent = ch ? ch + ' changed' : 'Stock';
+    var rst = document.createElement('button');
+    rst.type = 'button';
+    rst.className = 'st-reset';
+    rst.textContent = 'Reset';
+    rst.title = 'Reset ' + x.name + ' back to PS5 defaults (Ctrl+Z to undo)';
+    rst.disabled = !ch;
+    rst.hidden = !ch;
+    rst.onclick = function () { resetElement(x); };
+    actions.appendChild(badge);
+    actions.appendChild(rst);
+    topRow.appendChild(back);
+    topRow.appendChild(actions);
+    var title = document.createElement('h3');
+    title.textContent = x.name;
+    head.appendChild(topRow);
+    head.appendChild(title);
+    if (ADV) {
+      var meta = document.createElement('div');
+      meta.className = 'st-meta';
+      if (isVirt) {
+        meta.innerHTML = '<span class="st-pill">Whole screen</span>';
+      } else {
+        var r = box(x, v);
+        meta.innerHTML = (r.measured ? '<span class="st-pill ok">Real PS5</span>' : '<span class="st-pill est">Est. ≈</span>') +
+          '<span class="st-coords">x ' + Math.round(r.b[0]) + ' · y ' + Math.round(r.b[1]) + ' · ' + Math.round(r.b[2]) + '×' + Math.round(r.b[3]) + '</span>';
+      }
+      head.appendChild(meta);
+    }
+    p.appendChild(head);
+  }
   function panel() {
     var p = document.getElementById('vpanel');
     if (!p) return;
-    p.innerHTML = '';
+    p.innerHTML = '<div class="st-grip" aria-hidden="true"></div>';
     var v = values(), e = BY[V.sel], vm = VBY[V.sel];
     if (vm) {
-      /* a module without a place on the screen */
-      p.innerHTML = '<h3></h3><p class="tip">Whole screen: not one element</p>';
-      p.querySelector('h3').textContent = vm.name;
-      moduleCards(p, vm.keys, v.fields, BASIC[vm.id] || null, vm.id);
+      inspectorHeader(p, vm, v, true);
+      var bodyVm = document.createElement('div');
+      bodyVm.className = 'st-body';
+      moduleCards(bodyVm, vm.keys, v.fields, BASIC[vm.id] || null, vm.id);
+      p.appendChild(bodyVm);
       applyDepends();
-      var vback = document.createElement('button');
-      vback.textContent = '← All elements';
-      vback.className = 'back';
-      vback.onclick = function () { select(null); };
-      p.appendChild(vback);
       return;
     }
     if (!e) {
-      p.innerHTML = '<h3>Elements</h3><p class="tip">Click an element on the screen or pick it here. Drag to move it; ' +
-                    'the handle on the focused tile changes its size. Elements snap to the edges and centres of the others.</p>';
-      var GROUPS = [['Top bar', ['tabs', 'search', 'settings', 'profile', 'powerBtn', 'trophyBtn', 'padInfo', 'clock', 'ownClock', 'user', 'topBarBgEl']],
-                    ['Game row', ['row', 'focusTile', 'tileName', 'fakeTitle', 'logo', 'folderTitle', 'folderStrip', 'optionsMenu']],
-                    ['Game hub', ['title', 'buttons', 'trophies', 'homeTrophies', 'playInfo', 'friends']],
-                    ['Footer & boxes', ['footer', 'box1', 'box2', 'box3']],
-                    ['Icons only to see', ['deco1', 'deco2', 'deco3', 'deco4']],
-                    ['Whole screen', VIRT.map(function (m) { return m.id; })],
-                    ['Experimental', ['debugPanel']]];
+      p.insertAdjacentHTML('beforeend', '<div class="st-home-head"><h3>Theme Studio</h3><p class="tip">' +
+        (ADV ? 'Click any item on the preview to edit just its settings, or start from a look below.'
+             : 'Pick a starter look or click something on the preview to adjust the basics.') + '</p></div>');
+      /* Starter looks */
+      p.insertAdjacentHTML('beforeend', '<h4 class="st-sec">Starter looks</h4>');
+      var lookGrid = document.createElement('div');
+      lookGrid.className = 'st-looks';
+      STUDIO_PRESETS.forEach(function (pr) {
+        var cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = 'st-look';
+        cardBtn.innerHTML = '<svg viewBox="0 0 64 36" aria-hidden="true">' + pr.svg + '</svg><b></b><small></small>';
+        cardBtn.querySelector('b').textContent = pr.name;
+        cardBtn.querySelector('small').textContent = pr.desc;
+        cardBtn.onclick = function () { applyPreset(pr); };
+        lookGrid.appendChild(cardBtn);
+      });
+      p.appendChild(lookGrid);
       var c0 = v.cur;
-      GROUPS.forEach(function (g) {
-        p.insertAdjacentHTML('beforeend', '<h4>' + g[0] + '</h4>');
+      function appendGroup(parent, g) {
+        parent.insertAdjacentHTML('beforeend', '<h4 class="st-sec">' + g[0] + '</h4>');
         var l = document.createElement('div');
-        l.className = 'list';
+        l.className = 'list st-chips';
         g[1].forEach(function (id) {
           var x = BY[id] || VBY[id];
           if (!x) return;
+          var ch = elemChangedKeys(x, v.fields).length;
           var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'st-chip' + (BY[id] && hidden(x, c0) ? ' is-off' : '');
           b.textContent = x.name.replace(/ \(group\)$/, '');
-          if (BY[id] && hidden(x, c0)) { b.style.opacity = '.55'; b.title = x.toggle && !c0[x.toggle] ? 'turned off' : 'hidden'; }
+          if (ch) b.insertAdjacentHTML('beforeend', '<span class="st-dot" title="' + ch + ' changed"></span>');
+          if (BY[id] && hidden(x, c0)) b.title = x.toggle && !c0[x.toggle] ? 'turned off' : 'hidden';
           b.onclick = function () { select(x.id); };
           l.appendChild(b);
         });
-        p.appendChild(l);
+        parent.appendChild(l);
+      }
+      if (!ADV) {
+        appendGroup(p, ['Quick edit', ['scrBackground', 'row', 'focusTile', 'tabs', 'clock', 'scrFonts']]);
+        var note = document.createElement('div');
+        note.className = 'st-simple-note';
+        note.innerHTML = '<p>Showing essentials only so it stays easy to use. Want layouts, system UI, or experimental tweaks?</p>';
+        var allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.textContent = 'Show all options';
+        allBtn.onclick = function () { setAllOptions(true); };
+        note.appendChild(allBtn);
+        p.appendChild(note);
+        return;
+      }
+      /* All options mode: full element catalog */
+      var GROUPS = [
+        ['Top bar', ['tabs', 'clock', 'ownClock', 'search', 'settings', 'profile', 'user', 'topBarBgEl', 'powerBtn', 'trophyBtn', 'padInfo']],
+        ['Games row', ['row', 'focusTile', 'tileName', 'fakeTitle', 'logo', 'folderTitle', 'folderStrip', 'optionsMenu']],
+        ['Whole screen', VIRT.map(function (m) { return m.id; })]
+      ];
+      var EXTRA_GROUPS = [
+        ['Game page & overlays', ['title', 'buttons', 'trophies', 'homeTrophies', 'playInfo', 'friends', 'footer', 'box1', 'box2', 'box3']],
+        ['Icons & experimental', ['deco1', 'deco2', 'deco3', 'deco4', 'debugPanel']]
+      ];
+      GROUPS.forEach(function (g) { appendGroup(p, g); });
+      var moreEl = document.createElement('details');
+      moreEl.className = 'st-fold';
+      moreEl.innerHTML = '<summary>More elements (Game page, footer, boxes…)</summary><div class="st-fold-body"></div>';
+      var moreBody = moreEl.querySelector('.st-fold-body');
+      EXTRA_GROUPS.forEach(function (g) { appendGroup(moreBody, g); });
+      p.appendChild(moreEl);
+      /* Quick shortcuts to Artwork / System tabs */
+      var links = document.createElement('div');
+      links.className = 'st-jumps';
+      [['Covers & logos', 'tiles'], ['Wallpapers & video', 'background'], ['System UI', 'system']].forEach(function (it) {
+        var jb = document.createElement('button');
+        jb.type = 'button';
+        jb.className = 'st-jump';
+        jb.textContent = it[0] + ' →';
+        jb.onclick = function () { current = it[1]; query = ''; renderTabs(); };
+        links.appendChild(jb);
       });
-      p.insertAdjacentHTML('beforeend', '<h4>Shortcuts</h4><div class="keys">' +
+      p.appendChild(links);
+      p.insertAdjacentHTML('beforeend', '<details class="st-fold"><summary>Keyboard shortcuts</summary><div class="keys">' +
         '<span class="kbd">← ↑ → ↓</span><span>move 1 px (Shift = 10 px)</span>' +
         '<span class="kbd">Shift + drag</span><span>move without snapping</span>' +
         '<span class="kbd">H</span><span>hide / show</span>' +
         '<span class="kbd">Esc</span><span>deselect</span>' +
         '<span class="kbd">Ctrl Z</span><span>undo</span>' +
-        '<span class="kbd">Ctrl S</span><span>apply</span></div>');
+        '<span class="kbd">Ctrl S</span><span>apply</span></div></details>');
       return;
     }
-    var r = box(e, v);
-    p.innerHTML = '<h3></h3><p class="tip"></p>';
-    p.querySelector('h3').textContent = e.name;
-    p.querySelector('.tip').innerHTML = (r.measured ? '<span class="measuredTxt">real PS5 position</span>' : '<span class="estimatedTxt">guessed position (≈)</span>') +
-      ' · x ' + Math.round(r.b[0]) + ', y ' + Math.round(r.b[1]) + ', ' + Math.round(r.b[2]) + '×' + Math.round(r.b[3]);
-    if (e.id === 'focusTile') {
-      /* align the focused tile with the others: top, centre or bottom */
+    inspectorHeader(p, e, v, false);
+    var body = document.createElement('div');
+    body.className = 'st-body';
+    if (ADV && e.id === 'focusTile') {
       var row = document.createElement('div');
-      row.className = 'list';
-      row.innerHTML = '<span class="tip" style="margin:0">Align with the other tiles:</span>';
+      row.className = 'list st-align-row';
+      row.innerHTML = '<span class="tip" style="margin:0">Align:</span>';
       [['Top', 0], ['Centre', 0.5], ['Bottom', 1]].forEach(function (a) {
         var bt = document.createElement('button');
+        bt.type = 'button';
         bt.textContent = a[0];
         bt.onclick = function () {
           var c = values().cur;
@@ -263,15 +592,11 @@
         };
         row.appendChild(bt);
       });
-      p.appendChild(row);
+      body.appendChild(row);
     }
-    moduleCards(p, fieldKeys(e), v.fields, basicOf(e), e.id);
+    moduleCards(body, fieldKeys(e), v.fields, basicOf(e), e.id);
+    p.appendChild(body);
     applyDepends();
-    var back = document.createElement('button');
-    back.textContent = '← All elements';
-    back.className = 'back';
-    back.onclick = function () { select(null); };
-    p.appendChild(back);
   }
   function select(id) { V.sel = id; V.multi = []; draw(); panel(); }
   /* Ctrl + click: several elements selected, moved together (drag or
@@ -309,6 +634,7 @@
   /* after any change: redraw and, when live, apply */
   function changed() {
     draw();
+    updatePanelStatus();
     if (!V.live) return;
     clearTimeout(V.timer);
     status('live: waiting…');
@@ -437,27 +763,36 @@
     if (V.page === 'settings' || V.page === 'trophy') { showSysVisual(); return; }
     view.innerHTML =
       '<div class="vbar">' + visualPages() +
-      '<div class="group" id="vlivewrap">' +
-      '<button id="vmeasure" title="Ask the PS5 again where each element is on its screen">Read PS5 positions</button></div>' +
-      '<div class="group"><button data-mode="preview" title="Draw an approximation of each element">Preview</button>' +
-      '<button data-mode="boxes" title="Only the element boxes (best with a screenshot behind)">Boxes</button></div>' +
-      '<div class="group"><details class="menu" id="vlayersmenu"><summary class="btn">Layers</summary><div class="pop" id="vlayers"></div></details>' +
-      '<label class="btn" for="bgfile" title="A PS5 screenshot (1920x1080) as the background">Screenshot…</label>' +
-      '<input type="file" id="bgfile" accept="image/*"><button id="vbgclear" title="Remove the background image">Clear</button></div>' +
-      '<span class="info" id="vinfo" title="The PS5 tells the editor where each element really is on its screen (with Debug mode on: Info > Logs). Elements marked ≈ were not on the PS5 screen (turned off, in another page, or not seen yet), so the editor draws them where it thinks they are."></span></div>' +
+      (ADV ? '<div class="group"><button data-mode="preview" title="Draw an approximation of each element">Preview</button>' +
+        '<button data-mode="boxes" title="Only the element boxes (best with a screenshot behind)">Boxes</button></div>' +
+        '<div class="group"><details class="menu" id="vlayersmenu"><summary class="btn">Layers</summary><div class="pop" id="vlayers"></div></details></div>' : '') +
+      '<div class="group" id="vlivewrap"></div>' +
+      '<details class="menu st-vmore"><summary class="btn" title="More canvas tools">⋯</summary><div class="pop pop-right">' +
+      '<button type="button" id="vmeasure" title="Ask the PS5 again where each element is on its screen">Read PS5 positions</button>' +
+      '<label for="bgfile" title="A PS5 screenshot (1920x1080) as the background">Upload screenshot…</label>' +
+      '<button type="button" id="vbgclear" title="Remove the background image">Clear screenshot</button>' +
+      (!ADV ? '<button type="button" id="vshowall">Show all tools &amp; layers</button>' : '') +
+      '</div></details><input type="file" id="bgfile" accept="image/*">' +
+      (ADV ? '<span class="info" id="vinfo" title="The PS5 tells the editor where each element really is on its screen (with Debug mode on). Elements marked ≈ use estimated positions."></span>' : '') + '</div>' +
       '<div class="vwrap"><div class="stagebox"><div class="stage" id="vstage"><div id="vscreen" class="screen"></div></div></div>' +
-      '<div class="vpanel" id="vpanel"></div></div>';
+      '<div class="vpanel" id="vpanel"><div class="st-grip" aria-hidden="true"></div></div></div>';
     bindPages();
     var liveSw = uiToggle({
       id: 'vlive', label: 'Live', pill: true, checked: V.live,
       title: 'Every change is saved and the Home reloaded on the console',
       onChange: function (v) { V.live = v; store('theme-live', V.live ? '1' : '0'); }
     });
-    document.getElementById('vlivewrap').insertBefore(liveSw, document.getElementById('vmeasure'));
-    document.getElementById('vmeasure').onclick = function () { status('measuring…'); refreshLayout().then(function () { status(V.measured ? 'measurements read' : 'no /layout (old ELF?)', V.measured ? 'ok' : 'err'); }); };
-    /* optional layers: switched on/off here; off ones are not drawn */
+    document.getElementById('vlivewrap').appendChild(liveSw);
+    var vmore = view.querySelector('details.st-vmore');
+    var closeVmore = function () { if (vmore) vmore.open = false; };
+    document.getElementById('vmeasure').onclick = function () { closeVmore(); status('measuring…'); refreshLayout().then(function () { status(V.measured ? 'measurements read' : 'no /layout (old ELF?)', V.measured ? 'ok' : 'err'); }); };
+    var showAllBtn = document.getElementById('vshowall');
+    if (showAllBtn) showAllBtn.onclick = function () { closeVmore(); setAllOptions(true); };
+    var bgLbl = view.querySelector('label[for="bgfile"]');
+    if (bgLbl) bgLbl.addEventListener('click', closeVmore);
+    /* optional layers: shown only in All options mode */
     var layers = document.getElementById('vlayers');
-    [['topBarBgOn', 'Top bar background'], ['ownClock', 'Own clock'], ['user', 'User name'], ['__fake', 'Fake title'], ['logoOn', 'Game logo'],
+    if (layers) [['topBarBgOn', 'Top bar background'], ['ownClock', 'Own clock'], ['user', 'User name'], ['__fake', 'Fake title'], ['logoOn', 'Game logo'],
      ['footer', 'Footer'], ['box1On', 'Box 1'], ['box2On', 'Box 2'],
      ['box3On', 'Box 3'], ['fakeTrophies', 'Fake trophies'], ['playInfoOn', 'Play info'], ['deco1On', 'Icon 1'], ['deco2On', 'Icon 2'],
      ['deco3On', 'Icon 3'], ['deco4On', 'Icon 4'], ['powerBtnOn', 'Power button'], ['trophyBtnOn', 'Trophies button'],
@@ -486,7 +821,7 @@
       draw();
     };
     modes.forEach(function (b) { b.onclick = function () { setMode(b.dataset.mode); }; });
-    setMode(V.mode);
+    setMode(ADV ? V.mode : 'preview');
     document.getElementById('bgfile').onchange = function (ev) {
       var f = ev.target.files && ev.target.files[0];
       if (!f) return;
@@ -500,7 +835,7 @@
       rd.readAsDataURL(f);
       ev.target.value = '';
     };
-    document.getElementById('vbgclear').onclick = function () { store('theme-bg-' + V.scene, null); draw(); };
+    document.getElementById('vbgclear').onclick = function () { closeVmore(); store('theme-bg-' + V.scene, null); draw(); };
     var stage = document.getElementById('vstage'), screen = document.getElementById('vscreen');
     var fit = function () { V.k = stage.clientWidth / 1920; screen.style.transform = 'scale(' + V.k + ')'; };
     fit();
@@ -592,7 +927,7 @@
                          'sysTrophyGap', 'sysTrophyNoLine']],
       ['System colours', ['sysTitleColor', 'sysIconColor', 'sysTextDimColor', 'sysSideTextColor', 'sysSideTextDimColor',
                           'sysSwitchOnColor', 'sysSwitchOffColor', 'sysSwitchThumbColor', 'sysSwitchCorners',
-                          'sysSwitchKnobCorners', 'sysOn', 'sysTrophies'], 'cols2']
+                          'sysSwitchKnobCorners', 'sysOn', 'sysTrophies']]
     ],
     'options menu': [
       ['Options menu', ['menuBgColor', 'menuBgOpacity', 'menuCorners', 'menuItemCorners', 'menuNoDim', 'menuOffline', 'folderMenu',
@@ -945,45 +1280,61 @@
     var h = document.getElementById('tabhead');
     if (!h) return;
     if (!tab || tab.id === 'visual') { h.innerHTML = ''; h.style.display = 'none'; return; }
+    var rawTab = TABS.filter(function (x) { return x.id === tab.id; })[0] || tab;
+    var wsId = rawTab.subOf && WORKSPACES[rawTab.subOf] ? rawTab.subOf : '';
+    var wsTab = wsId ? TABS.filter(function (x) { return x.id === wsId; })[0] : null;
+    var isQuiet = !!rawTab.quiet;
     var isTool = TOOL_IDS.indexOf(tab.id) >= 0;
-    var t = isTool ? TABS.filter(function (x) { return x.tools; })[0] : TABS.filter(function (x) { return x.id === tab.id; })[0] || tab;
+    var t = wsTab || rawTab;
     var n = 0, ch = 0;
     (tab.groups || []).forEach(function (g) {
       g.fields.forEach(function (f) { n++; var fb = factoryOf(f.hint); if (fb !== null && fb !== f.value) ch++; });
     });
     h.style.display = '';
     h.innerHTML = '<div class="th-txt"><h2></h2><p class="th-desc"></p>' +
-      (n && !isTool ? '<p class="th-n">' + n + ' settings' + (ch ? ' · <b>' + ch + ' customized</b>' : '') +
-       (ADV ? ' · showing all' : ' · enable <b>Advanced</b> for more') + '</p>' : '') +
-      (n && !isTool && !tab.plain ? '<div class="th-tools"></div>' : '') +
-      (isTool ? '<div class="th-sub"></div>' : '') + '</div>';
+      (wsId ? '<div class="th-sub"></div>' : '') +
+      (n && !isTool ? '<p class="th-n">' + (ADV ? n + ' settings' + (ch ? ' · <b>' + ch + ' customized</b>' : '') + ' · showing all'
+        : 'Simple mode' + (ch ? ' · <b>' + ch + ' customized</b>' : '') + ' · turn on <b>All options</b> for every setting') + '</p>' : '') +
+      ((n && !isTool && !tab.plain) || isQuiet ? '<div class="th-tools"></div>' : '') + '</div>';
     h.querySelector('h2').textContent = t.label;
-    h.querySelector('.th-desc').textContent = t.desc || '';
+    h.querySelector('.th-desc').textContent = (wsTab ? rawTab.desc : t.desc) || '';
     var tools = h.querySelector('.th-tools');
     if (tools) {
-      var modChip = document.createElement('button');
-      modChip.type = 'button';
-      modChip.className = 'ui-chip' + (onlyModified ? ' on' : '');
-      modChip.innerHTML = '<span>Modified only</span>' + (ch ? '<span class="ui-chip-n">' + ch + '</span>' : '') +
-        (onlyModified ? '<span class="ui-chip-x">×</span>' : '');
-      modChip.title = 'Show only settings changed from PS5 stock';
-      modChip.onclick = function () { onlyModified = !onlyModified; renderTabs(); };
-      tools.appendChild(modChip);
-      var qChip = document.createElement('button');
-      qChip.type = 'button';
-      qChip.className = 'ui-chip';
-      qChip.textContent = 'Quick jump (Ctrl+K)';
-      qChip.onclick = function () { openQuickSearch(); };
-      tools.appendChild(qChip);
+      if (isQuiet) {
+        var backSt = document.createElement('button');
+        backSt.type = 'button';
+        backSt.className = 'ui-chip';
+        backSt.textContent = '← Back to Studio';
+        backSt.onclick = function () { current = 'visual'; renderTabs(); };
+        tools.appendChild(backSt);
+      }
+      if (n && !isTool && !tab.plain) {
+        var modChip = document.createElement('button');
+        modChip.type = 'button';
+        modChip.className = 'ui-chip' + (onlyModified ? ' on' : '');
+        modChip.innerHTML = '<span>Modified only</span>' + (ch ? '<span class="ui-chip-n">' + ch + '</span>' : '') +
+          (onlyModified ? '<span class="ui-chip-x">×</span>' : '');
+        modChip.title = 'Show only settings changed from PS5 stock';
+        modChip.onclick = function () { onlyModified = !onlyModified; renderTabs(); };
+        tools.appendChild(modChip);
+        var qChip = document.createElement('button');
+        qChip.type = 'button';
+        qChip.className = 'ui-chip';
+        qChip.textContent = 'Quick jump (Ctrl+K)';
+        qChip.onclick = function () { openQuickSearch(); };
+        tools.appendChild(qChip);
+      }
     }
-    if (isTool) {
+    if (wsId) {
       var sub = h.querySelector('.th-sub');
-      TOOL_IDS.forEach(function (id) {
+      WORKSPACES[wsId].forEach(function (id) {
         var x = TABS.filter(function (y) { return y.id === id; })[0];
+        if (!x || x.hidden) return;
         var b = document.createElement('button');
+        b.type = 'button';
         b.textContent = x.label;
         if (id === tab.id) b.className = 'on';
-        b.onclick = function () { current = id; renderTabs(); };
+        b.onclick = function () { current = id; wsLast[wsId] = id; if (wsId === 'tools') toolLast = id; renderTabs(); };
         sub.appendChild(b);
       });
     }
@@ -992,28 +1343,31 @@
     showThemeTitle();
     var all = tabGroups(), used = {};
     var list = TABS.map(function (t) {
-      /* a section split by LAYOUT brings all its groups (g.from) */
       var gs = [];
       (t.sections || []).forEach(function (n) {
         used[n] = true;
         all.forEach(function (g) { if (g.name === n || g.from === n) gs.push(g); });
       });
-      return { id: t.id, group: t.group || '', label: t.label, desc: t.desc || '', groups: gs, plain: !t.sections, hidden: t.hidden, tool: t.tool, tools: t.tools, soon: t.soon };
+      return { id: t.id, group: t.group || '', label: t.label, desc: t.desc || '', groups: gs, plain: !t.sections,
+               hidden: t.hidden, advOnly: t.advOnly, tool: t.tool, tools: t.tools, workspace: t.workspace, subOf: t.subOf, quiet: t.quiet, soon: t.soon };
     });
-    /* a tab that is not ready: not opened, its fields not in the search */
     list.forEach(function (t) { if (t.soon) t.groups.forEach(function (g) { all = all.filter(function (x) { return x !== g; }); }); });
     if (list.some(function (t) { return t.soon && t.id === current; })) current = '';
     var rest = all.filter(function (g) { return g.fields.length && !used[g.name] && !used[g.from]; });
-    var moreAt = list.length;
-    for (var mi = 0; mi < list.length; mi++) if (list[mi].group === 'Tools') { moreAt = mi; break; }
-    if (rest.length) list.splice(moreAt, 0, { id: 'more', group: 'System', label: 'More', desc: 'Other settings', groups: rest });
-    list = list.filter(function (t) { return !t.hidden && (t.plain || t.id === 'log' || t.groups.length); });
-    if (current === 'tools') current = toolLast;
-    if (!current || !list.some(function (t) { return t.id === current && !t.tools && !t.soon; })) current = list[0].id;
-    if (TOOL_IDS.indexOf(current) >= 0) toolLast = current;
-    var adv = document.querySelector('.advsw'); /* kept: tabsEl is emptied below */
+    if (rest.length) {
+      var ex = list.filter(function (t) { return t.id === 'extras'; })[0];
+      if (ex) ex.groups = ex.groups.concat(rest);
+      else list.push({ id: 'more', group: 'More', label: 'More', desc: 'Other settings', groups: rest });
+    }
+    list = list.filter(function (t) { return !t.hidden && (ADV || !t.advOnly) && (t.plain || t.id === 'log' || t.groups.length); });
+    if (WORKSPACES[current]) current = wsLast[current] || WORKSPACES[current][0];
+    if (!ADV && WORKSPACES.syswork && WORKSPACES.syswork.indexOf(current) >= 0) current = 'visual';
+    if (!current || !list.some(function (t) { return t.id === current && !t.workspace && !t.soon; })) current = 'visual';
+    Object.keys(WORKSPACES).forEach(function (wid) {
+      if (WORKSPACES[wid].indexOf(current) >= 0) { wsLast[wid] = current; if (wid === 'tools') toolLast = current; }
+    });
+    var adv = document.querySelector('.advsw');
     tabsEl.innerHTML = '';
-    /* top of the side bar: search and Advanced */
     var top = document.createElement('div');
     top.className = 'side-top';
     var search = document.createElement('input');
@@ -1032,7 +1386,7 @@
     tabsEl.appendChild(tabList);
     var lastGroup = '';
     list.forEach(function (t) {
-      if (t.tool) return;
+      if (t.subOf) return;
       if (t.group && t.group !== lastGroup) {
         lastGroup = t.group;
         var gl = document.createElement('div');
@@ -1041,9 +1395,12 @@
         tabList.appendChild(gl);
       }
       var b = document.createElement('button');
-      var changedN = 0, n = 0;
-      t.groups.forEach(function (g) {
-        g.fields.forEach(function (f) { n++; var fb = factoryOf(f.hint); if (fb !== null && fb !== f.value) changedN++; });
+      var changedN = 0;
+      var countGroups = t.workspace
+        ? list.filter(function (x) { return x.subOf === t.id && !x.tool; }).reduce(function (acc, x) { return acc.concat(x.groups); }, [])
+        : t.groups;
+      countGroups.forEach(function (g) {
+        g.fields.forEach(function (f) { var fb = factoryOf(f.hint); if (fb !== null && fb !== f.value) changedN++; });
       });
       b.className = 'tab';
       b.setAttribute('data-tab', t.id);
@@ -1052,8 +1409,9 @@
                     (changedN ? '<span class="count" title="Customized settings">' + changedN + '</span>' : '');
       b.querySelector('b').textContent = t.label;
       b.querySelector('small').textContent = t.desc;
-      var isOn = t.tools ? TOOL_IDS.indexOf(current) >= 0 : t.id === current;
-      if (isOn && !query) b.classList.add('on');
+      var activeWs = t.workspace && WORKSPACES[t.id] && WORKSPACES[t.id].indexOf(current) >= 0;
+      var quietOnStudio = t.id === 'visual' && (current === 'row' || current === 'top' || current === 'hub');
+      if ((activeWs || quietOnStudio || t.id === current) && !query) b.classList.add('on');
       if (t.soon) {
         b.disabled = true; b.style.opacity = '0.4'; b.style.cursor = 'default';
         b.title = t.label + ': coming soon';
@@ -1061,10 +1419,9 @@
         tabList.appendChild(b);
         return;
       }
-      b.onclick = function () { current = t.tools ? toolLast : t.id; query = ''; renderTabs(); };
+      b.onclick = function () { current = t.workspace ? (wsLast[t.id] || WORKSPACES[t.id][0]) : t.id; query = ''; renderTabs(); };
       tabList.appendChild(b);
     });
-    /* phone strip: the tab in use stays in sight */
     var onTab = tabList.querySelector('button.tab.on');
     if (onTab && tabList.scrollWidth > tabList.clientWidth) tabList.scrollLeft = Math.max(0, onTab.offsetLeft - 40);
     foldCount();
@@ -1073,7 +1430,6 @@
     tabHead(tab, list);
     view.classList.toggle('wide', tab.id === 'visual');
     if (tab.id === 'visual') showVisual();
-    else if (tab.id === 'code') showCode();
     else if (tab.id === 'log') showLog(tab.groups);
     else if (tab.id === 'about') showAbout();
     else if (tab.id === 'folders') showFolders(tab.groups);

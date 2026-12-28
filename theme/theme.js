@@ -1136,7 +1136,7 @@
   }
   /* a folder icon name: the theme's mosaics are in the cache, the user's in folders */
   function folderIconPath(n) {
-    return n.charAt(0) === '/' ? n : folioPath(/^zt_folder_/.test(n) ? 'cache/mosaics' : 'folders', n);
+    return n.charAt(0) === '/' ? n : folioPath(/^(folio|zt)_folder_/.test(n) ? 'cache/mosaics' : 'folders', n);
   }
 
   /* ---- vertical tiles (tileRatio, tileVertical = 2:3) ----
@@ -2525,7 +2525,7 @@
   /* a folder's mosaic in the focused shape (made by Folio when asked) */
   function folderFocusPicture(id) {
     var f = folderList()[parseInt(id.slice(FOLDER.length), 10)];
-    if (!f || (f.icon && f.icon !== 'auto' && !/^zt_folder_/.test(f.icon))) return null;
+    if (!f || (f.icon && f.icon !== 'auto' && !/^(folio|zt)_folder_/.test(f.icon))) return null;
     var mo = mosaicFor(f.ids, f.color || THEME.foldersColor || '#24345a', f.alpha, focusFormat());
     T.mosaicAsked = T.mosaicAsked || {};
     T.shapeMosaicAt = T.shapeMosaicAt || {};
@@ -2724,7 +2724,7 @@
      square icon smaller in the middle (its own dark square showed); now
      Folio makes a copy of the icon of the tile's shape, the square in
      the middle and its plain top / bottom rows repeated
-     (THEME-TALLICON, cache/icons/zt_sys_<id>_r<ratio>.png, made before the
+     (THEME-TALLICON, cache/icons/folio_sys_<id>_r<ratio>.png, made before the
      console call returns) */
   /* also the Store (NPXS40047) and the Media Gallery (NPXS40075), same kind of icon */
   var SYSTEM_TILE = /NPXS40(071|139|056|047|075)/;
@@ -2748,7 +2748,7 @@
     var id = m ? m[1] || m[2] : 'NPXS00000';
     if (/^\/system_ex\/rnps\/apps\/NPXS40016\/appdb\/NPXS40056\//.test(src)) id = 'NPXS40056';
     if (/\/appdb\/NPXS40139\//.test(src)) id = 'NPXS40139';
-    var name = 'zt_sys_' + id + '_r' + ratio + '.png';
+    var name = 'folio_sys_' + id + '_r' + ratio + '.png';
     if (!tallAsked[name]) {
       tallAsked[name] = true;
       try { console.log('THEME-TALLICON ' + src + '|' + name + '|' + ratio); } catch (e) {}
@@ -4697,7 +4697,7 @@
      makes it before the console call returns), whatever name the folders
      field has. also for the row tile (it kept the stored name) */
   function folderMosaic(f) {
-    if (f.icon !== 'auto' && !/^zt_folder_/.test(f.icon)) return;
+    if (f.icon !== 'auto' && !/^(folio|zt)_folder_/.test(f.icon)) return;
     var mo = mosaicFor(f.ids, f.color || THEME.foldersColor || '#24345a', f.alpha);
     T.mosaicAsked = T.mosaicAsked || {};
     if (!T.mosaicAsked[mo.name]) {
@@ -4795,7 +4795,7 @@
       return /\.png$/i.test(file) ? id + '@' + file : id;
     });
     var col = f.color || THEME.foldersColor || '#24345a';
-    var name = 'zt_fbg_' + foldHash('v147' + style + col + ids.join(',')) + '.png';
+    var name = 'folio_fbg_' + foldHash('v147' + style + col + ids.join(',')) + '.png';
     T.fbgFirst = T.fbgFirst || {};
     T.fbgFirst[gid] = name;
     T.fbgAsked = T.fbgAsked || {};
@@ -5266,20 +5266,20 @@
      caption textBySpaceId[id], and each space's row its own
      AppBrowseItemAccessor query made with the space id. Ours ask for the
      Games space with every title (condSwap) and the answer is filtered here
-     instead of in the database: zt_recent (played, newest first), zt_fav
-     (THEME.favorites, in that order, also Media apps), zt_never (never
+     instead of in the database: folio_recent (played, newest first), folio_fav
+     (THEME.favorites, in that order, also Media apps), folio_never (never
      played). no Game Library tile (leaving it from our tab went wrong);
      only an empty row keeps it, so it is never empty. */
   function extraTabs() {
     var out = [];
     if (APP !== 'home') return out;
-    if (THEME.tabRecentOn) out.push({ id: 'zt_recent', name: tx('tabRecent') });
+    if (THEME.tabRecentOn) out.push({ id: 'folio_recent', name: tx('tabRecent') });
     /* older Homes (4.03): an empty Favourites tab left only the hidden Game
        Library tile in the row and the keys never came back (L1/R1 dead
        until a reload), so there the tab shows once it has a game */
     if (THEME.tabFavOn && !(T.haul && !favList().length))
-      out.push({ id: 'zt_fav', name: tx('tabFav') });
-    if (THEME.tabNeverOn) out.push({ id: 'zt_never', name: tx('tabNever') });
+      out.push({ id: 'folio_fav', name: tx('tabFav') });
+    if (THEME.tabNeverOn) out.push({ id: 'folio_never', name: tx('tabNever') });
     return out;
   }
   /* Older Homes (4.03): every tab's list comes from one call,
@@ -5342,9 +5342,10 @@
     }
   }
   function extraTab(id) {
-    if (typeof id !== 'string' || id.indexOf('zt_') !== 0) return null;
+    if (typeof id !== 'string' || (id.indexOf('folio_') !== 0 && id.indexOf('zt_') !== 0)) return null;
+    var norm = id.indexOf('zt_') === 0 ? 'folio_' + id.slice(3) : id;
     var all = extraTabs();
-    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    for (var i = 0; i < all.length; i++) if (all[i].id === norm) return all[i];
     return null;
   }
   function isExtraSpace(v) { return !!extraTab(v); }
@@ -5461,8 +5462,8 @@
     var top = 126 + (THEME.rowOffsetY || 0) + (THEME.focusY || 0);
     var px = fontSize(32) || 32, px2 = fontSize(24) || 24;
     var color = THEME.tileNameColor || '#ffffff';
-    var tab = T.tabSel;
-    var line2 = tx(tab === 'zt_recent' ? 'emptyRecent' : tab === 'zt_never' ? 'emptyNever' : 'emptyFav');
+    var tab = String(T.tabSel || '').replace(/^zt_/, 'folio_');
+    var line2 = tx(tab === 'folio_recent' ? 'emptyRecent' : tab === 'folio_never' ? 'emptyNever' : 'emptyFav');
     /* an empty open box (Assets/particles/ui_empty_box.png, white, tinted) */
     var box = Math.round(Math.min(h * 0.55, 112));
     if (!T.done['empty tab message']) done('empty tab message (' + tab + ')');
@@ -5485,7 +5486,8 @@
       if (r.titleId === 'NPXS40071') { lib = r; return; }
       if (!/^NPXS/.test(r.titleId)) games.push(r);
     });
-    if (tab === 'zt_fav') {
+    var tabNorm = String(tab || '').replace(/^zt_/, 'folio_');
+    if (tabNorm === 'folio_fav') {
       var by = {};
       /* Media apps from the query of every title (their own space) */
       var media = T.allRecords && T.allRecords.media || [];
@@ -5516,7 +5518,7 @@
              (games[0] ? ' (keys ' + Object.keys(games[0]).join(',').slice(0, 160) +
                          (c0 && typeof c0 === 'object' ? '; conceptInfo ' + Object.keys(c0).join(',').slice(0, 160) : '') + ')' : ''));
       }
-      if (tab === 'zt_never') {
+      if (tabNorm === 'folio_never') {
         out = games.filter(function (r) { return !when(r); });
       } else {
         out = games.filter(function (r) { return when(r) > 0; });
@@ -5670,9 +5672,9 @@
     if (!T.done['tabs aligned']) done('tabs aligned ' + THEME.tabsAlign);
   }
   /* Favourites first: only the bar draws it on the left of Games. The
-     Home's spaceIds keeps Games first (with zt_fav first, O no longer got
+     Home's spaceIds keeps Games first (with folio_fav first, O no longer got
      out of the Game/App Library); T.spaceOrder is the order on screen */
-  /* the space id of a child of the tabs layer ('game', 'media', 'zt_fav'...) */
+  /* the space id of a child of the tabs layer ('game', 'media', 'folio_fav'...) */
   function tabIdOf(k) {
     if (!k || !k.props) return '';
     if (typeof k.props.name === 'string' && k.props.name.indexOf('space-switcher-') === 0) return k.props.name.slice(15);
@@ -5706,7 +5708,7 @@
     var fi = -1, gi = -1;
     for (var i = 0; i < flat.length; i++) {
       var id = idOf(flat[i]);
-      if (id === 'zt_fav' || /zt_fav$/.test(id)) fi = i;
+      if (id === 'folio_fav' || /folio_fav$/.test(id) || id === 'zt_fav' || /zt_fav$/.test(id)) fi = i;
       else if (id === 'game' || /(^|-)game$/.test(id)) gi = i;
     }
     if (fi < 0 || gi < 0 || fi < gi) return;
@@ -5717,9 +5719,9 @@
   }
   function spaceOrder() {
     var ids = Array.isArray(T.spaceIds) ? T.spaceIds.slice() : ['game', 'media'];
-    if (THEME.tabFavOn && THEME.tabFavFirst !== false && ids.indexOf('zt_fav') > ids.indexOf('game') && ids.indexOf('game') >= 0) {
-      ids.splice(ids.indexOf('zt_fav'), 1);
-      ids.splice(ids.indexOf('game'), 0, 'zt_fav');
+    if (THEME.tabFavOn && THEME.tabFavFirst !== false && ids.indexOf('folio_fav') > ids.indexOf('game') && ids.indexOf('game') >= 0) {
+      ids.splice(ids.indexOf('folio_fav'), 1);
+      ids.splice(ids.indexOf('game'), 0, 'folio_fav');
     }
     return ids;
   }
@@ -5942,8 +5944,8 @@
      each time ("refresh" 2-3 times) and L1/R1 started from the wrong tab
      ("blocked" until pressed again). The tab change animation, the worm and
      L1/R1 follow this one only. */
-  /* a tab change (native tabs: tabSeen; the extra tabs zt_recent / zt_fav
-     / zt_never: the L1/R1 move): one "A tab" line + the health count */
+  /* a tab change (native tabs: tabSeen; the extra tabs folio_recent / folio_fav
+     / folio_never: the L1/R1 move): one "A tab" line + the health count */
   function tabAction(from, to) {
     T.tabChanges = (T.tabChanges || 0) + 1;
     log('tab ' + from + ' -> ' + to, 'A');
@@ -6043,9 +6045,11 @@
      so the pill, the worm and the focus frame follow it. Colour = the tab
      colour (tabsColor; the selected one tabsPillTextColor with the pill),
      the tabs not selected at tabsInactiveOpacity, like the names */
-  var TAB_ICON_KEY = { game: 'tabsGameIcon', media: 'tabsMediaIcon', zt_recent: 'tabsRecentIcon',
-                       zt_fav: 'tabsFavIcon', zt_never: 'tabsNeverIcon' };
-  var TAB_ICON_STOCK = { game: 'game', media: 'music_and_video', zt_recent: 'history', zt_fav: 'favorite', zt_never: 'new' };
+  var TAB_ICON_KEY = { game: 'tabsGameIcon', media: 'tabsMediaIcon', folio_recent: 'tabsRecentIcon',
+                       folio_fav: 'tabsFavIcon', folio_never: 'tabsNeverIcon',
+                       zt_recent: 'tabsRecentIcon', zt_fav: 'tabsFavIcon', zt_never: 'tabsNeverIcon' };
+  var TAB_ICON_STOCK = { game: 'game', media: 'music_and_video', folio_recent: 'history', folio_fav: 'favorite', folio_never: 'new',
+                         zt_recent: 'history', zt_fav: 'favorite', zt_never: 'new' };
   function tabIcons(props) {
     var React = T.React, rn = T.rn;
     if (!THEME.tabsIconsOn || !React || !rn || typeof props.name !== 'string' ||
@@ -7540,7 +7544,7 @@
     if (props.style !== T.tileImage && props.style !== T.tileImage2) return;
     var uri = String(props.source.uri || '');
     if (focusShapeUsed() && shapeUriFor(uri)) return;
-    if (!/\/Folio\/(Assets\/)?(cache\/mosaics|folders)\/|\/Folio\/(Assets\/)?backgrounds\/zt_(folder|up)_/.test(uri)) return;
+    if (!/\/Folio\/(Assets\/)?(cache\/mosaics|folders)\/|\/Folio\/(Assets\/)?backgrounds\/(folio|zt)_(folder|up)_/.test(uri)) return;
     var W = THEME.tileSize;
     props.style = [props.style, { height: W, resizeMode: 'cover' }];
     if (squareLogs++ < 2) log('folder square: ' + uri.split('/').pop() + ' ' + W + 'x' + W);
@@ -7619,7 +7623,7 @@
     });
     /* games with their own picture give another mosaic */
     var own = icons.filter(function (ic) { return ic.indexOf(CUSTOM_DIR) === 0; }).join(',');
-    var name = 'zt_folder_' + foldHash(ids.slice(0, take).join(',') + col + al + (more ? more + 'b' : '') + shape + stack +
+    var name = 'folio_folder_' + foldHash(ids.slice(0, take).join(',') + col + al + (more ? more + 'b' : '') + shape + stack +
                                        (own ? 'c' + own : '')) + '.png';
     return { name: name, msg: [name, col, al].concat(icons, more ? [more] : [], shape ? [shape] : [],
                                                      stack ? [stack] : []).join('|') };
@@ -7632,7 +7636,7 @@
     kept.forEach(function (p) {
       var h = p.head.split('|');
       var icon = (h[1] || '').trim();
-      if (icon && icon !== 'auto' && !/^zt_folder_/.test(icon)) return;
+      if (icon && icon !== 'auto' && !/^(folio|zt)_folder_/.test(icon)) return;
       var col = /^#[0-9a-f]{6}$/i.test((h[4] || '').trim()) ? h[4].trim() : THEME.foldersColor || '#24345a';
       var mo = mosaicFor(p.ids, col, parseFloat(h[5]));
       while (h.length < 2) h.push('');
@@ -12756,7 +12760,7 @@
       /* a picture that does not exist, no fallback: the PS5 keeps its own
          background with the light at the top (as an app without art
          before its fallback picture arrives) */
-      copy.uri = '/user/data/Folio/Assets/particles/zt_no_background.dds';
+      copy.uri = '/user/data/Folio/Assets/particles/folio_no_background.dds';
       delete copy.fallbackUri;
     }
     if (mode !== 3 && !copy.basemat) copy.basemat = 'EllipseNarrow';
@@ -12999,7 +13003,7 @@
       /* a request that already is a game's own background (the record of
          a game without pic0, ownBgRecords) stays as it is */
       if (!wallpaperSet() && img && typeof img === 'object' && /\/custombg\//.test(String(img.uri || '')) &&
-          !/\/zt_fbg_/.test(mine))
+          !/\/(folio|zt)_fbg_/.test(mine))
         mine = '';
       if (mine) {
         var copy = {};
@@ -13007,7 +13011,7 @@
         else for (var lk in (T.lastBgImg || {})) copy[lk] = T.lastBgImg[lk];
         if (!copy.type) copy.type = 'Fade';
         copy.uri = mine;
-        if (/\/zt_fbg_/.test(mine)) {
+        if (/\/(folio|zt)_fbg_/.test(mine)) {
           if (T.folderSel) (T.folderBgOf = T.folderBgOf || {})[T.folderSel] = mine;
           if (!T.done['folder background']) done('folder background ' + mine);
         }
@@ -13275,8 +13279,8 @@
       try {
         var mos =Object.keys(T.mosaicAsked || {}), fbg = Object.keys(T.fbgAsked || {});
         for (var g in (T.fbgFirst || {})) if (fbg.indexOf(T.fbgFirst[g]) < 0) fbg.push(T.fbgFirst[g]);
-        folderList().forEach(function (f) { if (/^zt_folder_/.test(f.icon) && mos.indexOf(f.icon) < 0) mos.push(f.icon); });
-        if (/^zt_folder_/.test(String(THEME.foldersIcon || ''))) mos.push(String(THEME.foldersIcon));
+        folderList().forEach(function (f) { if (/^(folio|zt)_folder_/.test(f.icon) && mos.indexOf(f.icon) < 0) mos.push(f.icon); });
+        if (/^(folio|zt)_folder_/.test(String(THEME.foldersIcon || ''))) mos.push(String(THEME.foldersIcon));
         console.log('THEME-CACHE-KEEP mosaics|' + mos.join(','));
         console.log('THEME-CACHE-KEEP folderbg|' + fbg.join(','));
         console.log('THEME-CACHE-KEEP icons|' + Object.keys(tallAsked).join(','));

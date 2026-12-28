@@ -1,5 +1,5 @@
-  /* ================= theme pack (.ztheme) =================
-     A .ztheme is a ZIP of the theme's folder, made and read by the PS5
+  /* ================= theme pack (.folio / legacy .ztheme) =================
+     A .folio (or legacy .ztheme) is a ZIP of the theme's folder, made and read by the PS5
      (folio_install.cpp): theme.json + wallpapers/ icons/ fonts/. Download =
      GET /themes/pack, Install = POST /install (older theme files are
      translated there). The lists below only count the files a theme shows
@@ -59,22 +59,22 @@
     });
     return out;
   }
-  /* Download: the PS5 makes the .ztheme of the theme in use as it is
+  /* Download: the PS5 makes the .folio of the theme in use as it is
      saved there (unapplied changes are not in it); ?check=1 first says
      what goes in (and why not, when it cannot) */
   function savePack() {
     var tn = themesInfo.active;
     if (!tn) return;
-    if (source !== loaded && !confirm('Your changes to ' + tn + ' are not applied yet: the .ztheme will have the theme as it is on the PS5. Go on?')) return;
-    status('making ' + tn + '.ztheme…');
+    if (source !== loaded && !confirm('Your changes to ' + tn + ' are not applied yet: the .folio will have the theme as it is on the PS5. Go on?')) return;
+    status('making ' + tn + '.folio…');
     request('GET', '/themes/pack?check=1&name=' + enc(tn)).then(function (t) {
       var p = JSON.parse(t), a = document.createElement('a');
       a.href = '/themes/pack?name=' + enc(tn);
-      a.download = tn + '.ztheme';
+      a.download = tn + '.folio';
       document.body.appendChild(a);
       a.click();
       a.remove();
-      status(tn + '.ztheme: ' + p.files + ' file' + (p.files === 1 ? '' : 's') + ', ' + themeBytes(p.size) + ' (in the browser\'s downloads)' +
+      status(tn + '.folio: ' + p.files + ' file' + (p.files === 1 ? '' : 's') + ', ' + themeBytes(p.size) + ' (in the browser\'s downloads)' +
              (p.missing ? '; ' + p.missing + ' file' + (p.missing > 1 ? 's' : '') + ' the theme names are not on the PS5' : ''),
              p.missing ? 'err' : 'ok');
     }).catch(fail);

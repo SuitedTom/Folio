@@ -19,12 +19,20 @@
   }
   /* undo (Ctrl+Z): changes less than 0.7 s apart count as one */
   var history = [], lastPush = 0;
-  function setField(key, value) {
+  function syncUndoBtn() {
+    var b = document.getElementById('btnUndo');
+    if (!b) return;
+    b.disabled = !history.length;
+    b.title = history.length
+      ? 'Undo last change (' + history.length + ' step' + (history.length === 1 ? '' : 's') + ', Ctrl+Z)'
+      : 'Nothing to undo yet';
+  }
+  function setField(key, value, noKeep) {
     var b = block(source);
     if (!b) return;
-    var keep = BAR_BTN_KEYS.test(key) ? barBtnSpans() : null;
+    var keep = !noKeep && BAR_BTN_KEYS.test(key) ? barBtnSpans() : null;
     var now = Date.now();
-    if (now - lastPush > 700) { history.push(source); if (history.length > 100) history.shift(); }
+    if (now - lastPush > 700) { history.push(source); if (history.length > 100) history.shift(); syncUndoBtn(); }
     lastPush = now;
     var body = source.slice(b.from, b.to).split('\n').map(function (line) {
       var m = LINE.exec(line);

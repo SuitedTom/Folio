@@ -80,7 +80,7 @@
   canvas.sg-prev { display: block; height: auto; }
   .fold-game .x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%;
                   font-size: 12px; line-height: 18px; display: none; }
-  .fold-game:hover .x { display: block; }
+  @media (hover: hover) and (pointer: fine) { .fold-game:hover .x { display: block; } }
   .fold-card { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; margin-bottom: 10px; }
   .fold-card.over { border-color: var(--accent); }
   .fold-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
@@ -95,12 +95,13 @@
   .fold-game .noimg { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 10px; }
   .fold-search { flex: 1; min-width: 160px; max-width: 320px; background: var(--panel); color: var(--text);
                  border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+  .fold-search:focus, .fold-search:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-ring); }
   .fold-pager { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
   .fold-pager button { padding: 4px 10px; }
   .fold-game .mv { position: absolute; top: 28px; width: 20px; height: 22px; padding: 0; border-radius: 6px;
                    font-size: 11px; line-height: 20px; display: none; }
   .fold-game .mv.l { left: -8px; } .fold-game .mv.r { right: -8px; }
-  .fold-game:hover .mv { display: block; }
+  @media (hover: hover) and (pointer: fine) { .fold-game:hover .mv { display: block; } }
   .vname { width: 200px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
            border-radius: 8px; padding: 7px 10px; font: inherit; font-weight: 600; }
   .vname::placeholder { color: var(--dim); font-weight: 400; }

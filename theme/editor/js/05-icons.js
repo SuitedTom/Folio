@@ -173,6 +173,8 @@
   function showSections(list, filter) {
     view.innerHTML = '';
     var q = (filter || '').trim().toLowerCase(), shown = 0;
+    var simpleMode = !ADV && !q && !onlyModified;
+    var simpleExtra = [];
     list.forEach(function (g) {
       var secTitle = SECTION_EN[g.name] || g.name;
       var fields = g.fields.filter(function (f) {
@@ -182,13 +184,24 @@
         return !q || fieldMatchesQuery(f, q, secTitle, '');
       });
       if (!fields.length) return;
+      if (simpleMode && g.name !== 'top icons' && g.name !== 'boxes' && g.name !== 'decorations') {
+        var keep = [], extra = [];
+        fields.forEach(function (f) {
+          if (f.head) return;
+          if (SIMPLE_KEYS[f.key]) keep.push(f);
+          else extra.push(f);
+        });
+        if (extra.length) simpleExtra.push({ title: secTitle, cls: g.cls || '', fields: extra });
+        if (!keep.length) return;
+        fields = keep;
+      }
       var sec = document.createElement('section');
       sec.className = 'section rows' + (g.cls ? ' ' + g.cls : '');
       sec.innerHTML = '<h2></h2>';
       sec.querySelector('h2').textContent = secTitle;
       /* 'hideall' group: a custom switch in the title turns every switch of the
          group on or off (on when all are on) */
-      if (/\bhideall\b/.test(g.cls || '') && !q && !onlyModified) {
+      if (/\bhideall\b/.test(g.cls || '') && !q && !onlyModified && !simpleMode) {
         var bools = fields.filter(function (f) { return f.value === 'true' || f.value === 'false'; });
         var allSw = uiToggle({
           className: 'allsw',
@@ -260,6 +273,31 @@
       }
       view.appendChild(sec);
     });
+    if (simpleExtra.length) {
+      var extraCount = simpleExtra.reduce(function (s, g) { return s + g.fields.length; }, 0);
+      var modExtra = simpleExtra.reduce(function (s, g) { return s + g.fields.filter(isFieldModified).length; }, 0);
+      var fold = document.createElement('details');
+      fold.className = 'simple-fold';
+      var sum = document.createElement('summary');
+      sum.innerHTML = '<span>More options</span><span class="st-ft-n">' + extraCount +
+        (modExtra ? ' · ' + modExtra + ' changed' : '') + '</span>';
+      fold.appendChild(sum);
+      var fbody = document.createElement('div');
+      fbody.className = 'simple-fold-body';
+      simpleExtra.forEach(function (g) {
+        var sec = document.createElement('section');
+        sec.className = 'section rows' + (g.cls ? ' ' + g.cls : '');
+        sec.innerHTML = '<h2></h2>';
+        sec.querySelector('h2').textContent = g.title;
+        var grid = document.createElement('div');
+        grid.className = 'grid';
+        g.fields.forEach(function (f) { grid.appendChild(card(f)); shown++; });
+        sec.appendChild(grid);
+        fbody.appendChild(sec);
+      });
+      fold.appendChild(fbody);
+      view.appendChild(fold);
+    }
     if (!shown) {
       var emp = document.createElement('div');
       emp.className = 'empty';

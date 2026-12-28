@@ -22,20 +22,24 @@
     <span class="ui-kbtn-txt">Search…</span>
     <span class="kbd">Ctrl K</span>
   </button>
-  <label class="ui-toggle advsw" title="Show all advanced settings"><span class="advtxt">Advanced</span><input type="checkbox" id="advSwitch" role="switch"><span class="ui-toggle-track"></span></label>
+  <label class="ui-toggle advsw" title="Show every setting (off = Simple mode with essentials only)"><span class="advtxt">All options</span><input type="checkbox" id="advSwitch" role="switch"><span class="ui-toggle-track"></span></label>
   <div id="themesWrap">
     <button id="btnThemes" title="Switch, create, rename or delete themes">Theme: <b id="themeNow">…</b> ▾</button>
     <div id="themesPanel"></div>
   </div>
-  <label class="btn" for="file" title="Install a .ztheme pack">Install</label>
-  <input type="file" id="file" accept=".ztheme,.zip,.js,text/javascript,text/plain">
+  <label class="btn" for="file" title="Install a .folio or .ztheme pack">Install</label>
+  <input type="file" id="file" accept=".folio,.ztheme,.zip,.js,text/javascript,text/plain">
   <!-- "Letra…" cancelado (Folio 11) -->
   <input type="file" id="fontfile" accept=".otf,.ttf,.ttc">
   <input type="file" id="ps5bgfile" accept=".png,.jpg,.jpeg,.mp4">
-  <button id="btnDownload" title="Save the active theme as a .ztheme pack">Download</button>
+  <button id="btnDownload" title="Save the active theme as a .folio pack">Download</button>
   <button id="btnFactory" title="Put every field back to the PS5 stock value and apply">Reset all</button>
   <div id="moreWrap"><button id="btnMore" title="More actions" aria-label="More actions">⋯</button>
-    <div id="moreMenu"><button data-do="install">Install theme…</button><button data-do="download">Download .ztheme</button><button data-do="reset" class="danger">Reset all to stock</button></div></div>
+    <div id="moreMenu"><button data-do="install">Install theme…</button><button data-do="download">Download .folio</button><button data-do="reset" class="danger">Reset all to stock</button></div></div>
+  <button type="button" id="btnUndo" title="Undo last change (Ctrl+Z)" aria-label="Undo last change" disabled>
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3 9l4 4"/><path d="M3 9h9a5 5 0 0 1 0 10h-2"/></svg>
+    <span class="undo-txt">Undo</span>
+  </button>
   <button id="btnApply" class="primary" title="Save on the console and reload Home (Ctrl+S)">Apply</button>
   <span id="reloadCount" hidden title="Home reloads in this ShellUI since it started" style="align-self:center;font-size:12px;opacity:.75;white-space:nowrap"></span>
 </header>

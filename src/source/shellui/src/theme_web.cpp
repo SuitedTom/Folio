@@ -222,7 +222,7 @@ void *asset_client(void *arg) {
   return nullptr;
 }
 
-/* GET /themes/pack: the .ztheme made while it is sent (see there) */
+/* GET /themes/pack: the .folio made while it is sent (see there) */
 struct PackJob {
   int fd;
   FolioPack pack;
@@ -232,7 +232,7 @@ void pack_send(int fd, const FolioPack &pack) {
   const int n = snprintf(head, sizeof(head),
                          "HTTP/1.0 200 OK\r\n"
                          "Content-Type: application/zip\r\n"
-                         "Content-Disposition: attachment; filename=\"%s.ztheme\"\r\n"
+                         "Content-Disposition: attachment; filename=\"%s.folio\"\r\n"
                          "Content-Length: %llu\r\n"
                          "X-FOLIO-Missing: %d\r\n"
                          "Cache-Control: no-store\r\n"
@@ -243,7 +243,7 @@ void pack_send(int fd, const FolioPack &pack) {
   const bool ok = folio_theme_pack_write(pack, [fd](const char *p, size_t size) {
     return !g_web_quit && send_all(fd, p, size);
   });
-  folio_logl(ok ? 'A' : 'W', "web: Download %s.ztheme (%zu files, %llu bytes) %s", pack.theme.c_str(),
+  folio_logl(ok ? 'A' : 'W', "web: Download %s.folio (%zu files, %llu bytes) %s", pack.theme.c_str(),
           pack.files.size(), (unsigned long long)pack.size, ok ? "sent" : "cut off");
 }
 void *pack_client(void *arg) {
@@ -405,7 +405,7 @@ void handle(int fd) {
     }
     std::string theme;
     /* &replace=<theme>: that theme is replaced (else a name already there gets -2) */
-    const std::string err = folio_install_file(temp, fname.empty() ? std::string("theme.ztheme") : fname, &theme,
+    const std::string err = folio_install_file(temp, fname.empty() ? std::string("theme.folio") : fname, &theme,
                                             query_value(query, "replace"));
     unlink(temp.c_str());
     if (!err.empty()) {
@@ -421,7 +421,7 @@ void handle(int fd) {
      few hundred MB): written to the file while it arrives, never whole in
      memory. POST /customtile?name=x.png -> <dir>/customtile/ (folder
      icons uploaded in the editor; later the SteamGridDB covers) */
-  /* POST /background?kind=wallpapers|icons|folders&name= (zt_folder_*
+  /* POST /background?kind=wallpapers|icons|folders&name= (folio_folder_* / legacy zt_folder_*
      from the editor -> cache/mosaics) */
   if (method == "POST" && (path == "/font" || path == "/background" || path == "/customtile" || path == "/custombg")) {
     const std::string kind = query_value(query, "kind");
@@ -430,7 +430,7 @@ void handle(int fd) {
                     : kind == "icons" ? "icons" : kind == "folders" ? "folders"
                     : kind == "avatars" ? "avatars" : "wallpapers";
     std::string name = query_value(query, "name");
-    if (path == "/background" && name.rfind("zt_folder_", 0) == 0)
+    if (path == "/background" && (name.rfind("folio_folder_", 0) == 0 || name.rfind("zt_folder_", 0) == 0))
       sub = "cache/mosaics";
     bool ok_name = !name.empty() && name.size() < 80 && name[0] != '.';
     for (char c : name)

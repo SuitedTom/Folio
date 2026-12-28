@@ -762,7 +762,7 @@ void record_install(const Found &f, const std::string &theme) {
 }
 
 /* any: the Install/ filter (every file but .x, .failed, .part, .tmp);
-   else only .ztheme / .zip (a USB stick has other files) */
+   else only .folio / .ztheme / .zip (a USB stick has other files) */
 void scan_dir(const std::string &dir, const char *from, int kind, std::vector<Found> &out) {
   DIR *d = opendir(dir.c_str());
   if (!d)
@@ -772,9 +772,9 @@ void scan_dir(const std::string &dir, const char *from, int kind, std::vector<Fo
     const std::string f = e->d_name;
     if (f.empty() || f[0] == '.' || ends_with(f, ".failed") || ends_with(f, ".part") || ends_with(f, ".tmp"))
       continue;
-    if (kind == 1 && !ends_nocase(f, ".ztheme") && !ends_nocase(f, ".zip"))
+    if (kind == 1 && !ends_nocase(f, ".folio") && !ends_nocase(f, ".ztheme") && !ends_nocase(f, ".zip"))
       continue;
-    if (kind == 2 && !ends_nocase(f, ".ztheme"))
+    if (kind == 2 && !ends_nocase(f, ".folio") && !ends_nocase(f, ".ztheme"))
       continue;
     struct stat st = {};
     if (stat((dir + "/" + f).c_str(), &st) == 0 && S_ISREG(st.st_mode))
@@ -843,7 +843,7 @@ std::vector<Found> found_files() {
       break; /* the same drives seen as /usbN: not twice */
     const std::string usb = usb_root(i);
     /* Folio/ (also Folio/Themes/ and Themes/, like the console
-       layout): .ztheme and .zip; the stick's root: .ztheme only */
+       layout): .folio, legacy .ztheme and .zip; the stick's root: .folio / .ztheme only */
     scan_dir(usb + "/Folio", "usb", 1, out);
     scan_dir(usb + "/Folio/Themes", "usb", 1, out);
     scan_dir(usb + "/Themes", "usb", 1, out);
@@ -1190,7 +1190,7 @@ std::string folio_theme_pack_plan(const std::string &name, FolioPack *pack) {
   }
   out += "  };\n";
   if (pack->files.size() > kMaxAssets)
-    return "too many files for one .ztheme (" + std::to_string(pack->files.size()) + ", at most " +
+    return "too many files for one .folio (" + std::to_string(pack->files.size()) + ", at most " +
            std::to_string(kMaxAssets) + ")";
   pack->theme = name;
   pack->json = folio_theme_json_make(out, folio_theme_info(name));
@@ -1200,7 +1200,7 @@ std::string folio_theme_pack_plan(const std::string &name, FolioPack *pack) {
   for (const FolioPackFile &f : pack->files)
     entry(f.rel, f.size);
   if (size >= 0xFFFFFFFFull)
-    return "the theme's files are too big for one .ztheme (4 GB at most)";
+    return "the theme's files are too big for one .folio (4 GB at most)";
   pack->size = size;
   return "";
 }

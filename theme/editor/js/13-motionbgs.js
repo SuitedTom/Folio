@@ -341,7 +341,7 @@
       ff.onchange = function () {
         var file = ff.files && ff.files[0];
         if (!file) return;
-        var nm = 'zt_up_' + foldHash(file.name + file.size) + '.png';
+        var nm = 'folio_up_' + foldHash(file.name + file.size) + '.png';
         status('sending ' + file.name + '…');
         /* the folder's own picture goes to /data/Folio/folders */
         upPost('/background?kind=folders&name=' + encodeURIComponent(nm), file)
@@ -355,7 +355,7 @@
       name.value = f.name;
       name.onclick = function (ev) { ev.stopPropagation(); };
       name.onchange = function () { var l = foldParse(foldValue()); l[i].name = name.value; foldSave(l); };
-      var own = foldBgs.filter(function (n) { return !/^zt_folder_/.test(n); });
+      var own = foldBgs.filter(function (n) { return !/^(folio|zt)_folder_/.test(n); });
       var fOpts = ['auto', ''].concat(own).map(function (n) {
         return [n, n === 'auto' ? 'Icon: mosaic' : n || 'Icon: first game'];
       });

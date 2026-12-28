@@ -3,7 +3,8 @@
   .iconstrip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   .iconbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 12px 6px 10px;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); color: var(--text); cursor: pointer; font: inherit; }
-  .iconbtn:hover, .iconbtn:focus-visible { border-color: var(--accent); outline: none; }
+  .iconbtn:focus-visible { border-color: var(--accent); outline: none; }
+  @media (hover: hover) and (pointer: fine) { .iconbtn:hover { border-color: var(--accent); } }
   .iconbtn.off .ib-pic { opacity: .35; }
   .ib-pic { display: grid; place-items: center; width: 40px; height: 40px; }
   .ib-pic svg, .ib-pic img { width: 34px; height: 34px; object-fit: contain; }
@@ -23,7 +24,7 @@
   .grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
   .card { background: linear-gradient(180deg, var(--panel), var(--bg2)); border: 1px solid var(--line); border-radius: var(--r);
           padding: 10px 12px 11px; transition: border-color .12s; min-width: 0; }
-  .card:hover { border-color: var(--line2); }
+  @media (hover: hover) and (pointer: fine) { .card:hover { border-color: var(--line2); } }
   .card.changed { border-color: rgba(242, 207, 58, .35); }
   .card .head { display: flex; gap: 8px; align-items: center; min-height: 22px; }
   .card .key { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -31,7 +32,7 @@
   .card .reset { padding: 0 6px; font-size: 12px; border-radius: 6px; color: var(--accent); background: none;
                  border-color: transparent; visibility: hidden; }
   .card.changed .reset { visibility: visible; }
-  .card .reset:hover { border-color: var(--accent); background: none; }
+  @media (hover: hover) and (pointer: fine) { .card .reset:hover { border-color: var(--accent); background: none; } }
   .card .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
   .card .fab { color: var(--dim); white-space: nowrap; }
   /* the tabs (showSections): each group a panel, each field one line with
@@ -43,8 +44,8 @@
   .section.rows h2::after { display: none; }
   .section.rows .grid { display: block; }
   .section.rows .card { display: grid; grid-template-columns: minmax(200px, 46%) minmax(0, 1fr);
-    grid-template-areas: "head ctl" "hint ctl"; align-items: start; column-gap: 24px; row-gap: 2px;
-    background: none; border: 0; border-radius: 0; padding: 13px 0; }
+    grid-template-areas: "head ctl"; align-items: center; column-gap: 24px; row-gap: 2px;
+    background: none; border: 0; border-radius: 0; padding: 11px 0; }
   .section.rows .card + .card { border-top: 1px solid rgba(255, 255, 255, .055); }
   .section.rows .card.dep-off { display: none; }
   /* hue: the slider is the colour wheel */
@@ -56,7 +57,7 @@
   .chipset { display: flex; flex-wrap: wrap; gap: 6px; }
   .chipbtn { font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 9px; border: 1px solid var(--line2);
     background: var(--ui-ctrl-bg); color: var(--muted); cursor: pointer; }
-  .chipbtn:hover { color: var(--text); border-color: rgba(255, 250, 230, .25); }
+  @media (hover: hover) and (pointer: fine) { .chipbtn:hover { color: var(--text); border-color: rgba(255, 250, 230, .25); } }
   .chipbtn.on { background: rgba(242, 207, 58, .16); border-color: var(--accent); color: var(--text); }
   .section.rows .grid h4.grouphead { margin: 16px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .8px;
     text-transform: uppercase; color: var(--accent); opacity: .88; }
@@ -65,7 +66,7 @@
   .section.rows h2 .allsw-txt { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
   .section.rows h2 .allsw { margin-left: 6px; }
   .section.rows.cols2 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
-  .section.rows.cols2 .card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head ctl" "hint ctl"; }
+  .section.rows.cols2 .card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head ctl"; }
   .section.rows.cols2 .card + .card { border-top: 0; }
   .section.rows.cols2 .card:has(input[type=range]) { grid-column: 1 / -1; grid-template-columns: minmax(190px, 42%) minmax(0, 1fr); }
   /* a second switch in the same group starts its own part */
@@ -77,13 +78,14 @@
   .section.rows .card.changed .key::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
     background: var(--accent); margin-right: 7px; vertical-align: 2px; }
   .section.rows .card .id { display: none; }
-  .section.rows .card .hint { grid-area: hint; display: block; color: var(--muted); font-size: 12px; line-height: 1.42; margin: 1px 0 0; }
+  .section.rows .card .hint { display: none; }
   .section.rows .card .hint .fab { display: none; }
   .section.rows .card .ctl { grid-area: ctl; align-self: center; margin-top: 0; min-width: 0; justify-content: flex-end; }
   .section.rows .card .depwarn, .section.rows .card .link { grid-column: 1 / -1; }
   .section.rows .card .ctl input[type=range] { flex: 1; min-width: 60px; }
   .section.rows .card .ctl input[type=number] { width: 64px; flex: none; text-align: right; background: var(--ui-ctrl-bg); border-color: var(--line); }
-  .section.rows .card .ctl input[type=number]:hover, .section.rows .card .ctl input[type=number]:focus { border-color: var(--accent); background: var(--bg); }
+  .section.rows .card .ctl input[type=number]:focus { border-color: var(--accent); background: var(--bg); }
+  @media (hover: hover) and (pointer: fine) { .section.rows .card .ctl input[type=number]:hover { border-color: var(--accent); background: var(--bg); } }
   .section.rows .card .head .advtag { font-size: 9px; padding: 1px 5px; }
   /* the Screen tab's element panel: compact, name above the control */
   .vpanel .card { background: none; border: 0; border-radius: 0; padding: 8px 0; }
@@ -118,7 +120,8 @@
   .icogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
   .icocell { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 7px; background: var(--panel);
     border: 1px solid var(--line); border-radius: 10px; color: var(--muted); cursor: pointer; font: inherit; min-width: 0; }
-  .icocell:hover, .icocell:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
+  .icocell:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
+  @media (hover: hover) and (pointer: fine) { .icocell:hover { border-color: var(--accent); color: var(--text); } }
   .icocell img { width: 40px; height: 40px; object-fit: contain; }
   .icocell span { font-size: 10.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .colour .swatch { position: relative; width: 44px; height: 28px; border-radius: 8px; border: 1px solid var(--line2); cursor: pointer; overflow: hidden;
@@ -138,7 +141,7 @@
   .card .advtag { font-size: 10px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; padding: 1px 6px; border-radius: 6px;
     color: var(--warn); background: rgba(251, 191, 36, .14); white-space: nowrap; }
   .advsw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
-  .advsw:hover { color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { .advsw:hover { color: var(--text); } }
   .advsw .ui-toggle-track { width: 34px; height: 19px; }
   .advsw .ui-toggle-track::after { width: 13px; height: 13px; }
   .advsw input:checked + .ui-toggle-track::after { transform: translateX(15px); }

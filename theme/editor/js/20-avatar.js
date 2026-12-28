@@ -681,14 +681,22 @@
       .then(function () { status((music ? 'music ' : video ? 'video ' : 'image ') + name + ' uploaded', 'ok'); })
       .catch(fail);
   };
+  function undoChange() {
+    if (!history.length) return;
+    source = history.pop(); lastPush = 0;
+    syncUndoBtn();
+    renderTabs();
+    status('Undone' + (history.length ? ' (' + history.length + ' left)' : ''), 'ok');
+    if (V.live) changed();
+  }
+  var undoBtn = document.getElementById('btnUndo');
+  if (undoBtn) { undoBtn.onclick = undoChange; syncUndoBtn(); }
   document.addEventListener('keydown', function (ev) {
-    if ((ev.ctrlKey || ev.metaKey) && ev.key === 's') { ev.preventDefault(); apply(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); apply(); return; }
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) && ev.target.type !== 'checkbox' && ev.target.type !== 'range';
-    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z' && !typing && history.length) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typing && history.length) {
       ev.preventDefault();
-      source = history.pop(); lastPush = 0;
-      renderTabs(); status('undone');
-      if (V.live) changed();
+      undoChange();
       return;
     }
     if (current !== 'visual' || typing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -701,13 +709,15 @@
   });
 
   var advSw = document.getElementById('advSwitch');
-  advSw.checked = ADV;
-  advSw.onchange = function () {
-    ADV = advSw.checked;
+  function setAllOptions(on) {
+    ADV = !!on;
+    if (advSw) advSw.checked = ADV;
     try { localStorage.setItem('zt.advanced', ADV ? '1' : '0'); } catch (e) {}
     renderTabs();
-    status(ADV ? 'Advanced on: every field (marked Advanced)' : 'Advanced off: main fields only', 'ok');
-  };
+    status(ADV ? 'All options on: showing every setting' : 'Simple mode: showing essentials only', 'ok');
+  }
+  advSw.checked = ADV;
+  advSw.onchange = function () { setAllOptions(advSw.checked); };
   load();
   loadSysinfo();
 })();
