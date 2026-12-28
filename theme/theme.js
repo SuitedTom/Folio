@@ -623,7 +623,10 @@
     foldersStripX: 0,           /* folder games strip: move it, + = right (0) */
     foldersStripY: 0,           /* folder games strip: move it, + = down (0) */
     foldersStripSize: 120,      /* folder games strip: size of each game (120) */
-    foldersStripGap: 16         /* folder games strip: space between games (16) */
+    foldersStripGap: 16,        /* folder games strip: space between games (16) */
+    foldersView: 'strip',       /* how an open folder shows: 'strip' (row under the folder tile) or 'screen' (full-screen PS4/Switch-style grid) ('strip') */
+    foldersGridCols: 0,         /* columns in the full-screen folder grid; 0 = auto (6 square/vertical, 4 wide) (0) */
+    foldersGridDim: 0.72        /* darkness over the highlighted game background in full-screen folder view, 0-0.95 (0.72) */
   };
   /*
    * System colour tokens (native; applied by Folio when the Home starts).
@@ -4609,9 +4612,12 @@
   /* null = the row has not said yet what is selected (after a reload) */
   T.folderSel = null;
   T.folderOpen = '';   /* foldersOpenWithX: the folder whose strip X opened */
+  function folderScreenMode() {
+    return String(THEME.foldersView || 'strip').trim() === 'screen';
+  }
   function stripShown() {
     return !!T.folderSel && !!T.folders[T.folderSel] &&
-           (!THEME.foldersOpenWithX || T.folderOpen === T.folderSel);
+           (folderScreenMode() ? T.folderOpen === T.folderSel : (!THEME.foldersOpenWithX || T.folderOpen === T.folderSel));
   }
   T.allGames = null;
   function folderList() {
@@ -6700,7 +6706,7 @@
       T.rowLayerName = props.name;
       log('folder: row layer ' + props.name);
     }
-    if (!stripShown()) return;
+    if (!stripShown() || folderScreenMode()) return;
     var g = {};
     for (var k in f) g[k] = f[k];
     if (THEME.foldersStripAbove) g.upCandidate = 'folio-folder';
@@ -6904,6 +6910,55 @@
     log('folder launch ' + g.id + (ok ? '' : ' (no useLink)'));
     try { if (ok) open(); } catch (e) { log('folder launch error: ' + e); }
   }
+  function folderGridMetrics() {
+    var r = tileRatio();
+    var rawCols = Math.round(+THEME.foldersGridCols || 0);
+    var cols = rawCols >= 3 && rawCols <= 8 ? rawCols : (r < 0.7 ? 4 : 6);
+    var sidePad = 96, headerH = 152, footerH = 128, padTop = 28, padBottom = 24;
+    var viewH = 1080 - headerH - footerH;
+    var gapX = cols >= 7 ? 24 : 28;
+    var gapY = r > 1.2 || r < 0.7 ? 24 : 30;
+    var labelH = 38;
+    var innerW = 1920 - sidePad * 2;
+    var tileW = Math.floor((innerW - (cols - 1) * gapX) / cols);
+    var tileH = Math.round(tileW * r);
+    /* keep large square / vertical 2:3 tiles compact enough for 2 full rows inside 1080p */
+    var maxH = Math.floor((viewH - padTop - padBottom - gapY) / 2) - labelH - 8;
+    if (r >= 0.85 && tileH > maxH && maxH >= 160) {
+      tileH = maxH;
+      tileW = Math.round(tileH / r);
+    }
+    var rowH = tileH + labelH + gapY;
+    var gridW = cols * tileW + (cols - 1) * gapX;
+    var gridLeft = Math.round((1920 - gridW) / 2);
+    var visibleRows = Math.max(1, Math.floor((viewH - padTop - padBottom + gapY) / rowH));
+    return {
+      cols: cols, sidePad: sidePad, headerH: headerH, footerH: footerH,
+      padTop: padTop, padBottom: padBottom, viewH: viewH,
+      gapX: gapX, gapY: gapY, labelH: labelH,
+      tileW: tileW, tileH: tileH, rowH: rowH,
+      gridW: gridW, gridLeft: gridLeft, visibleRows: visibleRows
+    };
+  }
+  function stripMoveRow(dr) {
+    var f = T.folders[T.folderSel];
+    if (!f || !f.games.length) return;
+    var m = folderGridMetrics(), cols = m.cols, len = f.games.length;
+    var i = T.stripIdx;
+    if (dr > 0) {
+      var curRow = Math.floor(i / cols), lastRow = Math.floor((len - 1) / cols);
+      if (curRow >= lastRow) return;
+      i = Math.min(len - 1, i + cols);
+    } else if (dr < 0) {
+      if (i < cols) return;
+      i = i - cols;
+    }
+    if (i === T.stripIdx) return;
+    T.stripIdx = i;
+    if (DEBUG.on) log('folder grid game ' + i + ' ' + f.games[i].id);
+    stripBackground();
+    folderChanged();
+  }
   /* the folder tile's focusable View: { name: <folder id>, focusable } */
   var tileKeyFns = {};
   function folderTileKeys(props) {
@@ -6912,13 +6967,35 @@
     var k = tileKeyFns[id];
     if (!k) {
       var guard = function (name, act) {
-        var before = null;
         return function (e) {
           keyLog('folder tile ' + name, e);
           if (T.folderSel !== id || !folderIsOpen()) {
+            /* full-screen grid mode: Down on a closed folder enters it (mirrors Up to exit) */
+            if (name === 'onDownKeyDown' && folderScreenMode() && pressed(e)) {
+              take(e);
+              folderOpenSet(id);
+              return false;
+            }
             /* closed folder as the first tile: left to the icons on the left */
             if (name === 'onLeftKeyDown' && T.selectedId === id && rowLeftGo(e)) return false;
             return typeof k.orig[name] === 'function' ? k.orig[name].apply(this, arguments) : true;
+          }
+          if (folderScreenMode()) {
+            var repeat = e && e.keyEventType === 'Repeat';
+            take(e);
+            if (name === 'onLeftKeyDown' && (pressed(e) || repeat)) stripMove(-1);
+            else if (name === 'onRightKeyDown' && (pressed(e) || repeat)) stripMove(1);
+            else if (name === 'onDownKeyDown' && (pressed(e) || repeat)) stripMoveRow(1);
+            else if (name === 'onUpKeyDown') {
+              if (T.stripIdx < folderGridMetrics().cols) {
+                if (pressed(e)) folderOpenSet('');
+              } else if (pressed(e) || repeat) {
+                stripMoveRow(-1);
+              }
+            } else if (name === 'onBackKeyDown' && pressed(e)) {
+              folderOpenSet('');
+            }
+            return false;
           }
           if (name === 'onUpKeyDown' || name === 'onDownKeyDown') {
             /* close it and let the arrow do what it does on a tile */
@@ -7059,6 +7136,233 @@
     T.stripOpenerIds[props.index] = props.game.id;
     return null;
   }
+  /* one game tile inside the full-screen folder grid (uses background plate, no borderWidth) */
+  function folderGridRingOut() {
+    var rw = THEME.foldersRingWidth === 0 ? 0 : (+THEME.foldersRingWidth || 4);
+    return rw > 0 ? Math.max(2, Math.round(rw * 0.9)) : 0;
+  }
+  function folderIsLight(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return false;
+    var n = parseInt(m[1], 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (r * 299 + g * 587 + b * 114) / 1000 > 165;
+  }
+  function FolderGridGame(props) {
+    var React = T.React, rn = T.rn, g = props.game, m = props.metrics;
+    var open = T.useLink ? T.useLink(folderLink(g.id)) : null;
+    T.stripOpeners[props.index] = open;
+    T.stripOpenerIds = T.stripOpenerIds || [];
+    T.stripOpenerIds[props.index] = g.id;
+    var on = props.index === (props.sel != null ? props.sel : T.stripIdx);
+    var uri = folderGameUri(g);
+    var ready = function () { if (props.onReady) props.onReady(g.id); };
+    var corners = folderGameCorners(m.tileW);
+    var alpha = THEME.focusLineAlpha >= 0 && THEME.focusLineAlpha <= 1 ? THEME.focusLineAlpha : 1;
+    var ring = THEME.foldersRingColor
+      ? THEME.foldersRingColor
+      : THEME.focusLineColorOn
+        ? 'rgba(' + THEME.focusLineR + ',' + THEME.focusLineG + ',' + THEME.focusLineB + ',' + alpha + ')'
+        : 'rgba(255,255,255,0.94)';
+    var rOut = folderGridRingOut();
+    var fszLabel = fontSize(20) || 0;
+    var labelStyle = { width: m.tileW, height: m.labelH - 8, marginTop: 10,
+                       color: on ? '#ffffff' : 'rgba(255,255,255,0.64)', textAlign: 'center' };
+    if (fszLabel) labelStyle.fontSize = fszLabel;
+    return React.createElement(rn.View, {
+      ref: function (v) { T.stripRefs[props.index] = v; }, collapsable: false,
+      style: { width: m.tileW + 2 * rOut, alignItems: 'center' } },
+      React.createElement(rn.View, {
+        style: { width: m.tileW + 2 * rOut, height: m.tileH + 2 * rOut, borderRadius: corners + rOut, padding: rOut,
+                 backgroundColor: on && !THEME.hideFocus && rOut > 0 ? ring : 'transparent',
+                 transform: [{ scale: on ? 1.05 : 1 }] } },
+        React.createElement(rn.View, {
+          style: { width: m.tileW, height: m.tileH, borderRadius: corners, overflow: 'hidden',
+                   backgroundColor: 'rgba(255,255,255,0.09)', opacity: on ? 1 : 0.78 } },
+          uri && rn.Image ? React.createElement(rn.Image, {
+            source: { uri: uri }, onLoad: ready, onError: ready,
+            resizeMode: 'cover',
+            style: { width: m.tileW, height: m.tileH } }) : null,
+          (on || THEME.tileAnimAll) && animFileFor(uri) && typeof React.useState === 'function'
+            ? React.createElement(AnimTileVideo, { key: animFileFor(uri), file: animFileFor(uri), w: m.tileW, h: m.tileH, k: 2,
+                                                   radius: corners, focused: on })
+            : null)),
+      React.createElement(rn.Text, { numberOfLines: 1, style: labelStyle }, g.name));
+  }
+  function folderHintPill(React, rn, btnNames, keyText, labelText, keyLast) {
+    var Icon = typeof iconComponent === 'function' ? iconComponent() : null;
+    var ksz = fontSize(17) || 0, lsz = fontSize(20) || 0;
+    var kStyle = { color: '#ffffff' }; if (ksz) kStyle.fontSize = ksz;
+    var lStyle = { color: 'rgba(255,255,255,0.84)', marginLeft: 10 }; if (lsz) lStyle.fontSize = lsz;
+    var glyphs = [];
+    if (Icon && typeof buttonIcon === 'function') {
+      btnNames.forEach(function (bn, bi) {
+        var iconId = buttonIcon(bn);
+        if (iconId) {
+          glyphs.push(React.createElement(Icon, {
+            key: 'fi-' + bi, iconId: iconId,
+            style: { width: 32, height: 32, marginLeft: bi > 0 ? 6 : 0 } }));
+        }
+      });
+    }
+    var badge = glyphs.length
+      ? React.createElement(rn.View, { style: { flexDirection: 'row', alignItems: 'center' } }, glyphs)
+      : React.createElement(rn.View, {
+          style: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.16)' } },
+          React.createElement(rn.Text, { style: kStyle }, keyText));
+    return React.createElement(rn.View, {
+      style: { flexDirection: 'row', alignItems: 'center', marginRight: keyLast ? 0 : 30 } },
+      badge,
+      React.createElement(rn.Text, { style: lStyle }, labelText));
+  }
+  /* full-screen PS4/Switch-style folder view over the highlighted game's background */
+  function FolderScreenView(opts) {
+    var React = T.React, rn = T.rn;
+    var folder = opts.folder, fid = opts.fid, idx = opts.idx, exiting = opts.exiting;
+    var anim = opts.anim, fresh = opts.fresh, animKey = opts.animKey, ready = opts.ready, onReady = opts.onReady;
+    var m = folderGridMetrics(), games = folder.games, len = games.length;
+    var totalRows = Math.max(1, Math.ceil(len / m.cols));
+    var curRow = Math.floor(Math.min(Math.max(0, idx), Math.max(0, len - 1)) / m.cols);
+    var scrollRow = totalRows <= m.visibleRows
+      ? 0
+      : Math.max(0, Math.min(totalRows - m.visibleRows, curRow - Math.floor((m.visibleRows - 1) / 2)));
+    var firstIdx = scrollRow * m.cols;
+    var renderEnd = Math.min(len, (scrollRow + m.visibleRows + 1) * m.cols);
+    var gridContentH = totalRows * m.rowH - m.gapY;
+    var vOffset = totalRows <= m.visibleRows
+      ? Math.max(m.padTop, Math.round((m.viewH - gridContentH) / 2))
+      : m.padTop;
+    var rOut = folderGridRingOut();
+    var fColor = folder.color || THEME.foldersColor || '#2c4170';
+    var dimRaw = +THEME.foldersGridDim;
+    var dim = isNaN(dimRaw) || THEME.foldersGridDim === '' || THEME.foldersGridDim == null ? 0.72 : Math.max(0, Math.min(0.95, dimRaw));
+    var cur = games[idx] || games[0];
+    var countText = len === 1 ? '1 game' : len + ' games';
+    var indexText = (len ? Math.min(len, idx + 1) : 0) + ' / ' + len;
+
+    /* scrim + subtle folder tint over the live highlighted-game background */
+    var scrim = React.createElement(rn.View, { key: 'folio-fs-scrim',
+      style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, backgroundColor: '#060911', opacity: dim } });
+    var tint = React.createElement(rn.View, { key: 'folio-fs-tint',
+      style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, backgroundColor: fColor, opacity: 0.14 } });
+
+    /* header badge: clean 2x2 geometric folder emblem (pure Views, no borderWidth) */
+    var sqColor = folderIsLight(fColor) ? 'rgba(15,23,42,0.82)' : 'rgba(255,255,255,0.92)';
+    var sq = { width: 13, height: 13, borderRadius: 4, backgroundColor: sqColor };
+    var badge = React.createElement(rn.View, {
+      style: { width: 58, height: 58, borderRadius: 15, backgroundColor: fColor,
+               alignItems: 'center', justifyContent: 'center', marginRight: 22 } },
+      React.createElement(rn.View, { style: { flexDirection: 'row', marginBottom: 4 } },
+        React.createElement(rn.View, { style: merge({ marginRight: 4 }, sq) }),
+        React.createElement(rn.View, { style: merge({ opacity: 0.68 }, sq) })),
+      React.createElement(rn.View, { style: { flexDirection: 'row' } },
+        React.createElement(rn.View, { style: merge({ marginRight: 4, opacity: 0.68 }, sq) }),
+        React.createElement(rn.View, { style: sq })));
+    var hTitleStyle = { width: 1200, color: '#ffffff' }; var htSz = fontSize(46) || 0; if (htSz) hTitleStyle.fontSize = htSz;
+    var hSubStyle = { width: 1200, color: 'rgba(255,255,255,0.68)', marginTop: 2 }; var hsSz = fontSize(20) || 0; if (hsSz) hSubStyle.fontSize = hsSz;
+    var hIdxStyle = { color: 'rgba(255,255,255,0.92)' }; var hiSz = fontSize(22) || 0; if (hiSz) hIdxStyle.fontSize = hiSz;
+    var headerInner = React.createElement(rn.View, { key: 'folio-fs-header',
+      style: { position: 'absolute', left: 0, top: 0, width: 1920, height: m.headerH,
+               backgroundColor: 'rgba(8,12,22,0.62)' } },
+      React.createElement(rn.View, {
+        style: { position: 'absolute', left: m.sidePad, right: m.sidePad, top: 0, bottom: 0,
+                 flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
+        React.createElement(rn.View, { style: { flexDirection: 'row', alignItems: 'center', width: 1360 } },
+          badge,
+          React.createElement(rn.View, { style: { width: 1220 } },
+            React.createElement(rn.Text, { numberOfLines: 1, style: hTitleStyle }, folder.name),
+            React.createElement(rn.Text, { numberOfLines: 1, style: hSubStyle }, countText))),
+        React.createElement(rn.View, {
+          style: { paddingHorizontal: 22, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)' } },
+          React.createElement(rn.Text, { style: hIdxStyle }, indexText))),
+      React.createElement(rn.View, {
+        style: { position: 'absolute', left: m.sidePad, right: m.sidePad, bottom: 0, height: 1,
+                 backgroundColor: 'rgba(255,255,255,0.14)' } }));
+
+    /* visible rows inside the clipped viewport */
+    var rows = [];
+    var visIdx = 0;
+    for (var rIdx = scrollRow; rIdx < totalRows && rIdx * m.cols < renderEnd; rIdx++) {
+      var rowItems = [];
+      for (var cIdx = 0; cIdx < m.cols; cIdx++) {
+        var gi = rIdx * m.cols + cIdx;
+        if (gi >= len) break;
+        var itemStyle = { marginRight: cIdx < m.cols - 1 ? m.gapX - 2 * rOut : 0 };
+        var tile = React.createElement(FolderGridGame, { game: games[gi], index: gi, sel: idx, metrics: m, onReady: onReady });
+        if (anim) {
+          rowItems.push(React.createElement(FolioEnter, {
+            key: 'folio-gg-' + games[gi].id, k: animKey, style: itemStyle,
+            from: fresh ? { op: 0, y: 28 } : { op: 0 }, ms: fresh ? 190 : 140,
+            delay: fresh ? Math.min(visIdx, 12) * 18 : 0 }, tile));
+        } else {
+          rowItems.push(React.createElement(rn.View, { key: 'folio-gg-' + games[gi].id, style: itemStyle }, tile));
+        }
+        visIdx++;
+      }
+      rows.push(React.createElement(rn.View, {
+        key: 'folio-gr-' + rIdx,
+        style: { flexDirection: 'row', marginBottom: rIdx < totalRows - 1 ? m.gapY : 0 } }, rowItems));
+    }
+
+    /* keep useLink mounted for games scrolled outside the rendered window */
+    var hidden = games.map(function (g, i) {
+      return i >= firstIdx && i < renderEnd ? null
+        : React.createElement(FolderLink, { key: 'folio-gl-' + g.id, game: g, index: i });
+    });
+
+    var gridViewport = React.createElement(rn.View, { key: 'folio-fs-grid',
+      style: { position: 'absolute', left: 0, top: m.headerH, width: 1920, height: m.viewH, overflow: 'hidden' } },
+      React.createElement(rn.View, {
+        style: { position: 'absolute', left: m.gridLeft - rOut, top: vOffset, width: m.gridW + 2 * rOut } }, rows),
+      hidden);
+
+    /* subtle right-edge scrollbar when folder has more rows than fit */
+    var scrollbar = null;
+    if (totalRows > m.visibleRows) {
+      var trackH = m.viewH - 64;
+      var thumbH = Math.max(48, Math.round(trackH * m.visibleRows / totalRows));
+      var thumbTop = Math.round((trackH - thumbH) * (scrollRow / (totalRows - m.visibleRows)));
+      scrollbar = React.createElement(rn.View, { key: 'folio-fs-scroll',
+        style: { position: 'absolute', left: 1920 - 42, top: m.headerH + 32, width: 6, height: trackH,
+                 borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)' } },
+        React.createElement(rn.View, {
+          style: { position: 'absolute', left: 0, top: thumbTop, width: 6, height: thumbH,
+                   borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.78)' } }));
+    }
+
+    /* bottom info + controller hints bar */
+    var bNameStyle = { color: '#ffffff' }; var bnSz = fontSize(34) || 0; if (bnSz) bNameStyle.fontSize = bnSz;
+    var curName = cur ? cur.name : '';
+    var bTitle = React.createElement(rn.Text, { key: 'folio-fs-bname', numberOfLines: 1, style: bNameStyle }, curName);
+    var footer = React.createElement(rn.View, { key: 'folio-fs-footer',
+      style: { position: 'absolute', left: 0, top: 1080 - m.footerH, width: 1920, height: m.footerH,
+               backgroundColor: 'rgba(8,12,22,0.72)' } },
+      React.createElement(rn.View, {
+        style: { position: 'absolute', left: m.sidePad, right: m.sidePad, top: 0, height: 1,
+                 backgroundColor: 'rgba(255,255,255,0.12)' } }),
+      React.createElement(rn.View, {
+        style: { position: 'absolute', left: m.sidePad, right: m.sidePad, top: 0, bottom: 0,
+                 flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
+        React.createElement(rn.View, { style: { width: 1080 } }, exiting ? bTitle : nameAnim('folio-fs-bname', curName, bTitle)),
+        React.createElement(rn.View, { style: { flexDirection: 'row', alignItems: 'center' } },
+          folderHintPill(React, rn, ['x'], 'X', tx('start') || 'Start', false),
+          folderHintPill(React, rn, ['options'], 'Options', tx('options') || 'Options', false),
+          folderHintPill(React, rn, ['circle', 'up'], 'O / Up', tx('fldClose') || 'Close', true))));
+
+    var kids = [scrim, tint, gridViewport];
+    if (scrollbar) kids.push(scrollbar);
+    kids.push(headerInner, footer);
+
+    var root = { pointerEvents: 'none', style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080 } };
+    if (exiting) return React.createElement(FolioExit, { key: 'folio-screen-exit' }, React.createElement(rn.View, root, kids));
+    if (!ready) root.style.opacity = 0;
+    if (anim) {
+      return React.createElement(FolioEnter, { key: 'folio-screen-' + fid, k: animKey, ms: 170, from: { op: 0 },
+        style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080 } },
+        React.createElement(rn.View, root, kids));
+    }
+    return React.createElement(rn.View, root, kids);
+  }
   function FolderStrip() {
     var React = T.React, rn = T.rn;
     var tick = React.useState(0)[1];
@@ -7099,6 +7403,7 @@
     var anim = !exiting && THEME.animFolders !== false && canAnimate();
     if (anim && T.stripAnimKey !== T.folderSel) { T.stripAnimKey = T.folderSel; T.stripAnimAt = Date.now(); }
     var fresh = anim && Date.now() - (T.stripAnimAt || 0) < 300;
+    var isScreen = folderScreenMode();
     var size = THEME.foldersStripSize > 0 ? THEME.foldersStripSize : 120;
     var sizeH = Math.round(size * tileRatio());
     var gap = THEME.foldersStripGap >= 0 ? THEME.foldersStripGap : 16;
@@ -7112,9 +7417,13 @@
     var max = THEME.foldersStripMax > 0 ? Math.min(THEME.foldersStripMax, fit) : fit;
     var first = Math.max(0, Math.min(folder.games.length - max, idx - Math.floor(max / 2)));
     var shown = folder.games.slice(first, first + max);
+    var gm = isScreen ? folderGridMetrics() : null;
+    var waitList = isScreen
+      ? folder.games.slice(0, Math.min(folder.games.length, (gm.visibleRows + 1) * gm.cols))
+      : shown;
     var gate = !exiting && T.stripLoad && T.stripLoad.id === fid ? T.stripLoad : null, ready = true, onReady = null;
     if (gate && !gate.readyAt) {
-      var waitIds = shown.filter(function (g) { return !!folderGameUri(g); }).map(function (g) { return g.id; });
+      var waitIds = waitList.filter(function (g) { return !!folderGameUri(g); }).map(function (g) { return g.id; });
       var leftN = function () { return waitIds.filter(function (id) { return !gate.done[id]; }).length; };
       var age = Date.now() - gate.at;
       if (leftN() && age < 600) {
@@ -7133,6 +7442,11 @@
     }
     var animKey = fid + (ready ? '' : '~');
     if (gate && gate.readyAt && anim) fresh = Date.now() - gate.readyAt < 300;
+    if (isScreen) {
+      if (!T.done['folder screen']) done('folder screen');
+      return FolderScreenView({ folder: folder, fid: fid, idx: idx, exiting: exiting,
+        anim: anim, fresh: fresh, animKey: animKey, ready: ready, onReady: onReady });
+    }
     var items = shown.map(function (g, j) {
       var i = first + j;
       var itemStyle = { marginRight: gap - 2 * folderRing().out };

@@ -206,7 +206,7 @@
     footer: ['footerShow1', 'footerIcon1', 'footerShow2', 'footerIcon2', 'footerShow3', 'footerIcon3', 'footerColor'],
     title: ['titleMode', 'titleFontSize', 'titleColor'],
     folderTitle: [],
-    folderStrip: ['foldersStripMax', 'foldersVertical', 'foldersHorizontal', 'foldersBg'],
+    folderStrip: ['foldersView', 'foldersGridCols', 'foldersGridDim', 'foldersStripMax', 'foldersVertical', 'foldersHorizontal', 'foldersBg'],
     optionsMenu: ['menuBgColor', 'menuBgOpacity', 'menuCorners'],
     buttons: ['hideMore', 'buttonBgFocusColor', 'buttonTextFocusColor'],
     homeTrophies: ['fakeTrophiesScale', 'fakeTrophiesColor', 'fakeTrophiesProgress'],
@@ -260,6 +260,7 @@
     foldersColor: "''", foldersAlpha: '1',
     foldersStripX: '0', foldersStripY: '0', foldersStripSize: '120', foldersStripGap: '16', foldersStripMax: '0',
     foldersStripBgOn: 'true', foldersStripBg: "''", foldersStripBgOpacity: '0.6', foldersStripBgPadding: '16',
+    foldersView: "'strip'", foldersGridCols: '0', foldersGridDim: '0.72',
     folderTitleX: '172', folderTitleY: '560',
     topBarBgOn: 'false', bgDim: '0', bgDimColor: "''", bgColor: "'#000000'", bgShade: "''", shellBgOn: 'false'
   };
@@ -1016,7 +1017,8 @@
        foldersPosition, foldersColor, foldersAlpha) */
     folders: [
       ['Folder', ['foldersVertical', 'foldersHorizontal', 'foldersBg', 'folderTitleX', 'folderTitleY']],
-      ['Open folder', ['foldersStripMax', 'foldersStripSize', 'foldersStripGap', 'foldersStripX', 'foldersStripY',
+      ['Open folder', ['foldersView', 'foldersGridCols', 'foldersGridDim',
+                       'foldersStripMax', 'foldersStripSize', 'foldersStripGap', 'foldersStripX', 'foldersStripY',
                        'foldersStripBgOn', 'foldersStripBg', 'foldersStripBgOpacity', 'foldersStripBgPadding',
                        'folders', 'foldersIcon', 'foldersPosition', 'foldersColor', 'foldersAlpha']]
     ],
@@ -1192,8 +1194,11 @@
   /* Folders: the folder look for the tile shape in use */
   DEPENDS.foldersVertical = function (c) { return c.tileVertical === true; };
   DEPENDS.foldersHorizontal = function (c) { return c.focusShape === 'steam'; };
+  dependAll(['foldersGridCols', 'foldersGridDim'], function (c) { return c.foldersView === 'screen'; });
+  dependAll(['foldersStripMax', 'foldersStripSize', 'foldersStripGap', 'foldersStripX', 'foldersStripY', 'foldersStripBgOn'],
+            function (c) { return c.foldersView !== 'screen'; });
   dependAll(['foldersStripBg', 'foldersStripBgOpacity', 'foldersStripBgPadding', 'foldersStripBgCorners'],
-            function (c) { return c.foldersStripBgOn; });
+            function (c) { return c.foldersView !== 'screen' && c.foldersStripBgOn; });
   /* Game page: the title is hidden by Games row › Name › None */
   /* the PS5's game title or the fake one (never both): the fields of the one in use */
   dependAll(['titleFontSize', 'titleColor', 'titleFontStyle', 'titleAlign', 'titleX', 'titleY'],

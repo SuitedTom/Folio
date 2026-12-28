@@ -217,7 +217,8 @@
     title: ['#Show', 'titleMode', '#Look', 'titleFontSize', 'titleFontStyle', 'titleAlign', 'titleColor', 'textShadow', 'textShadowColor',
             '#Glow animation', 'animTitleGlow', 'animTitleGlowColor', 'animTitleGlowSec'],
     folderTitle: ['#Animation', 'animFolders', 'animFolderClose', 'animToast'],
-    folderStrip: ['#Games', 'foldersStripMax', 'foldersStripGap',
+    folderStrip: ['#Style', 'foldersView', 'foldersGridCols', 'foldersGridDim',
+                  '#Games', 'foldersStripMax', 'foldersStripGap',
                   '#Background', 'foldersStripBgOn', 'foldersStripBg', 'foldersStripBgOpacity', 'foldersStripBgPadding',
                   '#Folder tile', 'foldersPosition', 'foldersColor', 'foldersAlpha', 'foldersVertical', 'foldersHorizontal', 'foldersBg', 'foldersNoSound',
                   '#Animation', 'animFolders', 'animFolderClose', 'animToast', '#Options menu', 'folderMenu'],
@@ -593,6 +594,9 @@
       return { b: [num(c[e.deco + 'X']), num(c[e.deco + 'Y']), dsz, dsz], measured: false };
     }
     if (e.id === 'folderStrip') {
+      if (String(c.foldersView || 'strip') === 'screen') {
+        return { b: [0, 0, 1920, 1080], measured: false };
+      }
       var fsz = num(c.foldersStripSize) || 120, fgap = c.foldersStripGap === '' ? 16 : num(c.foldersStripGap);
       var fRatio = tileRatio(c), fszH = Math.round(fsz * fRatio);
       var fFocusH = Math.round((num(c.focusSize) || 168) * fRatio);
@@ -993,6 +997,53 @@
           'px;opacity:' + (c[e.deco + 'Opacity'] === '' ? 1 : num(c[e.deco + 'Opacity'])) + ';overflow:hidden">' +
           html(/\.(png|jpe?g)$/i.test(dv) ? 'IMG' : dv.toUpperCase().slice(0, 8)) + '</div>';
     } else if (e.id === 'folderStrip') {
+      if (String(c.foldersView || 'strip') === 'screen') {
+        var scRatio = tileRatio(c);
+        var scRawCols = Math.round(num(c.foldersGridCols) || 0);
+        var scCols = scRawCols >= 3 && scRawCols <= 8 ? scRawCols : (scRatio < 0.7 ? 4 : 6);
+        var scSide = 96, scHead = 152, scFoot = 128, scGapX = scCols >= 7 ? 24 : 28, scGapY = scRatio > 1.2 || scRatio < 0.7 ? 24 : 30;
+        var scLabelH = 38, scViewH = 1080 - scHead - scFoot;
+        var scTileW = Math.floor((1920 - scSide * 2 - (scCols - 1) * scGapX) / scCols);
+        var scTileH = Math.round(scTileW * scRatio);
+        var scMaxH = Math.floor((scViewH - 52 - scGapY) / 2) - scLabelH - 8;
+        if (scRatio >= 0.85 && scTileH > scMaxH && scMaxH >= 160) { scTileH = scMaxH; scTileW = Math.round(scTileH / scRatio); }
+        var scGridW = scCols * scTileW + (scCols - 1) * scGapX;
+        var scDim = c.foldersGridDim === '' || c.foldersGridDim == null ? 0.72 : Math.max(0, Math.min(0.95, num(c.foldersGridDim)));
+        var scCol = String(c.foldersColor || '#2c4170');
+        var scRing = c.foldersRingColor ? String(c.foldersRingColor)
+          : (c.focusLineColorOn === true || c.focusLineColorOn === 'true'
+            ? 'rgb(' + num(c.focusLineR) + ',' + num(c.focusLineG) + ',' + num(c.focusLineB) + ')' : 'rgba(255,255,255,0.94)');
+        var scRad = Math.round(scTileW * (num(c.tileCorners) || 16) / (num(c.tileSize) || 106));
+        var scCells = '';
+        for (var si = 0; si < scCols * 2; si++) {
+          scCells += '<div style="display:flex;flex-direction:column;align-items:center">' +
+            '<div style="width:' + scTileW + 'px;height:' + scTileH + 'px;border-radius:' + scRad + 'px;' +
+            'background:rgba(255,255,255,' + (si === 0 ? '.2' : '.1') + ');box-sizing:border-box;' +
+            (si === 0 ? 'outline:4px solid ' + html(scRing) + ';transform:scale(1.05);' : 'opacity:.78;') +
+            'display:flex;align-items:center;justify-content:center;color:#fff;font-size:' + Math.round(Math.min(scTileW, scTileH) * 0.2) + 'px">' + (si + 1) + '</div>' +
+            '<div style="margin-top:10px;width:' + scTileW + 'px;text-align:center;font-size:20px;color:' + (si === 0 ? '#fff' : 'rgba(255,255,255,.64)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Game ' + (si + 1) + '</div>' +
+            '</div>';
+        }
+        s = '<div style="position:relative;width:1920px;height:1080px;overflow:hidden">' +
+          '<div style="position:absolute;inset:0;background:#060911;opacity:' + scDim + '"></div>' +
+          '<div style="position:absolute;inset:0;background:' + html(scCol) + ';opacity:0.14"></div>' +
+          '<div style="position:absolute;left:0;top:0;width:1920px;height:' + scHead + 'px;background:rgba(8,12,22,.62);display:flex;align-items:center;justify-content:space-between;padding:0 ' + scSide + 'px;box-sizing:border-box;border-bottom:1px solid rgba(255,255,255,.14)">' +
+            '<div style="display:flex;align-items:center;gap:22px">' +
+              '<div style="width:58px;height:58px;border-radius:15px;background:' + html(scCol) + ';display:grid;grid-template-columns:13px 13px;gap:4px;align-content:center;justify-content:center">' +
+                '<span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.92)"></span><span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.68)"></span>' +
+                '<span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.68)"></span><span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.92)"></span>' +
+              '</div>' +
+              '<div><div style="font-size:46px;color:#fff;line-height:1.1">My Folder</div><div style="font-size:20px;color:rgba(255,255,255,.68)">' + (scCols * 2) + ' games</div></div>' +
+            '</div>' +
+            '<div style="padding:9px 22px;border-radius:20px;background:rgba(255,255,255,.12);font-size:22px;color:rgba(255,255,255,.92)">1 / ' + (scCols * 2) + '</div>' +
+          '</div>' +
+          '<div style="position:absolute;left:' + Math.round((1920 - scGridW) / 2) + 'px;top:' + scHead + 'px;width:' + scGridW + 'px;height:' + scViewH + 'px;display:grid;grid-template-columns:repeat(' + scCols + ',' + scTileW + 'px);column-gap:' + scGapX + 'px;row-gap:' + scGapY + 'px;align-content:center">' + scCells + '</div>' +
+          '<div style="position:absolute;left:0;bottom:0;width:1920px;height:' + scFoot + 'px;background:rgba(8,12,22,.72);display:flex;align-items:center;justify-content:space-between;padding:0 ' + scSide + 'px;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.12)">' +
+            '<div style="font-size:34px;color:#fff">Game 1</div>' +
+            '<div style="display:flex;align-items:center;gap:28px;font-size:20px;color:rgba(255,255,255,.84)"><span>✕ Start</span><span>Options</span><span>○ / ↑ Close</span></div>' +
+          '</div>' +
+        '</div>';
+      } else {
       var gsz = num(c.foldersStripSize) || 120, ggap = c.foldersStripGap === '' ? 16 : num(c.foldersStripGap);
       var gszH = Math.round(gsz * tileRatio(c));
       var gfx = 172 + num(c.rowX) + num(c.foldersStripX), gfit = Math.max(1, Math.floor((1920 - gfx - 40) / (gsz + ggap)));
@@ -1025,6 +1076,7 @@
              'px;background:' + gTileBg + ';box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
              'display:flex;align-items:center;justify-content:center;color:' + gTileFg + ';font-size:' + Math.round(gsz * 0.18) + 'px">' + (gi + 1) + '</div>';
       s += '</div>';
+      }
     } else if (e.id === 'optionsMenu') {
       var mop = c.menuBgOpacity === '' || c.menuBgOpacity == null ? 1 : num(c.menuBgOpacity);
       var mrad = Math.max(0, num(c.menuCorners) || 0), irad = Math.max(0, num(c.menuItemCorners) || 0);
