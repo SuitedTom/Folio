@@ -166,6 +166,7 @@
     foldersStripBgPadding: [0, 60, 1, 'px'], foldersStripBgCorners: [0, 60, 1, 'px'], folderTitleSize: [12, 144, 1, 'px'],
     folderTitleX: [0, 1920, 1, 'px'], folderTitleY: [0, 1080, 1, 'px'],
     foldersGridCols: [0, 8, 1, '', 'Auto'], foldersGridDim: [0, 0.95, 0.05, '%'],
+    homeCarouselDim: [0, 0.85, 0.05, '%'],
     /* Game page */
     titleFontSize: [0, 96, 1, 'px', 'Stock'], fakeTrophiesScale: [0.5, 3, 0.05, '×'], fakeTrophiesFontSize: [10, 60, 1, 'px'],
     fakeTrophiesBgOpacity: [0, 1, 0.05, '%', 'None'], fakeTrophiesCorners: [0, 60, 1, 'px'], fakeTrophiesX: [0, 1920, 1, 'px'],

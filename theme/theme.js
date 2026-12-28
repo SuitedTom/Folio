@@ -45,6 +45,9 @@
     rowWindow: false,           /* the focus walks along the row and the row only slides in the middle, like an open folder (false) */
     rowWindowStart: 1,          /* tiles the focus walks right before the row starts to slide (1) */
     rowWindowEnd: 2,            /* tiles the focus walks at the end of the row; 0 = the row slides to the last one (2) */
+    homeLayout: 'stock',        /* Home layout: 'stock' (PS5 row) or 'carousel' (centered 7-cover Cover Flow) ('stock') */
+    homeCarousel3d: true,       /* tilt side covers with 3D perspective in Cover Carousel mode (false = stepped flat Cover Flow) (true) */
+    homeCarouselDim: 0.34,      /* darkness of the atmospheric wash behind the Cover Carousel, 0-0.85 (0.34) */
     /* --- tabs --- */
     tabsAlign: '',           /* tabs (with the group icons) aligned inside a box from 84 + tabsX, tabsWidth wide: 'left', 'center' (grows to both sides), 'right'; empty = stock ('') */
     tabsWidth: 1752,         /* width of that box; 1752 with tabsX 0 = the whole bar, so 'center' is the middle of the screen (1752) */
@@ -3940,7 +3943,11 @@
       return;
     var media = rowSpace(props.data) === 'media';
     if (media) T.rowDataMedia = props.data;
-    else T.rowData = props.data;
+    else if (rowSpace(props.data) === 'game') T.rowData = props.data;
+    if (props.data !== T.carouselData) {
+      T.carouselData = props.data;
+      if (T.carouselNotify) setTimeout(T.carouselNotify, 0);
+    }
     if (props.ref && typeof props.ref === 'object') T[media ? 'strandRefMedia' : 'strandRefGame'] = props.ref;
   }
   function atFirstTile() {
@@ -6644,6 +6651,7 @@
             if (DEBUG.on || sel) log('folder selected: ' + (sel || 'none'));
             folderChanged();
           }
+          if (typeof id === 'string' && T.carouselNotify) T.carouselNotify();
         } catch (e) { log('folder focus error: ' + e); }
         return f.apply(this, arguments);
       };
@@ -7362,6 +7370,330 @@
         React.createElement(rn.View, root, kids));
     }
     return React.createElement(rn.View, root, kids);
+  }
+  /* ================= Home Cover Carousel (concept art layout) =================
+     7 borderless rounded 2:3 covers centered over the live dynamic backdrop,
+     distinct frosted cards for folders & system tiles, lower trophy / play-time
+     strip, and centered PS glyph prompt bar. No plastic base cases, no temp ring. */
+  var carouselListeners = [];
+  function homeCarouselOn() {
+    return APP === 'home' && !PLAIN && String(THEME.homeLayout || 'stock').trim() === 'carousel';
+  }
+  function carouselChanged() {
+    carouselListeners.forEach(function (f) { try { f(); } catch (e) {} });
+  }
+  T.carouselNotify = carouselChanged;
+  var CAROUSEL_SLOTS = [
+    { off: -3, w: 170, h: 250, dx: -738, op: 0.58, r: 12, tilt: -40, shade: 0.34 },
+    { off:  3, w: 170, h: 250, dx:  738, op: 0.58, r: 12, tilt:  40, shade: 0.34 },
+    { off: -2, w: 208, h: 306, dx: -552, op: 0.78, r: 14, tilt: -32, shade: 0.24 },
+    { off:  2, w: 208, h: 306, dx:  552, op: 0.78, r: 14, tilt:  32, shade: 0.24 },
+    { off: -1, w: 254, h: 374, dx: -312, op: 0.92, r: 16, tilt: -22, shade: 0.14 },
+    { off:  1, w: 254, h: 374, dx:  312, op: 0.92, r: 16, tilt:  22, shade: 0.14 },
+    { off:  0, w: 320, h: 470, dx:    0, op: 1.00, r: 18, tilt:   0, shade: 0.00 }
+  ];
+  function carouselItemIcon(item) {
+    if (!item) return '';
+    var id = String(item.id || '');
+    var cover = id ? tilePicture(id) : null;
+    if (cover) return 'file://' + cover;
+    var raw = item.icon || item.iconUri || (item.image && (item.image.uri || item.image)) || '';
+    if (typeof raw === 'string' && raw) {
+      raw = raw.split('?')[0];
+      return raw.charAt(0) === '/' ? 'file://' + raw : raw;
+    }
+    if (/^[A-Z]{4}\d{5}$/.test(id)) return 'file:///user/appmeta/' + id + '/icon0.png';
+    return '';
+  }
+  function carouselList() {
+    var list = Array.isArray(T.carouselData) && T.carouselData.length ? T.carouselData
+      : (T.space === 'media' && Array.isArray(T.rowDataMedia) && T.rowDataMedia.length ? T.rowDataMedia
+      : (Array.isArray(T.rowData) ? T.rowData : []));
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && typeof list[i].id === 'string') out.push(list[i]);
+    }
+    return out;
+  }
+  function carouselLabelOf(item) {
+    if (!item) return '';
+    var id = String(item.id || '');
+    if (id.indexOf(FOLDER) === 0) {
+      var f = (T.folders && T.folders[id]) || folderEntry(id);
+      return f ? f.name : (itemName(item) || 'Folder');
+    }
+    return itemName(item) || gameName(id) || id;
+  }
+  function carouselGlassCard(React, rn, key, style, r, bg, edge, innerStyle, children) {
+    return React.createElement(rn.View, {
+      key: key,
+      style: merge({ borderRadius: r + 1, padding: 1, backgroundColor: edge || 'rgba(255,255,255,0.14)' }, style || {})
+    }, React.createElement(rn.View, {
+      style: merge({ borderRadius: r, backgroundColor: bg || 'rgba(14,19,32,0.82)' }, innerStyle || {})
+    }, children));
+  }
+  function carouselRenderCard(React, rn, item, slot, use3d) {
+    var id = String(item.id || '');
+    var isCenter = slot.off === 0;
+    var isFolder = id.indexOf(FOLDER) === 0;
+    var isSys = /^NPXS/.test(id);
+    var rOut = isCenter && !THEME.hideFocus ? 4 : 0;
+    var alpha = THEME.focusLineAlpha >= 0 && THEME.focusLineAlpha <= 1 ? THEME.focusLineAlpha : 1;
+    var ring = THEME.focusLineColorOn
+      ? 'rgba(' + THEME.focusLineR + ',' + THEME.focusLineG + ',' + THEME.focusLineB + ',' + alpha + ')'
+      : 'rgba(255,255,255,0.92)';
+    var cy = 368;
+    var left = Math.round(960 + slot.dx - slot.w / 2 - rOut);
+    var top = Math.round(cy - slot.h / 2 - rOut);
+    var tf = [];
+    if (use3d && slot.tilt !== 0) {
+      tf.push({ perspective: 1000 });
+      tf.push({ rotateY: slot.tilt + 'deg' });
+    }
+    var outerStyle = {
+      position: 'absolute', left: left, top: top,
+      width: slot.w + 2 * rOut, height: slot.h + 2 * rOut,
+      borderRadius: slot.r + rOut, padding: rOut,
+      backgroundColor: rOut > 0 ? ring : 'transparent',
+      opacity: slot.op
+    };
+    if (tf.length) outerStyle.transform = tf;
+
+    var innerContent;
+    if (isFolder) {
+      var fo = (T.folders && T.folders[id]) || folderEntry(id);
+      var fColor = (fo && fo.color) || THEME.foldersColor || '#263a63';
+      var sqColor = folderIsLight(fColor) ? 'rgba(15,23,42,0.84)' : 'rgba(255,255,255,0.92)';
+      var emSz = Math.round(slot.w * 0.115), emGap = Math.round(emSz * 0.34);
+      var sq = { width: emSz, height: emSz, borderRadius: Math.max(3, Math.round(emSz * 0.28)), backgroundColor: sqColor };
+      var fTitleSz = fontSize(Math.min(Math.round(slot.w * 0.105), 32)) || 0;
+      var fSubSz = fontSize(Math.min(Math.round(slot.w * 0.068), 20)) || 0;
+      var fCount = fo && fo.games ? (fo.games.length === 1 ? '1 game' : fo.games.length + ' games') : 'Folder';
+      var ftStyle = { color: folderIsLight(fColor) ? '#0f172a' : '#ffffff', textAlign: 'center', marginTop: Math.round(slot.h * 0.06), width: slot.w - 28 };
+      if (fTitleSz) ftStyle.fontSize = fTitleSz;
+      var fsStyle = { color: folderIsLight(fColor) ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.76)', textAlign: 'center', marginTop: 6 };
+      if (fSubSz) fsStyle.fontSize = fSubSz;
+      innerContent = [
+        React.createElement(rn.View, { key: 'fb',
+          style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: fColor, opacity: 0.90 } }),
+        React.createElement(rn.View, { key: 'fg',
+          style: { position: 'absolute', left: 0, top: 0, right: 0, height: Math.round(slot.h * 0.38),
+                   backgroundColor: 'rgba(255,255,255,0.10)' } }),
+        React.createElement(rn.View, { key: 'fc',
+          style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0,
+                   alignItems: 'center', justifyContent: 'center' } },
+          React.createElement(rn.View, { style: { flexDirection: 'row', marginBottom: emGap } },
+            React.createElement(rn.View, { style: merge({ marginRight: emGap }, sq) }),
+            React.createElement(rn.View, { style: merge({ opacity: 0.68 }, sq) })),
+          React.createElement(rn.View, { style: { flexDirection: 'row' } },
+            React.createElement(rn.View, { style: merge({ marginRight: emGap, opacity: 0.68 }, sq) }),
+            React.createElement(rn.View, { style: sq })),
+          React.createElement(rn.Text, { numberOfLines: 2, style: ftStyle }, carouselLabelOf(item)),
+          React.createElement(rn.Text, { numberOfLines: 1, style: fsStyle }, fCount))
+      ];
+    } else if (isSys) {
+      var sUri = carouselItemIcon(item);
+      var sIconSz = Math.round(slot.w * 0.44);
+      var sLblSz = fontSize(Math.min(Math.round(slot.w * 0.088), 24)) || 0;
+      var sLblStyle = { color: 'rgba(255,255,255,0.92)', textAlign: 'center', marginTop: 18, width: slot.w - 28 };
+      if (sLblSz) sLblStyle.fontSize = sLblSz;
+      innerContent = [
+        React.createElement(rn.View, { key: 'sb',
+          style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(32,42,64,0.92)' } }),
+        React.createElement(rn.View, { key: 'sg',
+          style: { position: 'absolute', left: 0, top: 0, right: 0, height: Math.round(slot.h * 0.36),
+                   backgroundColor: 'rgba(255,255,255,0.08)' } }),
+        React.createElement(rn.View, { key: 'sc',
+          style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0,
+                   alignItems: 'center', justifyContent: 'center' } },
+          sUri && rn.Image ? React.createElement(rn.Image, {
+            source: { uri: sUri }, resizeMode: 'contain', style: { width: sIconSz, height: sIconSz } }) : null,
+          React.createElement(rn.Text, { numberOfLines: 2, style: sLblStyle }, carouselLabelOf(item)))
+      ];
+    } else {
+      var uri = carouselItemIcon(item);
+      innerContent = [
+        uri && rn.Image ? React.createElement(rn.Image, {
+          key: 'img', source: { uri: uri }, resizeMode: 'cover',
+          style: { width: slot.w, height: slot.h } }) : null
+      ];
+    }
+
+    if (slot.shade > 0) {
+      innerContent.push(React.createElement(rn.View, { key: 'sh',
+        style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0,
+                 backgroundColor: '#050810', opacity: slot.shade } }));
+    }
+    return React.createElement(rn.View, { key: 'cc-' + slot.off + '-' + id, style: outerStyle },
+      React.createElement(rn.View, {
+        style: { width: slot.w, height: slot.h, borderRadius: slot.r, overflow: 'hidden',
+                 backgroundColor: 'rgba(255,255,255,0.08)' } }, innerContent));
+  }
+  function HomeCarousel() {
+    var React = T.React, rn = T.rn;
+    var tick = React.useState(0)[1];
+    React.useEffect(function () {
+      var redraw = function () { tick(function (n) { return n + 1; }); };
+      carouselListeners.push(redraw);
+      tileListeners.push(redraw);
+      folderListeners.push(redraw);
+      playListeners.push(redraw);
+      var tRedraw = function () { redraw(); };
+      trophyListeners.push(tRedraw);
+      return function () {
+        [carouselListeners, tileListeners, folderListeners, playListeners].forEach(function (l) {
+          var i = l.indexOf(redraw);
+          if (i >= 0) l.splice(i, 1);
+        });
+        var ti = trophyListeners.indexOf(tRedraw);
+        if (ti >= 0) trophyListeners.splice(ti, 1);
+      };
+    }, []);
+    if (!homeCarouselOn()) return null;
+    if (stripShown() && folderScreenMode()) return null;
+    var list = carouselList();
+    if (!list.length) return null;
+    var idx = -1, ids = [T.lastSelId, T.selectedId];
+    for (var k = 0; k < ids.length && idx < 0; k++) {
+      if (!ids[k]) continue;
+      for (var i = 0; i < list.length; i++) if (list[i].id === ids[k]) { idx = i; break; }
+    }
+    if (idx < 0) idx = Math.max(0, Math.min(list.length - 1, typeof T.dirIdx === 'number' ? T.dirIdx : 0));
+    var cur = list[idx];
+    var curId = String(cur.id || '');
+    var isFolder = curId.indexOf(FOLDER) === 0;
+    var isSys = /^NPXS/.test(curId);
+    var use3d = THEME.homeCarousel3d !== false;
+    var dimRaw = +THEME.homeCarouselDim;
+    var dim = isNaN(dimRaw) || THEME.homeCarouselDim === '' || THEME.homeCarouselDim == null ? 0.34 : Math.max(0, Math.min(0.85, dimRaw));
+
+    /* atmospheric backdrop wash + smoothstep bottom scrim (matches bgGradient pattern, no visible bands) */
+    var kids = [
+      React.createElement(rn.View, { key: 'hc-dim',
+        style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, backgroundColor: '#060911', opacity: dim } })
+    ];
+    var gN = 24, gH = 560, gStep = Math.ceil(gH / gN);
+    for (var gi = 0; gi < gN; gi++) {
+      var gt = (gi + 1) / gN;
+      kids.push(React.createElement(rn.View, {
+        key: 'hc-scrim-' + gi,
+        style: { position: 'absolute', left: 0, width: 1920, height: gStep,
+                 top: 1080 - gH + gi * gStep, backgroundColor: '#060911',
+                 opacity: 0.58 * gt * gt * (3 - 2 * gt) }
+      }));
+    }
+
+    /* 7-cover centered carousel (outer slots rendered first so center stays on top) */
+    for (var s = 0; s < CAROUSEL_SLOTS.length; s++) {
+      var slot = CAROUSEL_SLOTS[s];
+      var item = list[idx + slot.off];
+      if (!item) continue;
+      kids.push(carouselRenderCard(React, rn, item, slot, use3d));
+    }
+
+    /* centered title & subtitle directly beneath center cover */
+    var titleText = carouselLabelOf(cur);
+    var subText = '';
+    if (isFolder) {
+      var fo = (T.folders && T.folders[curId]) || folderEntry(curId);
+      var gn = fo && fo.games ? fo.games.length : 0;
+      subText = (gn === 1 ? '1 game' : gn + ' games') + '  ·  ' + (tx('fldOpen') || 'Open');
+    } else if (isSys) {
+      subText = T.space === 'media' ? 'Media' : 'System';
+    } else {
+      subText = (T.played && curId in T.played) ? playedText(T.played[curId]) : (T.space === 'media' ? 'Media' : 'PlayStation 5');
+    }
+    var tSz = fontSize(44) || 0, subSz = fontSize(20) || 0;
+    var tStyle = { width: 1200, color: '#ffffff', textAlign: 'center' }; if (tSz) tStyle.fontSize = tSz;
+    var sStyle = { width: 1000, color: 'rgba(255,255,255,0.74)', textAlign: 'center' }; if (subSz) sStyle.fontSize = subSz;
+    var titleEl = React.createElement(rn.Text, { key: 'hc-title', numberOfLines: 1, style: tStyle }, titleText);
+    kids.push(React.createElement(rn.View, { key: 'hc-titlebox',
+      style: { position: 'absolute', left: 360, top: 626, width: 1200, alignItems: 'center' } },
+      nameAnim('hc-title', titleText, titleEl)));
+    kids.push(React.createElement(rn.View, { key: 'hc-subbox',
+      style: { position: 'absolute', left: 460, top: 682, width: 1000, alignItems: 'center' } },
+      React.createElement(rn.Text, { numberOfLines: 1, style: sStyle }, subText)));
+
+    /* lower-left real Trophy summary card (matching concept art; omitted if no trophy data) */
+    var tr = !isFolder && !isSys && T.space !== 'media' && T.trophies && !T.trophies.none && T.trophies.e &&
+             (!T.trophies.id || T.trophies.id === curId) ? T.trophies : null;
+    if (tr) {
+      var Icon = typeof iconComponent === 'function' ? iconComponent() : null;
+      var trHeadSz = fontSize(18) || 0, trNumSz = fontSize(22) || 0;
+      var trHeadSt = { color: 'rgba(255,255,255,0.74)', marginBottom: 10 }; if (trHeadSz) trHeadSt.fontSize = trHeadSz;
+      var trNumSt = { color: '#ffffff' }; if (trNumSz) trNumSt.fontSize = trNumSz;
+      var tRow = [];
+      TROPHY_ICONS.forEach(function (icId, ti) {
+        tRow.push(React.createElement(rn.View, { key: 'tr-' + ti,
+          style: { flexDirection: 'row', alignItems: 'center', marginRight: ti < 3 ? 24 : 0 } },
+          Icon ? React.createElement(Icon, { iconId: icId, style: { width: 28, height: 28, marginRight: 8 } }) : null,
+          React.createElement(rn.Text, { style: trNumSt }, String(tr.e[ti] | 0))));
+      });
+      kids.push(carouselGlassCard(
+        React, rn, 'hc-trophies',
+        { position: 'absolute', left: 96, top: 882 },
+        16, 'rgba(14,19,32,0.80)', 'rgba(255,255,255,0.14)',
+        { paddingHorizontal: 22, paddingVertical: 14 },
+        [
+          React.createElement(rn.Text, { key: 'th', style: trHeadSt }, tx('trophies') || 'Trophies'),
+          React.createElement(rn.View, { key: 'tr', style: { flexDirection: 'row', alignItems: 'center' } }, tRow)
+        ]
+      ));
+    }
+
+    /* lower-right real completion % / last-played pills */
+    var pills = [];
+    var pLblSz = fontSize(19) || 0;
+    var pLblSt = { color: '#ffffff' }; if (pLblSz) pLblSt.fontSize = pLblSz;
+    if (tr && typeof tr.p === 'number') {
+      pills.push(carouselGlassCard(
+        React, rn, 'hp-pct',
+        { marginRight: 12 },
+        16, 'rgba(14,19,32,0.80)', 'rgba(255,255,255,0.14)',
+        { paddingHorizontal: 18, paddingVertical: 10 },
+        React.createElement(rn.Text, { style: pLblSt }, Math.max(0, Math.min(100, tr.p)) + '%')
+      ));
+    }
+    if (!isFolder && !isSys && T.played && curId in T.played) {
+      pills.push(carouselGlassCard(
+        React, rn, 'hp-time',
+        null,
+        16, 'rgba(14,19,32,0.80)', 'rgba(255,255,255,0.14)',
+        { paddingHorizontal: 18, paddingVertical: 10 },
+        React.createElement(rn.Text, { style: pLblSt }, playedText(T.played[curId]))
+      ));
+    }
+    if (pills.length) {
+      kids.push(React.createElement(rn.View, { key: 'hc-stats',
+        style: { position: 'absolute', right: 96, top: 902, flexDirection: 'row', alignItems: 'center' } }, pills));
+    }
+
+    /* centered bottom PS glyph prompt bar */
+    var hintKids = isFolder
+      ? [
+          folderScreenMode()
+            ? folderHintPill(React, rn, ['x', 'down'], 'X / Down', tx('fldOpen') || 'Open', false)
+            : folderHintPill(React, rn, ['x'], 'X', tx('fldOpen') || 'Open', false),
+          folderHintPill(React, rn, ['options'], 'Options', tx('options') || 'Options', true)
+        ]
+      : [
+          folderHintPill(React, rn, ['x'], 'X', tx('start') || 'Start', false),
+          folderHintPill(React, rn, ['options'], 'Options', tx('options') || 'Options', false),
+          folderHintPill(React, rn, ['home'], 'PS', tx('home') || 'Home', true)
+        ];
+    kids.push(React.createElement(rn.View, { key: 'hc-bar-wrap',
+      style: { position: 'absolute', left: 0, width: 1920, top: 992, alignItems: 'center' } },
+      carouselGlassCard(
+        React, rn, 'hc-bar',
+        null,
+        24, 'rgba(14,19,32,0.82)', 'rgba(255,255,255,0.16)',
+        { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 28, paddingVertical: 11 },
+        hintKids
+      )));
+
+    var rootProps = { pointerEvents: 'none', style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080 } };
+    if (!T.done['home carousel']) done('home carousel');
+    return React.createElement(rn.View, rootProps, kids);
   }
   function FolderStrip() {
     var React = T.React, rn = T.rn;
@@ -12371,6 +12703,9 @@
       /* rowWindow: the tile name stands right of the stock focused tile; it
          follows the focused tile (same native value as the row). A child of
          title-container, never the View itself */
+      if (APP === 'home' && homeCarouselOn() && props && typeof props === 'object' && props.testID === 'title-container') {
+        props.style = [props.style, { opacity: 0 }];
+      }
       if (APP === 'home' && THEME.rowWindow && props && typeof props === 'object' && props.testID === 'title-container' &&
           (T.rowWin || T.rowWinNew) && T.rn && T.rn.Animated) {
         var rw = T.rowWin || T.rowWinNew;
@@ -12510,7 +12845,7 @@
            row is not remounted) whose opacity follows the Home lift only
            while the Game Library tile is selected. */
         /* the fake title follows the row's onFocus (also without folders) */
-        if (!(THEME.folders || folderMenuOn() || DEBUG.on) && (titleMode() === 'fake' || focusSlotUsed() || logoOn() || THEME.rowWindow) && props.loadComponents &&
+        if (!(THEME.folders || folderMenuOn() || DEBUG.on) && (homeCarouselOn() || titleMode() === 'fake' || focusSlotUsed() || logoOn() || THEME.rowWindow) && props.loadComponents &&
             'selected' in props && props.spaceId != null)
           folderRowProps(props);
         if (THEME.folders || folderMenuOn() || DEBUG.on) {
@@ -12533,29 +12868,33 @@
            top of the library, so the row hides there even with the switch off */
         /* also while animTabs is on (the tab change slides / fades the
            row in); both: the opacities multiplied */
-        var libHide = false, tabA = null, favOp = null;
+        var libHide = false, tabA = null, favOp = null, carHide = false;
         if (T.rowBox && props.style === T.rowBox && T.rn && T.rn.Animated && T.rn.Animated.View) {
           libHide = (THEME.hideRowInLibrary || tileRatio() > 1) && !!T.homeLift;
           tabA = tabAnimOn() && tabAnimValues();
           /* the Favourites tab with no favourites hides its row */
           favOp = extraTabsOn() ? favEmptyOpacity() : null;
+          carHide = homeCarouselOn();
         }
-        if (libHide || tabA || favOp) {
+        if (libHide || tabA || favOp || carHide) {
           var AN = T.rn.Animated, rowSt = {};
-          if (libHide) {
+          if (carHide) {
+            rowSt.opacity = 0;
+            if (!T.done['row hidden for carousel']) done('row hidden for carousel');
+          } else if (libHide) {
             var lib = T.selectedId === 'NPXS40071' || T.selectedId === 'NPXS40139';
             rowSt.opacity = T.homeLift.interpolate({
               inputRange: [-150, 0], outputRange: [lib ? 0 : 1, 1], extrapolate: 'clamp' });
             if (!T.done['row hidden in library']) done('row hidden in library');
           }
           if (tabA) {
-            if (!libHide) rowSt.opacity = tabA.op;
-            else if (typeof AN.multiply === 'function') rowSt.opacity = AN.multiply(rowSt.opacity, tabA.op);
+            if (!libHide && !carHide) rowSt.opacity = tabA.op;
+            else if (!carHide && typeof AN.multiply === 'function') rowSt.opacity = AN.multiply(rowSt.opacity, tabA.op);
             var rowTf = [{ translateX: tabA.x }];
             rowSt.transform = (Array.isArray(T.rowBox.transform) ? T.rowBox.transform : []).concat(rowTf);
             if (!T.done['tab animation ready']) done('tab animation ready');
           }
-          if (favOp) {
+          if (favOp && !carHide) {
             if (rowSt.opacity == null) rowSt.opacity = favOp;
             else if (typeof AN.multiply === 'function') rowSt.opacity = AN.multiply(rowSt.opacity, favOp);
           }
@@ -12637,6 +12976,8 @@
         if (toastOn())
           front.push(T.React.createElement(FavBurst, { key: 'theme-fav-burst' }));
         front = front.concat(decoElements());
+        if (homeCarouselOn() && T.React && APP === 'home' && typeof T.React.useState === 'function')
+          front.push(T.React.createElement(HomeCarousel, { key: 'theme-home-carousel' }));
         if ((THEME.folders || folderMenuOn()) && T.React && APP === 'home')
           front.push(T.React.createElement(FolderStrip, { key: 'theme-folder-strip' }));
         if ((THEME.folders || folderMenuOn()) && T.haul && T.React && APP === 'home' && typeof T.React.useState === 'function')

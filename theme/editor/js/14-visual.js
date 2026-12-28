@@ -186,7 +186,8 @@
     padInfo: ['#Icon', 'padInfoIcon', 'padInfoSize', 'padInfoOpacity', 'iconSize', '#Battery', 'padInfoBattery', 'padInfoFontSize', 'padInfoColor', 'padInfoLowColor',
               '#All top icons', 'iconsX', 'iconsY', 'topBarOpacity'],
     clock: ['#Look', 'clockFontSize', 'clockFontStyle', 'clockColor', 'clockGap', '#All top icons', 'iconsX', 'iconsY', 'topBarOpacity'],
-    row: ['#Size & place', 'tileSize', 'focusSize', 'rowTileGap', 'rowGapBefore', 'rowGapAfter', 'tileCorners', 'tileVertical',
+    row: ['#Layout', 'homeLayout', 'homeCarousel3d', 'homeCarouselDim',
+          '#Size & place', 'tileSize', 'focusSize', 'rowTileGap', 'rowGapBefore', 'rowGapAfter', 'tileCorners', 'tileVertical',
           'rowMaxGames', 'fixDetails',
           '#Movement', 'rowWindow', 'rowWindowStart', 'rowWindowEnd', 'rowHideLeft', 'rowHideLeftMove', 'rowHideLeftEdge', 'rowSpeed','rowBounce', 'rowBounceStrength', 'rowFastRepeat', 'rowRepeatWindow', 'animationSpeed',
           '#Shadow', 'tileShadow', 'tileShadowX', 'tileShadowY', 'tileShadowColor', 'tileShadowOpacity',
@@ -536,6 +537,9 @@
   }
   function box(e, v) {
     var c = v.cur, m = V.layout[e.app + ':' + e.id], b, rec, measured = m && m.via === 'window';
+    if (e.id === 'row' && String(c.homeLayout || 'stock') === 'carousel') {
+      return { b: [0, 0, 1920, 1080], measured: false };
+    }
     if (e.id === 'focusTile') {
       var tl = tileLayout(c);
       return { b: tl.focus.b.slice(), measured: tl.measured };
@@ -710,6 +714,7 @@
     /* the own clock takes the stock one's place */
     if (e.id === 'clock' && c.ownClock) return true;
     if (e.hideKey && c[e.hideKey]) return true;
+    if ((e.id === 'focusTile' || e.id === 'tileName') && String(c.homeLayout || 'stock') === 'carousel') return true;
     var p = e.parent && BY[e.parent];
     return !!(p && p.hideKey && c[p.hideKey]);
   }
@@ -890,24 +895,105 @@
       s = '<div style="height:100%;display:flex;align-items:center;justify-content:flex-end;font-size:' + (c.clockFontSize || 30) +
           'px;color:' + html(c.clockColor || '#fff') + '">12:34</div>';
     } else if (e.id === 'row') {
-      var r = num(c.tileCorners);
-      var refl = num(c.tileReflection), rh = Math.min(1, Math.max(0.1, num(c.tileReflectionHeight) || 0.5)), rgap = num(c.tileReflectionGap);
-      var tlay = tileLayout(c), hideL = c.rowHideLeft === true || c.rowHideLeft === 'true';
-      tlay.tiles.forEach(function (t, i) {
-        if (t.focus || t.b[0] > 1920 || t.b[0] + t.b[2] < 0) return;
-        /* rowHideLeft: the tiles left of the focused one are gone */
-        if (hideL && tlay.focus && t.b[0] < tlay.focus.b[0]) return;
-        var bgT = t.store ? '#0b5fd6' : 'linear-gradient(135deg,hsl(' + (i * 47 % 360) + ',45%,38%),hsl(' + (i * 47 % 360 + 40) + ',45%,22%))';
-        s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1]) + 'px;width:' + t.b[2] + 'px;height:' + t.b[3] +
-             'px;opacity:' + edgeFadeOp(c, t.b[0], t.b[2]) + ';border-radius:' + r + 'px;background:' + bgT +
-             ';font-size:18px;display:grid;place-items:center">' + (t.store ? 'Store' : '') + '</div>';
-        if (refl > 0) {
-          var rH = Math.round(t.b[3] * rh);
-          s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1] + t.b[3] + rgap) + 'px;width:' + t.b[2] + 'px;height:' + rH +
-               'px;border-radius:' + r + 'px;background:' + bgT + ';opacity:' + (refl * edgeFadeOp(c, t.b[0], t.b[2])) +
-               ';transform:scaleY(-1);-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);pointer-events:none"></div>';
-        }
-      });
+      if (String(c.homeLayout || 'stock') === 'carousel') {
+        var c3d = c.homeCarousel3d !== false && c.homeCarousel3d !== 'false';
+        var cDimRaw = c.homeCarouselDim === '' || c.homeCarouselDim == null ? 0.34 : num(c.homeCarouselDim);
+        var cDim = Math.max(0, Math.min(0.85, isNaN(cDimRaw) ? 0.34 : cDimRaw));
+        var cAlpha = c.focusLineAlpha === '' || c.focusLineAlpha == null ? 1 : Math.max(0, Math.min(1, num(c.focusLineAlpha)));
+        var cRing = c.focusLineColorOn ? 'rgba(' + num(c.focusLineR) + ',' + num(c.focusLineG) + ',' + num(c.focusLineB) + ',' + cAlpha + ')' : 'rgba(255,255,255,0.92)';
+        var cSlots = [
+          { off: -3, w: 170, h: 250, dx: -738, op: 0.58, r: 12, tilt: -40, shade: 0.34, t: 'Spider-Man', bg: 'linear-gradient(155deg,#7f1d1d,#1d4ed8)' },
+          { off:  3, w: 170, h: 250, dx:  738, op: 0.58, r: 12, tilt:  40, shade: 0.34, t: 'Settings', sys: true },
+          { off: -2, w: 208, h: 306, dx: -552, op: 0.78, r: 14, tilt: -32, shade: 0.24, t: 'Ragnarok', bg: 'linear-gradient(155deg,#1e3a5f,#64748b)' },
+          { off:  2, w: 208, h: 306, dx:  552, op: 0.78, r: 14, tilt:  32, shade: 0.24, t: 'Horizon FW', bg: 'linear-gradient(155deg,#0f4c5c,#d97706)' },
+          { off: -1, w: 254, h: 374, dx: -312, op: 0.92, r: 16, tilt: -22, shade: 0.14, t: 'RPGs', folder: true, col: c.foldersColor || '#263a63' },
+          { off:  1, w: 254, h: 374, dx:  312, op: 0.92, r: 16, tilt:  22, shade: 0.14, t: 'Elden Ring', bg: 'linear-gradient(155deg,#713f12,#1c1917)' },
+          { off:  0, w: 320, h: 470, dx:    0, op: 1.00, r: 18, tilt:   0, shade: 0.00, t: 'Featured Game', bg: 'linear-gradient(155deg,#1f4b6e,#0d1b2a)' }
+        ];
+        var cCy = 368;
+        s = '<div style="position:absolute;inset:0;pointer-events:none">' +
+            '<div style="position:absolute;inset:0;background:#060911;opacity:' + cDim + '"></div>' +
+            '<div style="position:absolute;left:0;top:520px;width:1920px;height:560px;background:linear-gradient(to bottom,rgba(6,9,17,0) 0%,rgba(6,9,17,0.18) 33%,rgba(6,9,17,0.44) 68%,rgba(6,9,17,0.58) 100%)"></div>';
+        cSlots.forEach(function (sl) {
+          var ro = sl.off === 0 && !c.hideFocus ? 4 : 0;
+          var x = Math.round(960 + sl.dx - sl.w / 2 - ro), y = Math.round(cCy - sl.h / 2 - ro);
+          var tf = c3d && sl.tilt ? ';transform:perspective(1000px) rotateY(' + sl.tilt + 'deg)' : '';
+          var inner = '';
+          if (sl.folder) {
+            var em = Math.round(sl.w * 0.115), eg = Math.round(em * 0.34), er = Math.max(3, Math.round(em * 0.28));
+            inner = '<div style="position:absolute;inset:0;background:' + html(sl.col) + ';opacity:0.90"></div>' +
+                    '<div style="position:absolute;left:0;top:0;right:0;height:' + Math.round(sl.h * 0.38) + 'px;background:rgba(255,255,255,0.10)"></div>' +
+                    '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff">' +
+                      '<div style="display:grid;grid-template-columns:' + em + 'px ' + em + 'px;gap:' + eg + 'px">' +
+                        '<div style="width:' + em + 'px;height:' + em + 'px;border-radius:' + er + 'px;background:rgba(255,255,255,0.92)"></div>' +
+                        '<div style="width:' + em + 'px;height:' + em + 'px;border-radius:' + er + 'px;background:rgba(255,255,255,0.68)"></div>' +
+                        '<div style="width:' + em + 'px;height:' + em + 'px;border-radius:' + er + 'px;background:rgba(255,255,255,0.68)"></div>' +
+                        '<div style="width:' + em + 'px;height:' + em + 'px;border-radius:' + er + 'px;background:rgba(255,255,255,0.92)"></div></div>' +
+                      '<div style="margin-top:' + Math.round(sl.h * 0.06) + 'px;font-size:' + Math.min(32, Math.round(sl.w * 0.105)) + 'px;font-weight:700">' + html(sl.t) + '</div>' +
+                      '<div style="margin-top:6px;font-size:' + Math.min(20, Math.round(sl.w * 0.068)) + 'px;opacity:0.76">8 games</div></div>';
+          } else if (sl.sys) {
+            var si = Math.round(sl.w * 0.36);
+            inner = '<div style="position:absolute;inset:0;background:rgba(32,42,64,0.92)"></div>' +
+                    '<div style="position:absolute;left:0;top:0;right:0;height:' + Math.round(sl.h * 0.36) + 'px;background:rgba(255,255,255,0.08)"></div>' +
+                    '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:rgba(255,255,255,0.92)">' +
+                      '<div style="width:' + si + 'px;height:' + si + 'px;border-radius:50%;border:3px solid rgba(255,255,255,0.72)"></div>' +
+                      '<div style="margin-top:16px;font-size:' + Math.min(24, Math.round(sl.w * 0.088)) + 'px;font-weight:600">' + html(sl.t) + '</div></div>';
+          } else {
+            inner = '<div style="position:absolute;inset:0;background:' + sl.bg + '"></div>' +
+                    '<div style="position:absolute;left:0;right:0;bottom:0;height:34%;background:rgba(0,0,0,0.42);display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px">' +
+                    '<span style="color:#fff;font-size:' + Math.max(13, Math.round(sl.w * 0.085)) + 'px;font-weight:700;text-align:center;padding:0 12px">' + html(sl.t) + '</span></div>';
+          }
+          if (sl.shade > 0) inner += '<div style="position:absolute;inset:0;background:#050810;opacity:' + sl.shade + '"></div>';
+          s += '<div style="position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + (sl.w + 2 * ro) + 'px;height:' + (sl.h + 2 * ro) +
+               'px;border-radius:' + (sl.r + ro) + 'px;padding:' + ro + 'px;box-sizing:border-box;background:' + (ro ? cRing : 'transparent') +
+               ';opacity:' + sl.op + tf + '">' +
+               '<div style="position:relative;width:' + sl.w + 'px;height:' + sl.h + 'px;border-radius:' + sl.r +
+               'px;overflow:hidden;background:rgba(255,255,255,0.08)">' + inner + '</div></div>';
+        });
+        /* Centered title + subtitle */
+        s += '<div style="position:absolute;left:360px;top:626px;width:1200px;text-align:center;font-size:44px;font-weight:700;color:#fff">Featured Game</div>' +
+             '<div style="position:absolute;left:460px;top:682px;width:1000px;text-align:center;font-size:20px;color:rgba(255,255,255,0.74)">Last played: 2h ago</div>';
+        /* Lower-left Trophies card */
+        s += '<div style="position:absolute;left:96px;top:882px;border-radius:17px;padding:1px;background:rgba(255,255,255,0.14)">' +
+             '<div style="border-radius:16px;background:rgba(14,19,32,0.80);padding:14px 22px;color:#fff">' +
+             '<div style="font-size:18px;color:rgba(255,255,255,0.74);margin-bottom:10px">Trophies</div>' +
+             '<div style="display:flex;align-items:center;gap:24px;font-size:22px;font-weight:600">' +
+               '<span><b style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#dbeafe;margin-right:8px;vertical-align:middle"></b>0</span>' +
+               '<span><b style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#facc15;margin-right:8px;vertical-align:middle"></b>1</span>' +
+               '<span><b style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#cbd5e1;margin-right:8px;vertical-align:middle"></b>4</span>' +
+               '<span><b style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#d97706;margin-right:8px;vertical-align:middle"></b>9</span>' +
+             '</div></div></div>';
+        /* Lower-right stats pills */
+        s += '<div style="position:absolute;right:96px;top:902px;display:flex;align-items:center;gap:12px">' +
+             '<div style="border-radius:17px;padding:1px;background:rgba(255,255,255,0.14)"><div style="border-radius:16px;background:rgba(14,19,32,0.80);padding:10px 18px;font-size:19px;color:#fff">14%</div></div>' +
+             '<div style="border-radius:17px;padding:1px;background:rgba(255,255,255,0.14)"><div style="border-radius:16px;background:rgba(14,19,32,0.80);padding:10px 18px;font-size:19px;color:#fff">2h ago</div></div></div>';
+        /* Centered bottom prompt bar */
+        var barOpen = String(c.foldersView || 'strip') === 'screen' ? 'X / Down Open' : 'X Start';
+        s += '<div style="position:absolute;left:0;width:1920px;top:992px;display:flex;justify-content:center">' +
+             '<div style="border-radius:25px;padding:1px;background:rgba(255,255,255,0.16)">' +
+             '<div style="border-radius:24px;background:rgba(14,19,32,0.82);padding:11px 28px;display:flex;align-items:center;gap:28px;font-size:18px;color:#fff">' +
+               '<span>' + barOpen + '</span><span>Options</span><span>PS Home</span>' +
+             '</div></div></div></div>';
+      } else {
+        var r = num(c.tileCorners);
+        var refl = num(c.tileReflection), rh = Math.min(1, Math.max(0.1, num(c.tileReflectionHeight) || 0.5)), rgap = num(c.tileReflectionGap);
+        var tlay = tileLayout(c), hideL = c.rowHideLeft === true || c.rowHideLeft === 'true';
+        tlay.tiles.forEach(function (t, i) {
+          if (t.focus || t.b[0] > 1920 || t.b[0] + t.b[2] < 0) return;
+          /* rowHideLeft: the tiles left of the focused one are gone */
+          if (hideL && tlay.focus && t.b[0] < tlay.focus.b[0]) return;
+          var bgT = t.store ? '#0b5fd6' : 'linear-gradient(135deg,hsl(' + (i * 47 % 360) + ',45%,38%),hsl(' + (i * 47 % 360 + 40) + ',45%,22%))';
+          s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1]) + 'px;width:' + t.b[2] + 'px;height:' + t.b[3] +
+               'px;opacity:' + edgeFadeOp(c, t.b[0], t.b[2]) + ';border-radius:' + r + 'px;background:' + bgT +
+               ';font-size:18px;display:grid;place-items:center">' + (t.store ? 'Store' : '') + '</div>';
+          if (refl > 0) {
+            var rH = Math.round(t.b[3] * rh);
+            s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1] + t.b[3] + rgap) + 'px;width:' + t.b[2] + 'px;height:' + rH +
+                 'px;border-radius:' + r + 'px;background:' + bgT + ';opacity:' + (refl * edgeFadeOp(c, t.b[0], t.b[2])) +
+                 ';transform:scaleY(-1);-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);pointer-events:none"></div>';
+          }
+        });
+      }
     } else if (e.id === 'focusTile') {
       /* native frame: the line is focusThickness/2 px wide and starts
          focusGap px from the tile edge; stock (6) gives 3 px, touching the tile */

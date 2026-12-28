@@ -198,7 +198,7 @@
     profile: ['iconSize', 'hideIconLabels', 'avatarOn', 'avatar'],
     clock: ['clockFontSize', 'clockColor'],
     ownClock: ['ownClockFontSize', 'ownClockColor', 'ownClock24h', 'ownClockDate'],
-    row: ['tileSize', 'focusSize', 'rowTileGap', 'tileCorners', 'tileVertical', 'rowMaxGames',
+    row: ['homeLayout', 'homeCarousel3d', 'homeCarouselDim', 'tileSize', 'focusSize', 'rowTileGap', 'tileCorners', 'tileVertical', 'rowMaxGames',
           'tileEdgeFade', 'tileEdgeFadeLeft', 'tileEdgeFadeRight', 'tileEdgeFadeMin', 'rowWindow', 'rowWindowStart', 'rowWindowEnd', 'rowHideLeft', 'rowHideLeftMove', 'rowHideLeftEdge'],
     focusTile: ['focusSize', 'focusShape', 'hideFocus', 'focusLineColorOn', 'focusLineR', 'focusThickness', 'hideGlow'],
     tileName: ['titleMode', 'hideTileName', 'hidePS5Icon', 'tileNameColor', 'tileNameScale'],
@@ -261,6 +261,7 @@
     foldersStripX: '0', foldersStripY: '0', foldersStripSize: '120', foldersStripGap: '16', foldersStripMax: '0',
     foldersStripBgOn: 'true', foldersStripBg: "''", foldersStripBgOpacity: '0.6', foldersStripBgPadding: '16',
     foldersView: "'strip'", foldersGridCols: '0', foldersGridDim: '0.72',
+    homeLayout: "'stock'", homeCarousel3d: 'true', homeCarouselDim: '0.34',
     folderTitleX: '172', folderTitleY: '560',
     topBarBgOn: 'false', bgDim: '0', bgDimColor: "''", bgColor: "'#000000'", bgShade: "''", shellBgOn: 'false'
   };
@@ -938,6 +939,7 @@
        frame, logo, tile shadow / reflection (from Text & fonts) and the
        row's hide switches */
     row: [
+      ['Layout', ['homeLayout', 'homeCarousel3d', 'homeCarouselDim']],
       ['Tiles', ['tileSize', 'focusSize', 'tileCorners', 'rowTileGap', 'rowMaxGames', 'tileVertical', 'focusShape',
                  'downloadBarColor', 'downloadBarBgColor']],
       ['Position', ['rowX', 'rowOffsetY', 'focusX', 'focusY', 'rowGapBefore', 'rowGapAfter']],
@@ -1199,6 +1201,7 @@
             function (c) { return c.foldersView !== 'screen'; });
   dependAll(['foldersStripBg', 'foldersStripBgOpacity', 'foldersStripBgPadding', 'foldersStripBgCorners'],
             function (c) { return c.foldersView !== 'screen' && c.foldersStripBgOn; });
+  dependAll(['homeCarousel3d', 'homeCarouselDim'], function (c) { return c.homeLayout === 'carousel'; });
   /* Game page: the title is hidden by Games row › Name › None */
   /* the PS5's game title or the fake one (never both): the fields of the one in use */
   dependAll(['titleFontSize', 'titleColor', 'titleFontStyle', 'titleAlign', 'titleX', 'titleY'],
