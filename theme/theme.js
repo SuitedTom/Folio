@@ -7563,35 +7563,59 @@
     var value = kept.map(function (p) {
       return p.head + ': ' + p.ids.join(', ');
     }).join('; ').replace(/['\\\r\n]/g, '');
-    /* a new mosaic only shows after the Home reads its list again: with
-       a reload, the folder selected (a removed game stayed drawn) */
-    if (quiet && iconChanged) {
+    /* Update in place whenever the Home gave us title-store listeners
+       (same mechanism as Favourites and app installs — zero screen reload).
+       Fall back to THEME-SET reload only if no listeners are available. */
+    var live = !!(T.titleListeners && T.titleListeners.length);
+    /* If there are no live listeners and a mosaic changed, reload so it updates */
+    if (quiet && iconChanged && !live) {
       quiet = false;
       if (!select) select = iconChanged;
     }
     var sel = typeof select === 'string' ? select : select && kept.indexOf(select) >= 0 ? FOLDER + kept.indexOf(select) : '';
-    log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + (sel ? ' (then select ' + sel + ')' : ''));
+    log('folder menu: ' + why + ' -> folders: ' + value.slice(0, 300) + (sel ? ' (then select ' + sel + ')' : '') +
+        (quiet ? ' (quiet)' : live ? ' (live)' : ' (reload)'));
     /* Game / App Library: saved without the reload, so more games can be
-       added; the reload comes when the library is left */
+       added; updated seamlessly when the library is left */
     if (APP === 'library') { libraryFolderSave(value, mosaics, sel); return; }
     if (quiet) {
-      /* nothing the Home lists changes: no reload, this Home goes on with it */
+      /* nothing the Home lists changes (or live refresh updates the mosaic):
+         no reload, this Home goes on with it */
       THEME.folders = value;
       try {
         mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
         console.log('THEME-SETQ folders ' + value);
       } catch (e) {}
+      if (iconChanged && live) refreshTitleRows();
       setTimeout(folderChanged, 0);
       if (T.toastNext) {
         var tq = T.toastNext;
         T.toastNext = null;
-        setTimeout(function () { showToast(tq.text); }, 400);
+        setTimeout(function () { showToast(tq.text); }, 350);
       }
       return;
     }
-    /* (THEME.folders is not changed here: the old Home then drew the folder
-       without it in its app list; the reload brings it) */
-    /* after the menu has closed */
+    if (live) {
+      var tLive = T.toastNext;
+      T.toastNext = null;
+      /* Wait briefly for the Options menu to close, then apply live */
+      setTimeout(function () {
+        THEME.folders = value;
+        try {
+          mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
+          console.log('THEME-SETQ folders ' + value);
+        } catch (e) {}
+        if (sel) T.selectAfter = sel;
+        refreshTitleRows();
+        folderChanged();
+        if (tLive && tLive.text) setTimeout(function () { showToast(tLive.text); }, 80);
+        if (sel) setTimeout(function () { bounceTo(sel, 'live'); }, 220);
+      }, 300);
+      return;
+    }
+    /* Fallback (no title listeners on this Home): reload as before.
+       (THEME.folders is not changed here: the old Home would draw the folder
+       without it in its app list; the reload brings it.) */
     setTimeout(function () {
       try {
         mosaics.forEach(function (m) { console.log('THEME-MOSAIC ' + m); });
@@ -7655,10 +7679,20 @@
     var s = T.libFold;
     if (!s) return;
     T.libFold = null;
-    log('folder: ' + why + ', Home reload for the folders (' + s.n + ' change' + (s.n > 1 ? 's' : '') + ')');
+    var live = !!(T.titleListeners && T.titleListeners.length);
+    log('folder: ' + why + ', ' + (live ? 'updating Home live' : 'Home reload') + ' for the folders (' + s.n + ' change' + (s.n > 1 ? 's' : '') + ')');
     try {
-      /* used: the new Home must not reload again */
+      /* used: the Home must not apply it again */
       console.log('THEME-DATA folio-libfold done');
+      if (live) {
+        THEME.folders = s.value;
+        if (s.sel) T.selectAfter = s.sel;
+        refreshTitleRows();
+        folderChanged();
+        if (s.toast && THEME.animToast) setTimeout(function () { showToast(s.toast); }, 120);
+        if (s.sel) setTimeout(function () { bounceTo(s.sel, 'live'); }, 220);
+        return;
+      }
       if (s.sel) {
         T.sentSelect = Date.now();
         console.log('THEME-DATA folio-select ' + JSON.stringify({ id: s.sel, t: T.sentSelect }));
@@ -7669,7 +7703,7 @@
         console.log('THEME-DATA folio-toast ' + JSON.stringify({ text: text, t: T.sentToast }));
       }
       console.log('THEME-SET folders ' + s.value);
-    } catch (e) { log('folder: library reload error: ' + e); }
+    } catch (e) { log('folder: library update error: ' + e); }
   }
   /* after a folder change: the Home selects the folder (or game) the menu
      acted on, once its row and its app list both have it (the Home
@@ -8247,9 +8281,11 @@
     } else if (cmd === 'delete') {
       select = p.ids[0];   /* its first game, back in the row */
       p.ids = [];
+      if (T.folderOpen === a[0]) folderOpenSet('');
     } else if (cmd === 'out') {
       p.ids = p.ids.filter(function (x) { return x !== a[1]; });
       select = p.ids.length ? p : a[1];
+      if (!p.ids.length && T.folderOpen === a[0]) folderOpenSet('');
     } else if (cmd === 'gleft' || cmd === 'gright') {
       var i = p.ids.indexOf(a[1]), j = i + (cmd === 'gleft' ? -1 : 1);
       if (i < 0 || j < 0 || j >= p.ids.length) return;
