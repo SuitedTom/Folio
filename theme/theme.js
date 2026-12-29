@@ -12637,7 +12637,7 @@
             rowSt.transform = (Array.isArray(T.rowBox.transform) ? T.rowBox.transform : []).concat(rowTf);
             if (!T.done['tab animation ready']) done('tab animation ready');
           }
-          if (favOp && !carHide) {
+          if (favOp) {
             if (rowSt.opacity == null) rowSt.opacity = favOp;
             else if (typeof AN.multiply === 'function') rowSt.opacity = AN.multiply(rowSt.opacity, favOp);
           }
