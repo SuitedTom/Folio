@@ -1048,7 +1048,7 @@
           '<div style="position:absolute;left:' + Math.round((1920 - scGridW) / 2) + 'px;top:' + scHead + 'px;width:' + scGridW + 'px;height:' + scViewH + 'px;display:grid;grid-template-columns:repeat(' + scCols + ',' + scTileW + 'px);column-gap:' + scGapX + 'px;row-gap:' + scGapY + 'px;align-content:center">' + scCells + '</div>' +
           '<div style="position:absolute;left:0;bottom:0;width:1920px;height:' + scFoot + 'px;background:rgba(8,12,22,.72);display:flex;align-items:center;justify-content:space-between;padding:0 ' + scSide + 'px;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.12)">' +
             '<div style="font-size:34px;color:#fff">Game 1</div>' +
-            '<div style="display:flex;align-items:center;gap:28px;font-size:20px;color:rgba(255,255,255,.84)"><span>✕ Start</span><span>Options</span><span>○ / ↑ Close</span></div>' +
+            '<div style="display:flex;align-items:center;gap:28px;font-size:20px;color:rgba(255,255,255,.84)"><span>✕ Start</span><span>○ / ↑ Close</span></div>' +
           '</div>' +
         '</div>';
       } else {

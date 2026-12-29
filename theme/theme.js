@@ -3409,13 +3409,27 @@
     if (typeof React.useState !== 'function' || typeof React.useEffect !== 'function')
       return React.createElement(T.iconOrig[pre], T.iconProps[pre] || {});
     var st = React.useState(T.iconProps[pre] || {}), p = st[0], set = st[1];
+    var tick = React.useState(0)[1];
     React.useEffect(function () {
       var list = propsListeners[pre] = propsListeners[pre] || [];
       var f = function (v) { set(v || {}); };
       list.push(f);
       if (T.iconProps[pre] && T.iconProps[pre] !== p) set(T.iconProps[pre]);
-      return function () { var i = list.indexOf(f); if (i >= 0) list.splice(i, 1); };
+      var ff = null;
+      if (pre === 'profile') {
+        ff = function () { tick(function (n) { return n + 1; }); };
+        folderListeners.push(ff);
+      }
+      return function () {
+        var i = list.indexOf(f);
+        if (i >= 0) list.splice(i, 1);
+        if (ff) {
+          var fi = folderListeners.indexOf(ff);
+          if (fi >= 0) folderListeners.splice(fi, 1);
+        }
+      };
     }, [pre]);
+    if (pre === 'profile' && stripShown() && folderScreenMode()) return null;
     return React.createElement(T.iconOrig[pre], p);
   }
   /* The PS5 moves the focus between named FocusLayerPS layers: the tabs go
@@ -4140,6 +4154,23 @@
     if (extraTabsOn()) props.onDownKeyDown = favEmptyDown(props.onDownKeyDown);
   }
 
+  function profileFolderGate(Comp) {
+    var React = T.React;
+    if (!React || typeof React.useState !== 'function' || typeof React.useEffect !== 'function') return Comp;
+    return React.memo(function (props) {
+      var tick = React.useState(0)[1];
+      React.useEffect(function () {
+        var f = function () { tick(function (n) { return n + 1; }); };
+        folderListeners.push(f);
+        return function () {
+          var i = folderListeners.indexOf(f);
+          if (i >= 0) folderListeners.splice(i, 1);
+        };
+      }, []);
+      if (stripShown() && folderScreenMode()) return null;
+      return React.createElement(Comp, props);
+    });
+  }
   function moveIcons(o) {
     if (T.done['icons'] || !o || typeof o !== 'object' || !o.Search ||
         !o.Settings || !o.Profile)
@@ -4160,13 +4191,16 @@
       }
       if (outOfBar(pre)) hidden = true; /* leaves the bar; drawn on the Home */
       var scaleI = THEME[pre + 'Scale'] || 1;
-      if ((!x && !y && scaleI === 1 && !hidden && !THEME.measureScreen) || !comp) continue;
+      var move = !!(x || y || scaleI !== 1 || THEME.measureScreen);
+      var gateProfile = !hidden && pre === 'profile' && APP === 'home' && !PLAIN;
+      if ((!move && !hidden && !gateProfile) || !comp) continue;
       var inner = typeof comp === 'function' ? comp : comp.type;
       if (typeof inner !== 'function') {
         log('icon ' + name + ': unknown shape');
         continue;
       }
-      var swapped = hidden ? barProps(pre) : movedIcon(inner, x, y, pre);
+      var swapped = hidden ? barProps(pre) : move ? movedIcon(inner, x, y, pre) : comp;
+      if (gateProfile) swapped = profileFolderGate(swapped);
       if (replace(o, name, swapped))
         changed.push(name + (hidden ? ' (hidden)' : ''));
     }
@@ -7370,7 +7404,6 @@
         React.createElement(rn.View, { style: { width: 1080 } }, exiting ? bTitle : nameAnim('folio-fs-bname', curName, bTitle)),
         React.createElement(rn.View, { style: { flexDirection: 'row', alignItems: 'center' } },
           folderHintPill(React, rn, ['x'], 'X', tx('start') || 'Start', false),
-          folderHintPill(React, rn, ['options'], 'Options', tx('options') || 'Options', false),
           folderHintPill(React, rn, ['circle', 'up'], 'O / Up', tx('fldClose') || 'Close', true))));
 
     var kids = [basePlate];

@@ -322,24 +322,6 @@
              foldersStripSize: '145', foldersStripGap: '14', foldersStripMax: '10', foldersStripY: '140',
              foldersStripBg: "'#0c1018'", foldersStripBgOpacity: '0.88', foldersStripBgPadding: '12',
              hideGlow: 'true', focusThickness: '4' })
-    },
-    {
-      id: 'squarereflect', name: 'Square Reflect', desc: '1:1 tiles + reflection',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#181c24"/><rect x="5" y="4" width="12" height="4" rx="2" fill="#14b8c4"/><rect x="6" y="10" width="16" height="2" rx="1" fill="#fff" opacity=".8"/><rect x="6" y="14" width="14" height="14" rx=".8" fill="#4f5d7a" stroke="#2fd0e6" stroke-width=".9"/><rect x="22" y="19" width="9" height="9" rx=".6" fill="#4f5d7a"/><rect x="33" y="19" width="9" height="9" rx=".6" fill="#4f5d7a"/><rect x="6" y="29" width="14" height="4" fill="#2fd0e6" opacity=".2"/><rect x="22" y="29" width="9" height="4" fill="#fff" opacity=".1"/><rect x="44" y="16" width="15" height="7" rx="1.5" fill="#000" opacity=".45"/>',
-      set: presetSet({ tileSize: '132', focusSize: '190', tileCorners: '4', rowOffsetY: '116', focusY: '-58', rowTileGap: '14', hideStore: 'true',
-             tileReflection: '0.45', tileReflectionHeight: '0.4', tileReflectionGap: '4',
-             focusThickness: '6', focusCorners: '6', focusLineColorOn: 'true', focusLineR: '47', focusLineG: '208', focusLineB: '230', focusLineAlpha: '1',
-             tabsAlign: "'left'", tabsWidth: '700', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
-             tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
-             hideSearch: 'true', hideIconLabels: 'true', settingsX: '0',
-             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '104', nameCopyFontSize: '48', hideTileName: 'true', hidePS5Icon: 'true',
-             foldersBg: "'slices'", foldersColor: "'#13202a'", foldersAlpha: '0.92',
-             foldersStripSize: '106', foldersStripGap: '18', foldersStripMax: '9', foldersStripY: '16',
-             foldersStripBg: "'#0e1720'", foldersStripBgOpacity: '0.82', foldersStripBgPadding: '10',
-             playInfoOn: 'true', playInfoX: '1420', playInfoY: '490',
-             fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '560', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
-             user: 'true', userX: '1450', userY: '991', userWidth: '180', userAlign: "'right'", userDot: 'true',
-             profileX: '88', profileY: '947', powerBtnOn: 'true', powerBtnX: '310', powerBtnY: '947' })
     }
   ];
   function applyPreset(preset) {
