@@ -4720,8 +4720,14 @@
     return el;
   }
   var _nativeFocusHidden = false;
+  function optionsMenuSet(on) {
+    var v = !!on;
+    if (!!T.optionsMenuOpen === v) return;
+    T.optionsMenuOpen = v;
+    syncNativeFocus();
+  }
   function syncNativeFocus() {
-    var want = !!(T.qrOpen || (stripShown() && folderScreenMode()));
+    var want = !!(T.qrOpen || (stripShown() && folderScreenMode() && !T.optionsMenuOpen));
     if (want === _nativeFocusHidden) return;
     _nativeFocusHidden = want;
     /* the native focus frame is drawn over the theme: hide it while a full-screen overlay is up */
@@ -6885,6 +6891,7 @@
     }
     T.folderOpen = id || '';
     T.stripIdx = 0;
+    T.optionsMenuOpen = false;
     /* X opened it (the hint pulses); the Options menu renders again right
        after an open or a close: no Options pulse for that (optionsMenu) */
     T.folderActAt = Date.now();
@@ -6940,6 +6947,7 @@
     var i = Math.max(0, Math.min(f.games.length - 1, T.stripIdx + d));
     if (i === T.stripIdx) return;
     T.stripIdx = i;
+    T.optionsMenuOpen = false;
     if (DEBUG.on) log('folder game ' + i + ' ' + f.games[i].id);
     stripBackground();
     folderChanged();
@@ -6998,6 +7006,7 @@
     }
     if (i === T.stripIdx) return;
     T.stripIdx = i;
+    T.optionsMenuOpen = false;
     if (DEBUG.on) log('folder grid game ' + i + ' ' + f.games[i].id);
     stripBackground();
     folderChanged();
@@ -7232,32 +7241,6 @@
             : null)),
       React.createElement(rn.Text, { numberOfLines: 1, style: labelStyle }, g.name));
   }
-  function folderHintPill(React, rn, btnNames, keyText, labelText, keyLast) {
-    var Icon = typeof iconComponent === 'function' ? iconComponent() : null;
-    var ksz = fontSize(17) || 0, lsz = fontSize(20) || 0;
-    var kStyle = { color: '#ffffff' }; if (ksz) kStyle.fontSize = ksz;
-    var lStyle = { color: 'rgba(255,255,255,0.84)', marginLeft: 10 }; if (lsz) lStyle.fontSize = lsz;
-    var glyphs = [];
-    if (Icon && typeof buttonIcon === 'function') {
-      btnNames.forEach(function (bn, bi) {
-        var iconId = buttonIcon(bn);
-        if (iconId) {
-          glyphs.push(React.createElement(Icon, {
-            key: 'fi-' + bi, iconId: iconId,
-            style: { width: 32, height: 32, marginLeft: bi > 0 ? 6 : 0 } }));
-        }
-      });
-    }
-    var badge = glyphs.length
-      ? React.createElement(rn.View, { style: { flexDirection: 'row', alignItems: 'center' } }, glyphs)
-      : React.createElement(rn.View, {
-          style: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.16)' } },
-          React.createElement(rn.Text, { style: kStyle }, keyText));
-    return React.createElement(rn.View, {
-      style: { flexDirection: 'row', alignItems: 'center', marginRight: keyLast ? 0 : 30 } },
-      badge,
-      React.createElement(rn.Text, { style: lStyle }, labelText));
-  }
   /* full-screen PS4/Switch-style folder view over the highlighted game's background */
   function FolderScreenView(opts) {
     var React = T.React, rn = T.rn;
@@ -7388,7 +7371,7 @@
                    borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.78)' } }));
     }
 
-    /* bottom info + controller hints bar */
+    /* bottom info bar */
     var bNameStyle = { color: '#ffffff' }; var bnSz = fontSize(34) || 0; if (bnSz) bNameStyle.fontSize = bnSz;
     var curName = cur ? cur.name : '';
     var bTitle = React.createElement(rn.Text, { key: 'folio-fs-bname', numberOfLines: 1, style: bNameStyle }, curName);
@@ -7400,11 +7383,8 @@
                  backgroundColor: 'rgba(255,255,255,0.12)' } }),
       React.createElement(rn.View, {
         style: { position: 'absolute', left: m.sidePad, right: m.sidePad, top: 0, bottom: 0,
-                 flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
-        React.createElement(rn.View, { style: { width: 1080 } }, exiting ? bTitle : nameAnim('folio-fs-bname', curName, bTitle)),
-        React.createElement(rn.View, { style: { flexDirection: 'row', alignItems: 'center' } },
-          folderHintPill(React, rn, ['x'], 'X', tx('start') || 'Start', false),
-          folderHintPill(React, rn, ['circle', 'up'], 'O / Up', tx('fldClose') || 'Close', true))));
+                 flexDirection: 'row', alignItems: 'center' } },
+        React.createElement(rn.View, { style: { width: 1920 - 2 * m.sidePad } }, exiting ? bTitle : nameAnim('folio-fs-bname', curName, bTitle))));
 
     var kids = [basePlate];
     if (bgImg) kids.push(bgImg);
@@ -7434,6 +7414,7 @@
       return function () {
         var i = folderListeners.indexOf(f);
         if (i >= 0) folderListeners.splice(i, 1);
+        T.optionsMenuOpen = false;
         if (_nativeFocusHidden && !T.qrOpen) {
           _nativeFocusHidden = false;
           try { console.log('THEME-QRFOCUS 0'); } catch (e) {}
@@ -7629,12 +7610,27 @@
       T.menuPulseAt = Date.now();
       pulseButton('options');
     }
+    var origClose = props.onRequestClose;
+    if (!origClose.__folioWrapped) {
+      var wrappedClose = function () {
+        if (T.optionsMenuOpen) optionsMenuSet(false);
+        return origClose.apply(this, arguments);
+      };
+      wrappedClose.__folioWrapped = true;
+      props.onRequestClose = wrappedClose;
+    }
     if (THEME.menuMove) {
-      var h = nodeOf(T.menuAnchor && T.menuAnchor.current);
-      if (h != null) {
-        props.targetComponent = h;
-        if (!T.done['options menu moved']) done('options menu moved (anchor ' + h + ')');
-      } else if (!T.done['options menu: no anchor']) done('options menu: no anchor');
+      var fh = stripShown() ? nodeOf(T.stripRefs && T.stripRefs[T.stripIdx]) : null;
+      if (fh != null) {
+        props.targetComponent = fh;
+        if (!T.done['options menu moved (folder)']) done('options menu moved (folder anchor ' + fh + ')');
+      } else if (!(stripShown() && folderScreenMode())) {
+        var h = nodeOf(T.menuAnchor && T.menuAnchor.current);
+        if (h != null) {
+          props.targetComponent = h;
+          if (!T.done['options menu moved']) done('options menu moved (anchor ' + h + ')');
+        } else if (!T.done['options menu: no anchor']) done('options menu: no anchor');
+      }
     }
     if (THEME.menuNoDim) {
       props.dimBackground = false;
@@ -8892,13 +8888,17 @@
     if (folderOn && typeof titleId === 'string' && titleId.indexOf(FOLDER) === 0) {
       var mine = top.concat(folderMenuItems(titleId), customMenuItems(titleId));
       log('options menu: folder ' + titleId + ' (' + mine.length + ' items)');
+      if (stripShown() && folderScreenMode()) optionsMenuSet(true);
       return Promise.resolve(own(mine));
     }
     var extra = PLAIN ? [] : (folderOn ? gameMenuItems(titleId) : []).concat(customMenuItems(titleId), bgMenuItems(titleId),
                                                                              favMenuItems(titleId));
     var hide = PLAIN ? { any: false, ids: {} } : menuHidden();
     var native = getNative();
-    if (!top.length && !extra.length && !hide.any) return native;
+    if (!top.length && !extra.length && !hide.any) {
+      if (stripShown() && folderScreenMode()) optionsMenuSet(true);
+      return native;
+    }
     if (extra.length) log('options menu: ' + titleId + ' + ' + extra.length + ' folder items');
     return Promise.resolve(native).then(function (items) {
       var gone = [];
@@ -8907,9 +8907,11 @@
         done('options menu ids (' + (Array.isArray(items) ? items.map(function (i) { return i && i.id; }).join(', ') : typeof items) + ')');
       }
       if (gone.length && !T.done['options menu items removed']) done('options menu items removed (' + gone.join(', ') + ')');
+      if (stripShown() && folderScreenMode()) optionsMenuSet(true);
       return own(top).concat(list, own(extra));
     }, function (e) {
       log('options menu: native options of ' + titleId + ' failed: ' + e);
+      if (stripShown() && folderScreenMode()) optionsMenuSet(true);
       return own(top.concat(extra));
     });
   }
@@ -9040,6 +9042,7 @@
     if (f && f.space === v) return;
     T.folderSel = '';
     if (T.folderOpen) { T.folderOpen = ''; T.folderInStrip = false; T.stripIdx = 0; }
+    T.optionsMenuOpen = false;
     setTimeout(folderChanged, 0);
   }
   function hookAtom(exp) {
@@ -13505,7 +13508,31 @@
       /* the system dialog (older Homes: the folder rename) */
       if (!T.DialogPS && exp.DialogPS && typeof exp.DialogPS !== 'string') T.DialogPS = exp.DialogPS;
       /* the system menu parts (the Power button's menu) */
-      if (!T.rnps && exp.OptionsMenuPS && exp.MenuListItemPS && typeof exp.OptionsMenuPS !== 'string') { T.rnps = exp; done('system menu parts'); }
+      if (!T.rnps && exp.OptionsMenuPS && exp.MenuListItemPS && typeof exp.OptionsMenuPS !== 'string') {
+        T.rnps = exp;
+        try {
+          var omp = exp.OptionsMenuPS.prototype;
+          if (omp && typeof omp.open === 'function' && !omp.open.__folioFocus) {
+            var origOpen = omp.open;
+            var wrappedOpen = function () {
+              if (stripShown() && folderScreenMode()) optionsMenuSet(true);
+              return origOpen.apply(this, arguments);
+            };
+            wrappedOpen.__folioFocus = true;
+            replace(omp, 'open', wrappedOpen);
+          }
+          if (omp && typeof omp.close === 'function' && !omp.close.__folioFocus) {
+            var origCloseM = omp.close;
+            var wrappedCloseM = function () {
+              if (T.optionsMenuOpen) optionsMenuSet(false);
+              return origCloseM.apply(this, arguments);
+            };
+            wrappedCloseM.__folioFocus = true;
+            replace(omp, 'close', wrappedCloseM);
+          }
+        } catch (e) {}
+        done('system menu parts');
+      }
       if (!T.useLink && typeof exp.useLink === 'function') { T.useLink = exp.useLink; done('useLink'); }
       if ('SceneControl' in exp) hookBackground(exp);
       findReact(exp);
