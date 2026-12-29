@@ -7248,7 +7248,22 @@
     var countText = len === 1 ? '1 game' : len + ' games';
     var indexText = (len ? Math.min(len, idx + 1) : 0) + ' / ' + len;
 
-    /* scrim + subtle folder tint over the live highlighted-game background */
+    /* opaque base plate + highlighted game's full-bleed backdrop + scrim + subtle folder tint
+       (completely blocks Home row, sidebar boxes, and native icons behind the folder screen) */
+    var basePlate = React.createElement(rn.View, { key: 'folio-fs-base',
+      style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, backgroundColor: '#070a12' } });
+    var bgImg = null;
+    if (cur && rn.Image) {
+      var bgAll = T.allGames && T.allGames[cur.id];
+      var bgRaw = (bgAll && bgAll.bg) || '/user/app/' + cur.id + '/sce_sys/pic0.dds';
+      bgRaw = wallpaperUri() || customBgUri({ uri: '/' + cur.id + '/' }) || bgRaw;
+      if (bgRaw) {
+        var bgUri = String(bgRaw).indexOf('://') >= 0 ? String(bgRaw) : 'file://' + bgRaw;
+        bgImg = React.createElement(rn.Image, { key: 'folio-fs-bg-' + cur.id,
+          source: { uri: bgUri }, resizeMode: 'cover',
+          style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080 } });
+      }
+    }
     var scrim = React.createElement(rn.View, { key: 'folio-fs-scrim',
       style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, backgroundColor: '#060911', opacity: dim } });
     var tint = React.createElement(rn.View, { key: 'folio-fs-tint',
@@ -7357,7 +7372,9 @@
           folderHintPill(React, rn, ['options'], 'Options', tx('options') || 'Options', false),
           folderHintPill(React, rn, ['circle', 'up'], 'O / Up', tx('fldClose') || 'Close', true))));
 
-    var kids = [scrim, tint, gridViewport];
+    var kids = [basePlate];
+    if (bgImg) kids.push(bgImg);
+    kids.push(scrim, tint, gridViewport);
     if (scrollbar) kids.push(scrollbar);
     kids.push(headerInner, footer);
 
@@ -7370,6 +7387,25 @@
         React.createElement(rn.View, root, kids));
     }
     return React.createElement(rn.View, root, kids);
+  }
+  /* hides Home theme overlays (sidebar icons, fake title, trophies, footer, carousel)
+     while the full-screen folder view is open, without unmounting their hooks */
+  function FolderScreenGate(p) {
+    var React = T.React, rn = T.rn;
+    var tick = React.useState(0)[1];
+    React.useEffect(function () {
+      var f = function () { tick(function (n) { return n + 1; }); };
+      folderListeners.push(f);
+      return function () {
+        var i = folderListeners.indexOf(f);
+        if (i >= 0) folderListeners.splice(i, 1);
+      };
+    }, []);
+    var hideNow = stripShown() && folderScreenMode();
+    return React.createElement(rn.View, {
+      pointerEvents: hideNow ? 'none' : 'box-none',
+      style: { position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, opacity: hideNow ? 0 : 1 }
+    }, p.children);
   }
   /* ================= Home Cover Carousel (concept art layout) =================
      7 borderless rounded 2:3 covers centered over the live dynamic backdrop,
@@ -12956,39 +12992,46 @@
           if (!T.done.background) done('background');
         }
         var front = [];
+        var homeOverlays = [];
         if (THEME.user && T.React)
-          front.push(T.React.createElement(User, { key: 'theme-user' }));
-        front = front.concat(detachedIcons());
+          homeOverlays.push(T.React.createElement(User, { key: 'theme-user' }));
+        homeOverlays = homeOverlays.concat(detachedIcons());
         if (THEME.ownClock && T.React && APP === 'home' && typeof T.React.useState === 'function')
-          front.push(T.React.createElement(OwnClock, { key: 'theme-own-clock' }));
+          homeOverlays.push(T.React.createElement(OwnClock, { key: 'theme-own-clock' }));
         if (titleMode() === 'fake' && T.React && APP === 'home')
-          front.push(T.React.createElement(FakeTitle, { key: 'theme-fake-title' }));
+          homeOverlays.push(T.React.createElement(FakeTitle, { key: 'theme-fake-title' }));
         if (extraTabsOn() && T.React && APP === 'home' && typeof T.React.useState === 'function')
-          front.push(T.React.createElement(FavEmptyMsg, { key: 'theme-fav-empty' }));
+          homeOverlays.push(T.React.createElement(FavEmptyMsg, { key: 'theme-fav-empty' }));
         if (logoOn() && T.React && typeof T.React.useState === 'function')
-          front.push(T.React.createElement(GameLogo, { key: 'theme-game-logo' }));
+          homeOverlays.push(T.React.createElement(GameLogo, { key: 'theme-game-logo' }));
         if ((THEME.folders || folderMenuOn()) && titleMode() !== 'fake' && THEME.foldersTitle !== false && T.React && APP === 'home')
-          front.push(T.React.createElement(FolderTitle, { key: 'theme-folder-title' }));
+          homeOverlays.push(T.React.createElement(FolderTitle, { key: 'theme-folder-title' }));
         if (THEME.fakeTrophies && T.React && APP === 'home')
-          front.push(T.React.createElement(HomeTrophies, { key: 'theme-trophies' }));
+          homeOverlays.push(T.React.createElement(HomeTrophies, { key: 'theme-trophies' }));
         if (THEME.playInfoOn && T.React && APP === 'home')
-          front.push(T.React.createElement(PlayInfo, { key: 'theme-play-info' }));
+          homeOverlays.push(T.React.createElement(PlayInfo, { key: 'theme-play-info' }));
         if (toastOn())
-          front.push(T.React.createElement(FavBurst, { key: 'theme-fav-burst' }));
-        front = front.concat(decoElements());
+          homeOverlays.push(T.React.createElement(FavBurst, { key: 'theme-fav-burst' }));
+        homeOverlays = homeOverlays.concat(decoElements());
         if (homeCarouselOn() && T.React && APP === 'home' && typeof T.React.useState === 'function')
-          front.push(T.React.createElement(HomeCarousel, { key: 'theme-home-carousel' }));
+          homeOverlays.push(T.React.createElement(HomeCarousel, { key: 'theme-home-carousel' }));
+        var extra = THEME.footer ? footerElement() : null;
+        if (extra) {
+          homeOverlays.push(extra);
+          if (!T.done['footer']) done('footer');
+        }
+        if (homeOverlays.length) {
+          if (folderScreenMode() && T.React && APP === 'home' && typeof T.React.useState === 'function')
+            front.push(T.React.createElement(FolderScreenGate, { key: 'theme-fs-gate' }, homeOverlays));
+          else
+            front = front.concat(homeOverlays);
+        }
         if ((THEME.folders || folderMenuOn()) && T.React && APP === 'home')
           front.push(T.React.createElement(FolderStrip, { key: 'theme-folder-strip' }));
         if ((THEME.folders || folderMenuOn()) && T.haul && T.React && APP === 'home' && typeof T.React.useState === 'function')
           front.push(T.React.createElement(FolderRenameDialog, { key: 'theme-folder-rename' }));
         if (THEME.menuMove && T.React && APP === 'home')
           front.push(T.React.createElement(MenuAnchor, { key: 'theme-menu-anchor' }));
-        var extra = THEME.footer ? footerElement() : null;
-        if (extra) {
-          front.push(extra);
-          if (!T.done['footer']) done('footer');
-        }
         /* the debug panel, over everything */
         if (THEME.debugOverlay && T.React && APP === 'home' && typeof T.React.useState === 'function')
           front.push(T.React.createElement(DebugPanel, { key: 'theme-debug-panel' }));

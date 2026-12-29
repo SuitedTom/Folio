@@ -7545,9 +7545,12 @@
          Search's old place: a theme with Search hidden and Settings left of the
          tabs had the Trophies button drawn off the left edge here */
       var inBar = barIconsInBar(c);
+      var barRight = (c.hideClock === true || c.hideClock === 'true') ? 1836 : 1670;
       if (inBar.indexOf('search') < 0) {
-        bx = 1670 - 104 * inBar.length + num(c.iconsX) - num(c.clockGap) + num(c.searchX);
+        bx = barRight - 104 * inBar.length + num(c.iconsX) - num(c.clockGap) + num(c.searchX);
         sb = [bx, 35 + num(c.iconsY) + num(c.searchY)];
+      } else if (c.hideClock === true || c.hideClock === 'true') {
+        bx += 166;
       }
       for (var bi = 0; bi < BAR_BTNS.length; bi++) {
         var be = BY[BAR_BTNS[bi]];
@@ -7674,6 +7677,11 @@
     if (e.icon && !e.detached && measured) {
       var sc = num(c[e.icon + 'Scale']) || 1;
       b[0] += (sc - 1) * b[2]; b[1] += (sc - 1) * b[3] / 2;
+    }
+    if (!measured && (e.id === 'search' || e.id === 'settings' || e.id === 'profile') &&
+        (c.hideClock === true || c.hideClock === 'true') && b[1] <= 130 &&
+        barIconsInBar(c).indexOf(e.id) >= 0) {
+      b[0] += 166;
     }
     /* the extra bar buttons (Power, Trophies) scale the same way */
     if (e.barBtn && measured) barScaleShift(e, c, b);
@@ -8439,8 +8447,8 @@
     tabsPillPadX: '22', tabsPillPadY: '6',
     tabFavOn: 'false', tabRecentOn: 'false', tabNeverOn: 'false',
     hideTabs: 'false', hideClock: 'false', hideSearch: 'false', hideSettings: 'false', hideProfile: 'false',
-    hideIconLabels: 'false', hideTileName: 'false', hideStore: 'false', hideFocus: 'false', hideGlow: 'false',
-    focusThickness: '0', focusGap: '0', focusCorners: '0', focusLineColorOn: 'false', focusGlowColorOn: 'false',
+    hideIconLabels: 'false', hideTileName: 'false', hidePS5Icon: 'false', hideStore: 'false', hideFocus: 'false', hideGlow: 'false',
+    focusThickness: '0', focusGap: '0', focusCorners: '0', focusLineColorOn: 'false', focusLineR: '47', focusLineG: '208', focusLineB: '230', focusLineAlpha: '1', focusGlowColorOn: 'false',
     tileShadow: '0', tileShadowX: '0', tileShadowY: '8', tileShadowOpacity: '0.6', tileShadowColor: "'#000000'",
     ownClock: 'false', ownClockX: '1596', ownClockY: '28', ownClockWidth: '280', ownClockAlign: "'right'", ownClockFontSize: '36', ownClockColor: "'#ffffff'", ownClock24h: 'true', ownClockDate: 'false',
     ownClockDateFormat: "'ddd d MMM'", ownClockDateFontSize: '17', ownClockDateColor: "'#ffffffb7'", ownClockDateGap: '0',
@@ -8453,7 +8461,10 @@
     fakeTrophies: 'false', fakeTrophiesX: '1420', fakeTrophiesY: '150', fakeTrophiesScale: '1', fakeTrophiesBgOpacity: '0.45', fakeTrophiesProgress: 'true', fakeTrophiesBarColor: "'#2fd0e6'",
     playInfoOn: 'false', playInfoX: '1420', playInfoY: '320',
     footer: 'true', footerX: '96', footerY: '990', footerWidth: '1728', footerAlign: "'left'", footerColor: "'#ffffff'", footerIconColor: "''", footerOpacity: '1', footerIcon1: "'x'", footerIcon2: "'options'", footerIcon3: "'ps'",
-    box1On: 'false', box2On: 'false', box3On: 'false', deco1On: 'false', particlesOn: 'false',
+    box1On: 'false', box1: "'#000000'", box1X: '120', box1Y: '600', box1Width: '800', box1Height: '200', box1Opacity: '0.5', box1Corners: '24',
+    box2On: 'false', box3On: 'false',
+    deco1On: 'false', deco1Icon: "'l1'", deco1X: '40', deco1Y: '22', deco1Size: '40', deco1Opacity: '1',
+    particlesOn: 'false', particlesStyle: "''", particlesOpacity: '0.7',
     foldersVertical: "'grid'", foldersHorizontal: "'grid'", foldersBg: "'slices'",
     foldersColor: "''", foldersAlpha: '1',
     foldersStripX: '0', foldersStripY: '0', foldersStripSize: '120', foldersStripGap: '16', foldersStripMax: '0',
@@ -8479,7 +8490,7 @@
       id: 'minimal', name: 'Minimal', desc: 'Quiet bar, airy row',
       svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#121417"/><rect x="23" y="5" width="18" height="3" rx="1.5" fill="#fff" opacity=".75"/><rect x="5" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="14" y="13" width="11" height="11" rx="2.5" fill="#e5e7eb"/><rect x="27" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="36" y="15" width="7" height="7" rx="2" fill="#3a404a"/>',
       set: presetSet({ tileSize: '124', focusSize: '188', tileCorners: '20', rowOffsetY: '120', rowTileGap: '12',
-             tabsAlign: "'center'", tabsPillOn: 'true', hideIconLabels: 'true', hideTileName: 'true', hideStore: 'true',
+             tabsAlign: "'center'", tabsPillOn: 'true', hideIconLabels: 'true', hideTileName: 'true', hidePS5Icon: 'true', hideStore: 'true',
              hideGlow: 'true', focusThickness: '4', focusGap: '4', bgDim: '0.2',
              foldersBg: "'art'", foldersColor: "'#1f2530'", foldersAlpha: '0.88', folderTitleY: '530',
              foldersStripBgOn: 'false', foldersStripSize: '144', foldersStripGap: '28', foldersStripMax: '5',
@@ -8509,50 +8520,15 @@
       svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#1c2029"/><rect x="20" y="4" width="24" height="5" rx="2" fill="#ffffff" opacity=".2"/><circle cx="12" cy="8" r="1.2" fill="#f472b6"/><circle cx="52" cy="14" r="1.2" fill="#38bdf8"/><rect x="6" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="18" y="11" width="11" height="11" fill="#f2cf3a" stroke="#fff" stroke-width=".6"/><rect x="31" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="43" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="6" y="27" width="16" height="2" rx="1" fill="#fff" opacity=".7"/>',
       set: presetSet({ tileSize: '190', focusSize: '260', tileCorners: '0', rowOffsetY: '130', rowTileGap: '12', hideStore: 'true',
              tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsGroupBgOpacity: '0.45', tabsGroupCorners: '16',
-             powerBtnOn: 'true', powerBtnX: '-1426', trophyBtnOn: 'true', trophyBtnX: '-1322', hideSearch: 'true',
-             settingsX: '-1300', profileX: '-1196', hideIconLabels: 'true', user: 'true', userX: '464', userY: '44', userWidth: '200', userDot: 'true',
+             powerBtnOn: 'true', powerBtnX: '-1544', trophyBtnOn: 'true', trophyBtnX: '-1544', hideSearch: 'true',
+             settingsX: '-1170', profileX: '-1170', hideIconLabels: 'true', user: 'true', userX: '512', userY: '44', userWidth: '200', userDot: 'true',
              hideClock: 'true', ownClock: 'true', ownClockX: '1596', ownClockDate: 'true',
              particlesOn: 'true', particlesStyle: "'ps_symbols'", particlesOpacity: '0.65',
-             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '600', nameCopyFontSize: '56', hideTileName: 'true',
+             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '600', nameCopyFontSize: '56', hideTileName: 'true', hidePS5Icon: 'true',
              foldersBg: "'grid'", foldersColor: "'#11151d'", foldersAlpha: '0.96',
              foldersStripSize: '145', foldersStripGap: '14', foldersStripMax: '10', foldersStripY: '162',
              foldersStripBg: "'#0c1018'", foldersStripBgOpacity: '0.88', foldersStripBgPadding: '12',
              hideGlow: 'true', focusThickness: '4', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'triangle'" })
-    },
-    {
-      id: 'widehero', name: 'Wide Hero', desc: 'Steam-style wide focus',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#1b2119"/><rect x="14" y="4" width="36" height="4" rx="2" fill="#fff" opacity=".2"/><rect x="22" y="4" width="10" height="4" rx="2" fill="#ece6c8"/><rect x="5" y="11" width="22" height="11" rx="2.5" fill="#f2cf3a" stroke="#fff" stroke-width=".7"/><rect x="30" y="12" width="9" height="9" rx="2" fill="#5e6b5d"/><rect x="41" y="12" width="9" height="9" rx="2" fill="#5e6b5d"/><rect x="5" y="27" width="16" height="4" rx="1" fill="#fff" opacity=".8"/><rect x="43" y="25" width="16" height="6" rx="1.5" fill="#000" opacity=".45"/>',
-      set: presetSet({ focusShape: "'steam'", tileSize: '190', focusSize: '280', tileCorners: '24', rowOffsetY: '90', rowTileGap: '16', hideStore: 'true',
-             tabsAlign: "'center'", tabsFontSize: '26', tabsSpacing: '24', tabsGroup: 'true', tabsGroupBgOn: 'false', tabsPillOn: 'true',
-             tabsPillColor: "'#ece6c8'", tabsPillOpacity: '0.88', tabsPillTextColor: "'#141414'", tabsPillCorners: '20',
-             tabFavOn: 'true', tabFavFirst: 'true', tabRecentOn: 'true', tabNeverOn: 'true',
-             trophyBtnOn: 'true', trophyBtnX: '-1306', hideSearch: 'true', settingsX: '-1388', profileX: '66', hideIconLabels: 'true',
-             titleMode: "'none'", hideTileName: 'false', logoOn: 'true', logoX: '172', logoY: '680', logoWidth: '640', logoHeight: '220',
-             foldersHorizontal: "'stack'", foldersBg: "'art'", foldersColor: "'#23281f'", foldersAlpha: '0.92',
-             foldersStripSize: '108', foldersStripGap: '15', foldersStripMax: '5', foldersStripY: '-18',
-             foldersStripBg: "'#171b14'", foldersStripBgOpacity: '0.58', foldersStripBgPadding: '12',
-             fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '710', fakeTrophiesScale: '0.95', fakeTrophiesBarColor: "'#6ee7b7'",
-             playInfoOn: 'true', playInfoX: '1420', playInfoY: '860',
-             focusThickness: '5', particlesOn: 'true', particlesStyle: "'golden_dust'", particlesOpacity: '0.45', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'triangle'" })
-    },
-    {
-      id: 'posterreflect', name: 'Poster Reflect', desc: '2:3 covers + reflection',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#141e26"/><rect x="5" y="4" width="12" height="4" rx="2" fill="#14b8c4"/><rect x="6" y="10" width="14" height="2" rx="1" fill="#fff" opacity=".8"/><rect x="6" y="14" width="10" height="14" rx=".8" fill="#4f5d7a" stroke="#2fd0e6" stroke-width=".9"/><rect x="18" y="17" width="8" height="11" rx=".6" fill="#4f5d7a"/><rect x="28" y="17" width="8" height="11" rx=".6" fill="#4f5d7a"/><rect x="6" y="29" width="10" height="4" fill="#2fd0e6" opacity=".2"/><rect x="18" y="29" width="8" height="4" fill="#fff" opacity=".1"/><rect x="44" y="16" width="15" height="7" rx="1.5" fill="#000" opacity=".45"/>',
-      set: presetSet({ tileVertical: 'true', tileSize: '180', focusSize: '260', tileCorners: '4', rowOffsetY: '270', rowTileGap: '20', hideStore: 'true',
-             tileReflection: '0.45', tileReflectionHeight: '0.4', tileReflectionGap: '4',
-             focusThickness: '6', focusCorners: '6', focusLineColorOn: 'true', focusLineR: '47', focusLineG: '208', focusLineB: '230', focusLineAlpha: '1',
-             tabsAlign: "'left'", tabsWidth: '700', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
-             tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
-             hideSearch: 'true', hideIconLabels: 'true', settingsX: '170',
-             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true',
-             foldersVertical: "'stack'", foldersBg: "'art'", foldersColor: "'#12222b'", foldersAlpha: '0.94',
-             foldersStripSize: '92', foldersStripGap: '12', foldersStripMax: '12', foldersStripY: '-21',
-             foldersStripBg: "'#0c161c'", foldersStripBgOpacity: '0.88', foldersStripBgPadding: '12',
-             playInfoOn: 'true', playInfoX: '1420', playInfoY: '290',
-             fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '368', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
-             footerX: '172', footerY: '990', footerIcon3: "'triangle'",
-             user: 'true', userX: '1450', userY: '991', userWidth: '180', userAlign: "'right'", userDot: 'true',
-             profileX: '106', profileY: '947', powerBtnOn: 'true', powerBtnX: '304', powerBtnY: '947' })
     },
     {
       id: 'squarereflect', name: 'Square Reflect', desc: '1:1 tiles + reflection',
@@ -8562,16 +8538,16 @@
              focusThickness: '6', focusCorners: '6', focusLineColorOn: 'true', focusLineR: '47', focusLineG: '208', focusLineB: '230', focusLineAlpha: '1',
              tabsAlign: "'left'", tabsWidth: '700', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
              tabsPillOn: 'true', tabsPillColor: "'#14b8c4'", tabsPillOpacity: '0.9', tabsPillCorners: '24', tabsPillTextColor: "'#ffffff'",
-             hideSearch: 'true', hideIconLabels: 'true', settingsX: '170',
-             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true',
+             hideSearch: 'true', hideIconLabels: 'true', settingsX: '0',
+             titleMode: "'fake'", fakeTitleX: '172', fakeTitleY: '220', nameCopyFontSize: '72', hideTileName: 'true', hidePS5Icon: 'true',
              foldersBg: "'slices'", foldersColor: "'#13202a'", foldersAlpha: '0.92',
-             foldersStripSize: '106', foldersStripGap: '18', foldersStripMax: '9', foldersStripY: '96',
-             foldersStripBg: "'#0e1720'", foldersStripBgOpacity: '0.52', foldersStripBgPadding: '10',
+             foldersStripSize: '106', foldersStripGap: '18', foldersStripMax: '9', foldersStripY: '16',
+             foldersStripBg: "'#0e1720'", foldersStripBgOpacity: '0.82', foldersStripBgPadding: '10',
              playInfoOn: 'true', playInfoX: '1420', playInfoY: '250',
              fakeTrophies: 'true', fakeTrophiesX: '1420', fakeTrophiesY: '320', fakeTrophiesBgOpacity: '0.55', fakeTrophiesBarColor: "'#2fd0e6'",
              footerX: '172', footerY: '990', footerIcon3: "'triangle'",
              user: 'true', userX: '1450', userY: '991', userWidth: '180', userAlign: "'right'", userDot: 'true',
-             profileX: '106', profileY: '947', powerBtnOn: 'true', powerBtnX: '304', powerBtnY: '947' })
+             profileX: '88', profileY: '947', powerBtnOn: 'true', powerBtnX: '310', powerBtnY: '947' })
     },
     {
       id: 'sidedock', name: 'Side Dock', desc: 'Dark matte + left rail',
@@ -8580,52 +8556,19 @@
              box1On: 'true', box1: "'#16161a'", box1X: '0', box1Y: '0', box1Width: '156', box1Height: '1080', box1Opacity: '0.92', box1Corners: '0',
              deco1On: 'true', deco1Icon: "'ps'", deco1X: '50', deco1Y: '44', deco1Size: '56', deco1Opacity: '0.92',
              hideSearch: 'true', hideIconLabels: 'true',
-             profileX: '-1518', profileY: '121', trophyBtnOn: 'true', trophyBtnX: '-1361', trophyBtnY: '695',
-             settingsX: '-1414', settingsY: '801', powerBtnOn: 'true', powerBtnX: '-1257', powerBtnY: '907',
+             profileX: '-1540', profileY: '121', trophyBtnOn: 'true', trophyBtnX: '-1527', trophyBtnY: '695',
+             settingsX: '-1436', settingsY: '801', powerBtnOn: 'true', powerBtnX: '-1423', powerBtnY: '907',
              padInfoOn: 'true', padInfoX: '-91', padInfoY: '0',
              hideClock: 'true', ownClock: 'true', ownClockX: '1610', ownClockDate: 'true',
              tabsAlign: "'left'", tabsX: '124', tabsWidth: '600', tabsIconsOn: 'true', tabsGroup: 'true', tabsGroupBgOn: 'false',
              tabsPillOn: 'true', tabsPillColor: "'#6b7280'", tabsPillOpacity: '0.45', tabsPillCorners: '16',
              hideStore: 'true', rowX: '64', rowOffsetY: '280', focusY: '-40', tileSize: '210', focusSize: '290', tileCorners: '22', rowTileGap: '18',
-             titleMode: "'fake'", fakeTitleX: '236', fakeTitleY: '220', nameCopyFontSize: '68', hideTileName: 'true',
+             titleMode: "'fake'", fakeTitleX: '236', fakeTitleY: '220', nameCopyFontSize: '68', hideTileName: 'true', hidePS5Icon: 'true',
              foldersBg: "'art'", foldersColor: "'#1d1d24'", foldersAlpha: '0.96',
              foldersStripSize: '132', foldersStripGap: '14', foldersStripMax: '9', foldersStripY: '-4',
              foldersStripBg: "'#1f2027'", foldersStripBgOpacity: '0.96', foldersStripBgPadding: '20',
              hideGlow: 'true', focusThickness: '4', focusCorners: '24', footerX: '96', footerY: '990', footerAlign: "'right'", footerIcon3: "'ps'",
              particlesOn: 'true', particlesStyle: "'golden_dust'", particlesOpacity: '0.2' })
-    },
-    {
-      id: 'mii', name: 'Mii', desc: 'Silver deck + cyan bar',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#eceef1"/><rect x="20" y="2.5" width="24" height="4.5" rx="2.2" fill="#d6dbe2"/><rect x="21" y="3.1" width="11" height="3.3" rx="1.6" fill="#3eb4ea"/><rect x="49" y="2.5" width="11" height="4.5" rx="2.2" fill="#7c8798" opacity=".75"/><rect x="5" y="9" width="12" height="12" rx="2.2" fill="#fff" stroke="#3eb4ea" stroke-width="1.2"/><rect x="19" y="10.5" width="10" height="10" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width=".6"/><rect x="31" y="10.5" width="10" height="10" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width=".6"/><rect x="43" y="10.5" width="10" height="10" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width=".6"/><rect x="1" y="26.5" width="62" height="8.5" fill="#d6dbe2"/><rect x="1" y="25.8" width="62" height="1" fill="#3eb4ea"/><rect x="24" y="27.4" width="16" height="5" rx="1.8" fill="#f6f8fa"/><rect x="27.5" y="29" width="9" height="1.8" rx=".9" fill="#6e7681"/><rect x="22" y="33.2" width="20" height="1.2" rx=".6" fill="#525b68" opacity=".7"/>',
-      set: presetSet({
-        bgDim: '0.92', bgColor: "'#eceef1'", bgDimColor: "''", bgShade: "'none'",
-        shellBgOn: 'true', shellBgColor: "'#e8ebef'", shellBgGlow: "'#3eb4ea'", shellBgGlowIntensity: '0.5',
-        box3On: 'true', box3: "'#d6dbe2'", box3X: '0', box3Y: '836', box3Width: '1920', box3Height: '244', box3Opacity: '1', box3Corners: '0',
-        box2On: 'true', box2: "'#3eb4ea'", box2X: '0', box2Y: '830', box2Width: '1920', box2Height: '6', box2Opacity: '1', box2Corners: '0',
-        box1On: 'true', box1: "'#f6f8fa'", box1X: '740', box1Y: '854', box1Width: '440', box1Height: '140', box1Opacity: '0.96', box1Corners: '32',
-        topBarBgOn: 'true', topBarBg: "'#7c8798'", topBarBgX: '1508', topBarBgY: '27', topBarBgWidth: '344', topBarBgHeight: '72', topBarBgOpacity: '0.72', topBarBgCorners: '36',
-        iconsX: '188', searchX: '104',
-        tabsAlign: "'center'", tabsFontSize: '28', tabsSpacing: '36', tabsColor: "'#5e6775'",
-        tabsGroup: 'true', tabsGroupBgOn: 'true', tabsGroupBg: "'#d6dbe2'", tabsGroupBgOpacity: '0.92', tabsGroupCorners: '36',
-        tabsPillOn: 'true', tabsPillColor: "'#3eb4ea'", tabsPillOpacity: '0.95', tabsPillCorners: '30', tabsPillTextColor: "'#ffffff'",
-        hideIconLabels: 'true', hideStore: 'true',
-        tileSize: '190', focusSize: '260', tileCorners: '24', rowOffsetY: '190', focusY: '-35', rowTileGap: '20',
-        tileShadow: '16', tileShadowX: '0', tileShadowY: '8', tileShadowOpacity: '0.2', tileShadowColor: "'#64748b'",
-        hideFocus: 'false', hideGlow: 'false', focusThickness: '8', focusGap: '4', focusCorners: '28',
-        focusLineColorOn: 'true', focusLineR: '62', focusLineG: '180', focusLineB: '234', focusLineAlpha: '1',
-        focusGlowColorOn: 'true', focusGlowR: '62', focusGlowG: '180', focusGlowB: '234', focusGlowAlpha: '0.55',
-        titleMode: "'fake'", hideTileName: 'true', fakeTitleX: '360', fakeTitleY: '606',
-        nameCopyFontSize: '48', nameCopyAlign: "'center'", nameCopyWidth: '1200', nameCopyColor: "'#4b5563'",
-        nameCopyBgOn: 'true', nameCopyBg: "'#f8fafc'", nameCopyBgOpacity: '0.94', nameCopyBgPadding: '32', nameCopyBgPaddingV: '10', nameCopyBgCorners: '24',
-        foldersBg: "'grid'", foldersColor: "'#e2e8f0'", foldersAlpha: '0.96',
-        foldersStripSize: '94', foldersStripGap: '18', foldersStripMax: '8', foldersStripX: '349', foldersStripY: '112',
-        foldersStripBgOn: 'true', foldersStripBg: "'#f6f8fa'", foldersStripBgOpacity: '0.96', foldersStripBgPadding: '12',
-        hideClock: 'true', ownClock: 'true', ownClockX: '740', ownClockY: '868', ownClockWidth: '440', ownClockAlign: "'center'",
-        ownClockFontSize: '58', ownClockColor: "'#6e7681'", ownClock24h: 'false',
-        ownClockDate: 'true', ownClockDateFormat: "'ddd dd/MM'", ownClockDateFontSize: '26', ownClockDateColor: "'#6b7280'", ownClockDateGap: '2',
-        footer: 'true', footerX: '96', footerY: '1017', footerWidth: '1728', footerAlign: "'center'",
-        footerColor: "'#525b68'", footerIconColor: "'#3eb4ea'", footerOpacity: '0.9'
-      })
     }
   ];
   function applyPreset(preset) {

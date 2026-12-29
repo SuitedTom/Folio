@@ -567,9 +567,12 @@
          Search's old place: a theme with Search hidden and Settings left of the
          tabs had the Trophies button drawn off the left edge here */
       var inBar = barIconsInBar(c);
+      var barRight = (c.hideClock === true || c.hideClock === 'true') ? 1836 : 1670;
       if (inBar.indexOf('search') < 0) {
-        bx = 1670 - 104 * inBar.length + num(c.iconsX) - num(c.clockGap) + num(c.searchX);
+        bx = barRight - 104 * inBar.length + num(c.iconsX) - num(c.clockGap) + num(c.searchX);
         sb = [bx, 35 + num(c.iconsY) + num(c.searchY)];
+      } else if (c.hideClock === true || c.hideClock === 'true') {
+        bx += 166;
       }
       for (var bi = 0; bi < BAR_BTNS.length; bi++) {
         var be = BY[BAR_BTNS[bi]];
@@ -696,6 +699,11 @@
     if (e.icon && !e.detached && measured) {
       var sc = num(c[e.icon + 'Scale']) || 1;
       b[0] += (sc - 1) * b[2]; b[1] += (sc - 1) * b[3] / 2;
+    }
+    if (!measured && (e.id === 'search' || e.id === 'settings' || e.id === 'profile') &&
+        (c.hideClock === true || c.hideClock === 'true') && b[1] <= 130 &&
+        barIconsInBar(c).indexOf(e.id) >= 0) {
+      b[0] += 166;
     }
     /* the extra bar buttons (Power, Trophies) scale the same way */
     if (e.barBtn && measured) barScaleShift(e, c, b);
