@@ -12415,7 +12415,10 @@
       if (THEME.tabsFontStyle && T.tabStyle && T.rn && type === T.rn.Text && props &&
           typeof props === 'object' && (hasStyle(props.style, T.tabStyle) ||
                                      (T.tabStyle2 && hasStyle(props.style, T.tabStyle2)))) {
-        props.style = [props.style, fontStyle(THEME.tabsFontStyle)];
+        var tabFs = fontStyle(THEME.tabsFontStyle);
+        props.style = Array.isArray(props.style)
+          ? (props.style.length < 2 ? [props.style[0], undefined, tabFs] : props.style.concat([tabFs]))
+          : [props.style, undefined, tabFs];
         if (!T.done['tabs font']) done('tabs font');
       }
       if (APP === 'home' && THEME.tileShadow > 0 && T.selected && props && typeof props === 'object' &&

@@ -1327,8 +1327,10 @@ RadiusSeen g_radius_seen[16] = {};
 unsigned g_radius_next = 0;
 int g_radius_logs = 0;
 
+bool g_round_icons = false;
+
 void round_line_radius(MonoObject *self, MonoObject *line, bool corners) {
-  if (corners || !frame_offsets(self, line))
+  if (corners || !g_round_icons || !frame_offsets(self, line))
     return;
   if (!g_get_rnorm) {
     MonoClass *k = mono_object_get_class(line);
@@ -1355,7 +1357,7 @@ void round_line_radius(MonoObject *self, MonoObject *line, bool corners) {
   if (!(side > 0) || std::fabs(r.w - r.h) > 0.05f * side)
     return;
   const float ratio = rp / side;
-  if (ratio < 0.2f || ratio >= 0.499f)
+  if (ratio < 0.24f || ratio >= 0.499f)
     return;
   const float rp2 = side * 0.5f;
   write_float(g_set_radius, line, rp2);
@@ -1857,6 +1859,11 @@ void apply_focus_color(const std::string &script) {
   g_bind_offset = (float)theme_value(script, "focusGap", 0);
   const double corners = theme_value(script, "focusCorners", 0);
   g_bind_corners = corners > 0 ? (float)corners : -1;
+  g_round_icons = theme_value(script, "searchScale", 1) > 1.01 ||
+                  theme_value(script, "settingsScale", 1) > 1.01 ||
+                  theme_value(script, "profileScale", 1) > 1.01 ||
+                  theme_value(script, "powerBtnScale", 1) > 1.01 ||
+                  theme_value(script, "trophyBtnScale", 1) > 1.01;
   g_bind_stroke = -1; /* stock StrokePosition and Offset of the line */
   g_bind_shift = 0;
   if (thickness > 0 || g_thickness_stock >= 0)
