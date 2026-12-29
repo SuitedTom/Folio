@@ -394,7 +394,7 @@
       bsend.title = f.key === 'wallpaper' || f.key === 'sysBg' ? '.png or .jpg, 1920×1080, or an .mp4 video' : '.png or .jpg, 1920×1080';
       bsend.onclick = function () { bgUploadKey = f.key; document.getElementById('ps5bgfile').click(); };
       ctl.appendChild(bsend);
-    } else if (/Align$|^elementFont$|^systemFont(Bold|Italic|BoldItalic|Missing)?$|^footerIcon\d$|^bgGradientCurve$|^bgShade$|^wallpaperVideoFit$|^videoResourceTry$|^foldersBg$|^folders(Vertical|Horizontal|View)$|^homeLayout$|^focusShape$|^tileReflectionFlip$|^titleMode$|^ownClockLang$|^animNamesStyle$|^particlesStyle$|^padInfoBattery$/.test(f.key)) {
+    } else if (/Align$|^elementFont$|^systemFont(Bold|Italic|BoldItalic|Missing)?$|^footerIcon\d$|^bgGradientCurve$|^bgShade$|^wallpaperVideoFit$|^videoResourceTry$|^foldersBg$|^folders(Vertical|Horizontal|View)$|^focusShape$|^tileReflectionFlip$|^titleMode$|^ownClockLang$|^animNamesStyle$|^particlesStyle$|^padInfoBattery$/.test(f.key)) {
       var now = f.value.slice(1, -1);
       var opts = /^footerIcon\d$/.test(f.key)
         ? [['', 'None'], ['x', '✕ Cross'], ['circle', '○ Circle'], ['square', '□ Square'],
@@ -430,8 +430,6 @@
         ? [['grid', 'Covers in a row'], ['icons', 'Square icons in a row'], ['stack', 'Covers overlapping'], ['square', 'Square icons (2 rows)']]
         : f.key === 'foldersView'
         ? [['strip', 'Strip (under row)'], ['screen', 'Full-screen grid']]
-        : f.key === 'homeLayout'
-        ? [['stock', 'Stock row'], ['carousel', 'Cover Carousel (7 covers)']]
         : f.key === 'focusShape'
         ? (foldField('tileVertical') === 'true'
            ? [['', 'As the row (cover 2:3)'], ['steam', 'Steam (wide 92:43)']]
@@ -458,9 +456,9 @@
         ? (now ? [] : [['', 'From the old fields']]).concat([['game', 'Game title (PS5)'], ['fake', 'Fake title'], ['none', 'None']])
         : ALIGN;
       var selVal = f.value.slice(1, -1);
-      /* an empty foldersBg is slices; an empty foldersVertical grid; empty foldersView strip; empty homeLayout stock */
-      if (!selVal && /^folders(Bg|Vertical|Horizontal|View)$|^homeLayout$/.test(f.key)) {
-        selVal = f.key === 'foldersBg' ? 'slices' : f.key === 'foldersView' ? 'strip' : f.key === 'homeLayout' ? 'stock' : 'grid';
+      /* an empty foldersBg is slices; an empty foldersVertical grid; empty foldersView strip */
+      if (!selVal && /^folders(Bg|Vertical|Horizontal|View)$/.test(f.key)) {
+        selVal = f.key === 'foldersBg' ? 'slices' : f.key === 'foldersView' ? 'strip' : 'grid';
       }
       var sel = uiSelect({
         options: selOpts, value: selVal, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
