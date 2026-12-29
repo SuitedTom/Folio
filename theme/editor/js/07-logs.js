@@ -127,7 +127,7 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         rmsg.textContent = 'saved: ' + a.download + ' (' + fmtSize(t.length) + ')';
         /* where to send it: a GitHub issue with the file attached */
-        var issues = ((sysInfo && sysInfo.home) || 'https://github.com/itsRealZhi/ZhiThemes').replace(/\/$/, '') + '/issues/new';
+        var issues = ((sysInfo && sysInfo.home) || 'https://github.com/SuitedTom/Folio').replace(/\/$/, '') + '/issues/new';
         rdone.innerHTML = 'Now open an issue on GitHub: <a target="_blank" rel="noopener"></a> — say in a line what ' +
           'happened and <b>attach</b> the file <b></b> (drag it into the issue).';
         rdone.querySelector('a').href = issues;
@@ -168,8 +168,8 @@
     isec.innerHTML = '<h2>Injection after a ShellUI restart</h2><p class="tip">When the PS5 interface restarts (after a ' +
       'crash), Folio waits this long before putting the theme in again, so the system loads first. Leaving rest mode ' +
       'does not restart it (the theme stays in). 5–120 s, 15 by default; it is used from the next restart.</p>' +
-      '<div class="row"><input type="number" min="5" max="120" step="1" style="width:80px"> <b>s</b> ' +
-      '<button>Save</button> <span class="tip"></span></div>';
+      '<div class="row"><input type="number" min="5" max="120" step="1" style="width:72px;text-align:center"> <b>s</b> ' +
+      '<button>Save</button> <span class="tip" style="margin:0"></span></div>';
     var irow = isec.lastChild, ival = irow.querySelector('input'), isave = irow.querySelector('button'),
         imsg = irow.querySelector('span');
     request('GET', '/injectdelay').then(function (t) {

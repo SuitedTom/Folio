@@ -369,7 +369,7 @@ class H(http.server.BaseHTTPRequestHandler):
             t = _theme(q.get('name', ''))
             return self._send(200, t['text'], 'text/plain') if t and t.get('text') else self._send(404, 'no such theme', 'text/plain')
         if u.path == '/sysinfo':
-            return self._send(200, '{"name":"Folio","version":"0.1.0-alpha","build":292,"author":"Zhi","home":"https://github.com/itsRealZhi/ZhiThemes",'
+            return self._send(200, '{"name":"Folio","version":"0.1.0","build":452,"author":"SuitedTom (based on ZhiThemes by Zhi)","home":"https://github.com/SuitedTom/Folio",'
                                    '"fw":"9.60","fwHex":"0x09600004","debug":%s,"sys":%s,"started":0}'
                               % ('true' if state['debug'] else 'false', 'true' if state['sys'] else 'false'),
                               'application/json')

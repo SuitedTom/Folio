@@ -140,6 +140,10 @@
     showSections((groups || []).map(function (g) {
       return { name: g.name, fields: g.fields.filter(function (f) { return f.key !== 'customTileChoice' && f.key !== 'customBgChoice'; }) };
     }));
+    if (!onlyModified && !query) {
+      var empNode = view.querySelector('.empty');
+      if (empNode) empNode.remove();
+    }
     /* "Vertical tiles" / "Focused tile" / "Custom tiles" change what is shown */
     if (!view.__ctHook) {
       view.__ctHook = true;

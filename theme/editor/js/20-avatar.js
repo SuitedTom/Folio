@@ -713,11 +713,13 @@
     ADV = !!on;
     if (advSw) advSw.checked = ADV;
     try { localStorage.setItem('zt.advanced', ADV ? '1' : '0'); } catch (e) {}
+    if (typeof syncMoreAdv === 'function') syncMoreAdv();
     renderTabs();
     status(ADV ? 'All options on: showing every setting' : 'Simple mode: showing essentials only', 'ok');
   }
   advSw.checked = ADV;
   advSw.onchange = function () { setAllOptions(advSw.checked); };
+  if (typeof syncMoreAdv === 'function') syncMoreAdv();
   load();
   loadSysinfo();
 })();
