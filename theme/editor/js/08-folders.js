@@ -211,10 +211,14 @@
         var im = new Image();
         im.onload = function () { ok(im); };
         im.onerror = function () { ok(null); };
-        im.src = '/icon?p=' + g.icon;
+        im.src = '/icon?p=' + String(g.icon).split('?')[0].replace(/^file:\/\//i, '');
       });
     };
     return Promise.all(ids.map(load)).then(function (imgs) {
+      if (imgs.some(function (im) { return !im; })) {
+        /* never upload or cache an incomplete mosaic; let the PS5 generate it */
+        return null;
+      }
       var mark = Math.min(ids.length, 3);   /* the folder symbol: first free square, or the 4th */
       for (var k = 0; k < 4; k++) {
         var at = slot(k), im = imgs[k];
@@ -234,10 +238,11 @@
       }
       return new Promise(function (ok) { c.toBlob(ok, 'image/png'); });
     }).then(function (blob) {
+      if (!blob) return false;
       return upPost('/background?name=' + encodeURIComponent(name), blob)
-        .then(function (r) { if (!r.ok) throw new Error('icon upload ' + r.status); });
-    }).then(function () {
-      if (foldBgs.indexOf(name) < 0) foldBgs.push(name);
+        .then(function (r) { if (!r.ok) throw new Error('icon upload ' + r.status); return true; });
+    }).then(function (uploaded) {
+      if (uploaded && foldBgs.indexOf(name) < 0) foldBgs.push(name);
       return name;
     });
   }

@@ -8009,7 +8009,7 @@
     }
     var icons = ids.slice(0, take).map(function (id) {
       var g = T.allGames && T.allGames[id];
-      var icon = String(g && g.icon || '/user/appmeta/' + id + '/icon0.png').split('?')[0];
+      var icon = String(g && g.icon || '/user/appmeta/' + id + '/icon0.png').split('?')[0].replace(/^file:\/\//i, '');
       if (!picFmt) return mosaicIcon(id, icon);
       var p = customPick(id, picFmt);
       return p && /\.png$/i.test(p.file) ? CUSTOM_DIR + p.file : icon;
@@ -8031,7 +8031,8 @@
       var icon = (h[1] || '').trim();
       if (icon && icon !== 'auto' && !/^(folio|zt)_folder_/.test(icon)) return;
       var col = /^#[0-9a-f]{6}$/i.test((h[4] || '').trim()) ? h[4].trim() : THEME.foldersColor || '#24345a';
-      var mo = mosaicFor(p.ids, col, parseFloat(h[5]));
+      var al = parseFloat(h[5]);
+      var mo = mosaicFor(p.ids, col, isNaN(al) ? folderAlphaDefault() : al);
       while (h.length < 2) h.push('');
       if (icon !== mo.name && !iconChanged) iconChanged = p;
       h[1] = mo.name;

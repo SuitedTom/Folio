@@ -72,66 +72,86 @@ struct PngReader {
   int fd = -1;
   z_stream zs;
   bool zinit = false;
-  int w = 0, h = 0, depth = 0, ctype = 0, bpp = 0;
+  int w = 0, h = 0, depth = 0, ctype = 0, bpp = 0, interlace = 0;
   size_t stride = 0;
   std::string plte, trns;
   std::vector<unsigned char> cur, prev; /* filter byte + stride */
   size_t filled = 0;
   unsigned idat_left = 0; /* bytes of the current IDAT not read yet */
   int y = 0;
+  const char *err = nullptr;
   ~PngReader() {
     if (zinit)
       inflateEnd(&zs);
     if (fd >= 0)
       close(fd);
   }
+  bool fail(const char *msg) {
+    if (!err)
+      err = msg;
+    return false;
+  }
+  void set_row_stride(size_t s) {
+    stride = s;
+    cur.assign(stride + 1, 0);
+    prev.assign(stride + 1, 0);
+    filled = 0;
+  }
   /* chunks up to the first IDAT: IHDR, PLTE, tRNS */
   bool open_png(const char *path) {
     fd = open(path, O_RDONLY);
+    if (fd < 0)
+      return fail("open failed");
     unsigned char sig[8];
-    if (fd < 0 || !read_exact(fd, sig, 8) || memcmp(sig, "\x89PNG\r\n\x1a\n", 8) != 0)
-      return false;
+    if (!read_exact(fd, sig, 8) || memcmp(sig, "\x89PNG\r\n\x1a\n", 8) != 0)
+      return fail("not a PNG");
     for (;;) {
       unsigned char hd[8];
       if (!read_exact(fd, hd, 8))
-        return false;
+        return fail("truncated header");
       const unsigned len = be32(hd);
       if (!memcmp(hd + 4, "IDAT", 4)) {
         idat_left = len;
         break;
       }
-      if (!memcmp(hd + 4, "IEND", 4) || len > (1u << 20))
-        return false;
+      if (!memcmp(hd + 4, "IEND", 4))
+        return fail("missing IDAT");
+      if (len > (1u << 20))
+        return fail("chunk too large");
       std::string body(len, '\0');
       unsigned char crc[4];
       if ((len && !read_exact(fd, &body[0], len)) || !read_exact(fd, crc, 4))
-        return false;
+        return fail("truncated chunk");
       const unsigned char *b = (const unsigned char *)body.data();
       if (!memcmp(hd + 4, "IHDR", 4) && len >= 13) {
         w = (int)be32(b);
         h = (int)be32(b + 4);
         depth = b[8];
         ctype = b[9];
-        if (b[12] != 0) /* interlaced */
-          return false;
+        interlace = b[12];
+        if (interlace != 0 && interlace != 1)
+          return fail("unsupported interlace");
       } else if (!memcmp(hd + 4, "PLTE", 4)) {
         plte = body;
       } else if (!memcmp(hd + 4, "tRNS", 4)) {
         trns = body;
       }
     }
-    if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || (depth != 8 && depth != 16) || (ctype == 3 && depth != 8))
-      return false;
+    if (w <= 0 || h <= 0 || w > 4096 || h > 4096)
+      return fail("bad dimensions");
+    const bool depth_ok = (ctype == 0 && (depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16)) ||
+                          (ctype == 3 && (depth == 1 || depth == 2 || depth == 4 || depth == 8)) ||
+                          ((ctype == 2 || ctype == 4 || ctype == 6) && (depth == 8 || depth == 16));
+    if (!depth_ok)
+      return fail("unsupported depth/type");
     const int ch = ctype == 0 ? 1 : ctype == 2 ? 3 : ctype == 3 ? 1 : ctype == 4 ? 2 : ctype == 6 ? 4 : 0;
     if (!ch)
-      return false;
-    bpp = ch * depth / 8;
-    stride = (size_t)w * bpp;
-    cur.assign(stride + 1, 0);
-    prev.assign(stride + 1, 0);
+      return fail("unsupported color type");
+    bpp = std::max(1, ch * depth / 8);
+    set_row_stride(((size_t)w * ch * depth + 7) / 8);
     memset(&zs, 0, sizeof(zs));
     zinit = inflateInit(&zs) == Z_OK;
-    return zinit;
+    return zinit ? true : fail("inflateInit failed");
   }
   /* the next row, unfiltered, in cur[1..stride] */
   bool next_row() {
@@ -140,15 +160,23 @@ struct PngReader {
     while (filled < cur.size()) {
       if (zs.avail_in == 0) {
         while (idat_left == 0) {
-          /* the CRC of this IDAT, then the next chunk must be an IDAT */
-          unsigned char hd[12];
-          if (!read_exact(fd, hd, 12) || memcmp(hd + 8, "IDAT", 4) != 0)
-            return false;
-          idat_left = be32(hd + 4);
+          /* skip the CRC of the previous IDAT, then skip ancillary chunks until next IDAT */
+          unsigned char crc[4], hd[8];
+          if (!read_exact(fd, crc, 4) || !read_exact(fd, hd, 8))
+            return fail("truncated chunk");
+          const unsigned len = be32(hd);
+          if (!memcmp(hd + 4, "IDAT", 4)) {
+            idat_left = len;
+            break;
+          }
+          if (!memcmp(hd + 4, "IEND", 4) || len > (1u << 20))
+            return fail("bad chunk in IDAT stream");
+          if (len && lseek(fd, (off_t)len, SEEK_CUR) < 0)
+            return fail("seek failed");
         }
         const size_t n = std::min<size_t>(inbuf.size(), idat_left);
         if (!read_exact(fd, inbuf.data(), n))
-          return false;
+          return fail("truncated IDAT");
         idat_left -= (unsigned)n;
         zs.next_in = inbuf.data();
         zs.avail_in = (unsigned)n;
@@ -158,9 +186,9 @@ struct PngReader {
       const int r = inflate(&zs, Z_NO_FLUSH);
       filled = cur.size() - zs.avail_out;
       if (r == Z_STREAM_END && filled < cur.size())
-        return false;
+        return fail("short inflate");
       if (r != Z_OK && r != Z_STREAM_END && r != Z_BUF_ERROR)
-        return false;
+        return fail("inflate error");
     }
     filled = 0;
     const int ft = cur[0];
@@ -173,7 +201,7 @@ struct PngReader {
       else if (ft == 2) v += b;
       else if (ft == 3) v += (a + b) / 2;
       else if (ft == 4) v += paeth(a, b, c);
-      else if (ft != 0) return false;
+      else if (ft != 0) return fail("bad filter type");
       r[i] = (unsigned char)v;
     }
     ++y;
@@ -182,45 +210,104 @@ struct PngReader {
   std::vector<unsigned char> inbuf; /* IDAT bytes; what zlib has not taken stays for the next row */
 };
 
-/* 8/16-bit, non-interlaced grey / RGB / palette / grey+alpha / RGBA; with
-   max_w, a wider picture is shrunk by a whole factor while it is read */
-bool load_png(const char *path, Image &img, int max_w = 0) {
+void decode_pixel(const PngReader &pr, const unsigned char *r, int x, unsigned char *o) {
+  const int ctype = pr.ctype, depth = pr.depth, step = depth / 8;
+  o[0] = o[1] = o[2] = 0;
+  o[3] = 255;
+  if (depth < 8) {
+    const int ppb = 8 / depth;
+    const int shift = (ppb - 1 - (x % ppb)) * depth;
+    const unsigned mask = (1u << depth) - 1u;
+    const unsigned idx = (r[x / ppb] >> shift) & mask;
+    if (ctype == 0) {
+      o[0] = o[1] = o[2] = (unsigned char)(idx * 255u / mask);
+    } else {
+      if (idx * 3 + 2 < pr.plte.size()) {
+        o[0] = (unsigned char)pr.plte[idx * 3];
+        o[1] = (unsigned char)pr.plte[idx * 3 + 1];
+        o[2] = (unsigned char)pr.plte[idx * 3 + 2];
+      }
+      if (idx < pr.trns.size())
+        o[3] = (unsigned char)pr.trns[idx];
+    }
+    return;
+  }
+  const unsigned char *s = r + (size_t)x * pr.bpp;
+  if (ctype == 0 || ctype == 4) {
+    o[0] = o[1] = o[2] = s[0];
+    if (ctype == 4) o[3] = s[step];
+  } else if (ctype == 2 || ctype == 6) {
+    o[0] = s[0]; o[1] = s[step]; o[2] = s[2 * step];
+    if (ctype == 6) o[3] = s[3 * step];
+  } else {
+    const size_t i = s[0];
+    if (i * 3 + 2 < pr.plte.size()) {
+      o[0] = (unsigned char)pr.plte[i * 3]; o[1] = (unsigned char)pr.plte[i * 3 + 1];
+      o[2] = (unsigned char)pr.plte[i * 3 + 2];
+    }
+    if (i < pr.trns.size()) o[3] = (unsigned char)pr.trns[i];
+  }
+}
+
+/* 1/2/4/8/16-bit, non-interlaced or Adam7 grey / RGB / palette / grey+alpha / RGBA;
+   with max_w, a wider non-interlaced picture is shrunk by a whole factor while it is read */
+bool load_png(const char *path, Image &img, int max_w = 0, const char **why = nullptr) {
   PngReader pr;
-  if (!pr.open_png(path))
+  if (!pr.open_png(path)) {
+    if (why) *why = pr.err ? pr.err : "open failed";
     return false;
-  const int w = pr.w, h = pr.h, bpp = pr.bpp, ctype = pr.ctype;
-  const int k = max_w > 0 && w > max_w ? w / max_w : 1;
+  }
+  const int w = pr.w, h = pr.h;
+  const int k = !pr.interlace && max_w > 0 && w > max_w ? w / max_w : 1;
   img.w = w / k;
   img.h = h / k;
-  if (img.w <= 0 || img.h <= 0)
+  if (img.w <= 0 || img.h <= 0) {
+    if (why) *why = "bad scaled dimensions";
     return false;
+  }
+  if (pr.interlace) {
+    static const int x0[7] = {0, 4, 0, 2, 0, 1, 0};
+    static const int y0[7] = {0, 0, 4, 0, 2, 0, 1};
+    static const int dx[7] = {8, 8, 4, 4, 2, 2, 1};
+    static const int dy[7] = {8, 8, 8, 4, 4, 2, 2};
+    const int ch = pr.ctype == 0 ? 1 : pr.ctype == 2 ? 3 : pr.ctype == 3 ? 1 : pr.ctype == 4 ? 2 : 4;
+    img.px.assign((size_t)w * h * 4, 255);
+    for (int p = 0; p < 7; ++p) {
+      if (w <= x0[p] || h <= y0[p])
+        continue;
+      const int pw = (w - x0[p] + dx[p] - 1) / dx[p];
+      const int ph = (h - y0[p] + dy[p] - 1) / dy[p];
+      pr.set_row_stride(((size_t)pw * ch * pr.depth + 7) / 8);
+      for (int py = 0; py < ph; ++py) {
+        if (!pr.next_row()) {
+          if (why) *why = pr.err ? pr.err : "decode failed";
+          img = Image();
+          return false;
+        }
+        const int oy = y0[p] + py * dy[p];
+        const unsigned char *r = &pr.cur[1];
+        for (int px = 0; px < pw; ++px) {
+          const int ox = x0[p] + px * dx[p];
+          decode_pixel(pr, r, px, &img.px[((size_t)oy * w + ox) * 4]);
+        }
+        pr.prev.swap(pr.cur);
+      }
+    }
+    return true;
+  }
   img.px.assign((size_t)img.w * img.h * 4, k > 1 ? 0 : 255);
   std::vector<unsigned> acc(k > 1 ? (size_t)img.w * 4 : 0);
-  const int step = pr.depth / 8; /* 16-bit: the high byte */
   for (int y = 0; y < img.h * k; ++y) {
     if (!pr.next_row()) {
+      if (why) *why = pr.err ? pr.err : "decode failed";
       img = Image();
       return false;
     }
     const unsigned char *r = &pr.cur[1];
     for (int x = 0; x < img.w * k; ++x) {
-      const unsigned char *s = r + (size_t)x * bpp;
-      unsigned char one[4] = {0, 0, 0, 255};
+      unsigned char one[4];
       unsigned char *o = k > 1 ? one : &img.px[((size_t)y * img.w + x) * 4];
-      if (ctype == 0 || ctype == 4) {
-        o[0] = o[1] = o[2] = s[0];
-        if (ctype == 4) o[3] = s[step];
-      } else if (ctype == 2 || ctype == 6) {
-        o[0] = s[0]; o[1] = s[step]; o[2] = s[2 * step];
-        if (ctype == 6) o[3] = s[3 * step];
-      } else {
-        const size_t i = s[0];
-        if (i * 3 + 2 < pr.plte.size()) {
-          o[0] = (unsigned char)pr.plte[i * 3]; o[1] = (unsigned char)pr.plte[i * 3 + 1];
-          o[2] = (unsigned char)pr.plte[i * 3 + 2];
-        }
-        if (i < pr.trns.size()) o[3] = (unsigned char)pr.trns[i];
-      }
+      decode_pixel(pr, r, x, o);
       if (k > 1)
         for (int c = 0; c < 4; ++c)
           acc[(size_t)(x / k) * 4 + c] += one[c];
@@ -237,8 +324,43 @@ bool load_png(const char *path, Image &img, int max_w = 0) {
   return true;
 }
 
+static const char kMissingTag[] = "FolioMissing\0" "1";
+
+/* Fast header scan: true if save_png marked this mosaic as missing an icon */
+bool png_is_incomplete(const char *path) {
+  const int fd = open(path, O_RDONLY);
+  if (fd < 0)
+    return false;
+  unsigned char sig[8];
+  bool incomplete = false;
+  if (read_exact(fd, sig, 8) && memcmp(sig, "\x89PNG\r\n\x1a\n", 8) == 0) {
+    for (;;) {
+      unsigned char hd[8];
+      if (!read_exact(fd, hd, 8))
+        break;
+      const unsigned len = be32(hd);
+      if (!memcmp(hd + 4, "IEND", 4))
+        break;
+      if (!memcmp(hd + 4, "tEXt", 4) && len == sizeof(kMissingTag) - 1) {
+        char body[sizeof(kMissingTag) - 1];
+        if (read_exact(fd, body, sizeof(body)) && memcmp(body, kMissingTag, sizeof(body)) == 0) {
+          incomplete = true;
+          break;
+        }
+        if (lseek(fd, 4, SEEK_CUR) < 0)
+          break;
+        continue;
+      }
+      if (lseek(fd, (off_t)len + 4, SEEK_CUR) < 0)
+        break;
+    }
+  }
+  close(fd);
+  return incomplete;
+}
+
 /* RGBA PNG, deflated a row at a time into IDAT chunks of up to 64 KB (no copy of the whole picture, raw or compressed) */
-bool save_png(const char *path, const Image &img) {
+bool save_png(const char *path, const Image &img, bool incomplete = false) {
   const std::string tmp = std::string(path) + ".tmp";
   const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
   if (fd < 0)
@@ -273,6 +395,8 @@ bool save_png(const char *path, const Image &img) {
   ihdr[8] = 8;
   ihdr[9] = 6;
   chunk("IHDR", ihdr, 13);
+  if (incomplete)
+    chunk("tEXt", (const unsigned char *)kMissingTag, sizeof(kMissingTag) - 1);
   z_stream zs;
   memset(&zs, 0, sizeof(zs));
   const bool zinit = ok && deflateInit(&zs, 6) == Z_OK;
@@ -379,21 +503,23 @@ void draw_icon(Image &img, const Image &icon, float l, float t, float w, float h
     }
 }
 
-bool load_icon(const std::string &dir, Image &icon); /* below */
+bool load_icon(const std::string &dir, Image &icon, const std::string &skip = "", const char **why = nullptr); /* below */
 
 /* a game icon: the path asked for or, when that fails (the Home may not
-   know the real name yet: icon0_07.png, homebrew in /user/app), any
-   icon0*.png of that title id */
-bool load_game_icon(const std::string &path, Image &icon) {
-  if (load_png(path.c_str(), icon))
+   know the real name yet: icon0_07.png, homebrew in /user/app, or an
+   unreadable icon0.png), any other readable icon0*.png of that title id */
+bool load_game_icon(const std::string &path, Image &icon, const char **why = nullptr) {
+  if (load_png(path.c_str(), icon, 0, why))
     return true;
   for (const char *root : {"/user/appmeta/", "/user/app/"}) {
     const size_t at = path.find(root);
     if (at != 0)
       continue;
     const std::string id = path.substr(strlen(root), 9);
-    return id.size() == 9 && (load_icon("/user/appmeta/" + id + "/", icon) ||
-                              load_icon("/user/app/" + id + "/sce_sys/", icon));
+    if (id.size() == 9 && (load_icon("/user/appmeta/" + id + "/", icon, path, why) ||
+                           load_icon("/user/app/" + id + "/sce_sys/", icon, path, why)))
+      return true;
+    break;
   }
   return false;
 }
@@ -499,10 +625,12 @@ void draw_stack(Image &img, const std::vector<std::string> &icons, int more, int
     }
     fill_rr(img, l - 4, t - 4, W + 8, H + 8, R + 4, 0, 0, 0, 0.45f); /* edge between covers */
     Image icon;
-    if (load_game_icon(icons[i], icon)) {
+    const char *why = nullptr;
+    if (load_game_icon(icons[i], icon, &why)) {
       draw_icon(img, icon, l, t, W, H, R);
       ++loaded;
     } else {
+      folio_log("folders: mosaic icon %s failed (%s)", icons[i].c_str(), why ? why : "unknown");
       fill_rr(img, l, t, W, H, R, 255, 255, 255, 0.08f);
     }
     if (i > 0)
@@ -529,16 +657,21 @@ bool folio_folder_mosaic(const std::string &name, const std::string &colour, dou
   struct stat st;
   if (stat(path.c_str(), &st) == 0) {
     /* same games, colour and opacity: already made, unless a game's picture
-       was changed after it (a custom tile replaced under the same name) */
+       was changed after it (a custom tile replaced under the same name) or
+       an icon failed to load when the cached mosaic was written */
+    const bool incomplete = png_is_incomplete(path.c_str());
     bool newer = false;
-    for (const std::string &ic : icons) {
-      struct stat is;
-      if (stat(ic.c_str(), &is) == 0 && is.st_mtime > st.st_mtime)
-        newer = true;
+    if (!incomplete) {
+      for (const std::string &ic : icons) {
+        struct stat is;
+        if (stat(ic.c_str(), &is) == 0 && is.st_mtime > st.st_mtime)
+          newer = true;
+      }
     }
-    if (!newer)
+    if (!incomplete && !newer)
       return true;
-    folio_log("folders: mosaic %s made again (a picture is newer)", name.c_str());
+    folio_log("folders: mosaic %s made again (%s)", name.c_str(),
+              incomplete ? "had missing icons" : "a picture is newer");
   }
   folio_mkdirs(dir);
   unsigned rgb = 0x24345a;
@@ -601,9 +734,16 @@ bool folio_folder_mosaic(const std::string &name, const std::string &colour, dou
   for (size_t k = 0; !stack && k < cells; ++k) {
     const float l = ox + (k % cols) * (Q + G), t = oy + (k / cols) * (QH + G);
     Image icon;
-    if (k < games && load_game_icon(icons[k], icon)) {
-      draw_icon(img, icon, l, t, Q, QH, RR);
-      ++loaded;
+    if (k < games) {
+      const char *why = nullptr;
+      if (load_game_icon(icons[k], icon, &why)) {
+        draw_icon(img, icon, l, t, Q, QH, RR);
+        ++loaded;
+      } else {
+        folio_log("folders: mosaic %s: icon %s failed (%s)", name.c_str(), icons[k].c_str(),
+                  why ? why : "unknown");
+        fill_rr(img, l, t, Q, QH, RR, 255, 255, 255, 0.08f);
+      }
     } else {
       fill_rr(img, l, t, Q, QH, RR, 255, 255, 255, 0.08f);
     }
@@ -617,9 +757,11 @@ bool folio_folder_mosaic(const std::string &name, const std::string &colour, dou
       fill_rr(img, fl, ft + h * 0.14f, w, h * 0.86f, std::min(10.f, h * 0.2f), 255, 255, 255, 1);
     }
   }
-  const bool ok = save_png(path.c_str(), img);
+  const size_t wanted = stack ? std::min<size_t>(icons.size(), 3) : games;
+  const bool incomplete = (size_t)loaded < wanted;
+  const bool ok = save_png(path.c_str(), img, incomplete);
   folio_log("folders: mosaic %s %s (%d of %zu icons%s)", name.c_str(), ok ? "written" : "NOT written",
-                 loaded, games, stack ? ", stack" : squares ? ", squares" : "");
+                 loaded, wanted, stack ? ", stack" : squares ? ", squares" : "");
   return ok;
 }
 
@@ -789,9 +931,26 @@ std::string icon_path(const std::string &dir) {
   return out;
 }
 
-bool load_icon(const std::string &dir, Image &icon) {
-  const std::string p = icon_path(dir);
-  return !p.empty() && load_png(p.c_str(), icon);
+bool load_icon(const std::string &dir, Image &icon, const std::string &skip, const char **why) {
+  const std::string main = dir + "icon0.png";
+  if (main != skip && load_png(main.c_str(), icon, 0, why))
+    return true;
+  DIR *d = opendir(dir.c_str());
+  if (!d)
+    return false;
+  bool ok = false;
+  while (struct dirent *e = readdir(d)) {
+    const std::string n = e->d_name;
+    if (n.rfind("icon0", 0) == 0 && n.size() > 9 && n.compare(n.size() - 4, 4, ".png") == 0) {
+      const std::string p = dir + n;
+      if (p != skip && load_png(p.c_str(), icon, 0, why)) {
+        ok = true;
+        break;
+      }
+    }
+  }
+  closedir(d);
+  return ok;
 }
 
 Image filled(Rgb c) {
