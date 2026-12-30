@@ -8782,6 +8782,10 @@
       folderOpenSet(closing ? '' : a[0]);
       return;
     }
+    if (cmd === 'close') {
+      try { console.log('THEME-CLOSE ' + a[0]); } catch (e) {}
+      return;
+    }
     if (cmd === 'renamekb') {
       /* older firmwares (Haul Home): the native TextField + keyboard took
          ShellUI down right after the keyboard opened (6.02); the web editor
@@ -8909,6 +8913,13 @@
       }
       if (gone.length && !T.done['options menu items removed']) done('options menu items removed (' + gone.join(', ') + ')');
       if (stripShown() && folderScreenMode()) optionsMenuSet(true);
+      /* open folder: the system's Close does nothing there, so Folio's own */
+      var sg = folderOn ? stripGame() : null;
+      if (sg && sg.game.id === titleId)
+        list = list.map(function (it) {
+          return it && it.id === 'MENU_ID_APPLICATION_CLOSE'
+            ? own([menuItem('folio-close', it.label, 'foliofolder:close?' + titleId)])[0] : it;
+        });
       return own(top).concat(list, own(extra));
     }, function (e) {
       log('options menu: native options of ' + titleId + ' failed: ' + e);

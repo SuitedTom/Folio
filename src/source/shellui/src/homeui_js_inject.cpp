@@ -25,6 +25,8 @@ later version. See LICENSE and NOTICE.  */
 #include "folio_native_theme.hpp"
 #include "folio_storage.hpp"
 
+extern "C" uint32_t sceLncUtilKillApp(uint32_t appId);
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -4100,6 +4102,19 @@ void ConsoleLog_Hook(MonoString *msg, int level, void *error, void *userarg) {
       const size_t sp = text.find(' ', 11);
       if (sp == std::string::npos || !folio_lang_texts_set(text.substr(11, sp - 11), text.substr(sp + 1)))
         folio_logl('W', "js: THEME-LANG refused (%zu bytes)", text.size());
+      return;
+    }
+    /* Options > Close of a game in an open folder: "THEME-CLOSE <titleId>" */
+    if (text.rfind("THEME-CLOSE ", 0) == 0) {
+      const std::string want = text.substr(12, 16);
+      std::string running;
+      int app_id = -1;
+      if (sceSystemServiceGetAppIdOfRunningBigApp && sceSystemServiceGetAppTitleId &&
+          Get_Running_App_TID(running, app_id) && running == want) {
+        const uint32_t rc = sceLncUtilKillApp(static_cast<uint32_t>(app_id));
+        folio_logl('A', "js: menu: close %s (0x%x)", want.c_str(), rc);
+      } else
+        folio_logl('W', "js: menu: close %s: not the running app (%s)", want.c_str(), running.c_str());
       return;
     }
     /* About's QR code open / closed: "THEME-QRFOCUS <1|0>" */
