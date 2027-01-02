@@ -165,7 +165,7 @@
         var chunks = [];
         var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: k === 'bg' ? 14000000 : 8000000 });
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-        rec.onerror = function (e) { no(new Error('video recording failed: ' + (e.error || e))); };
+        rec.onerror = function (e) { no(new Error('The video was not made: ' + (e.error || e))); };
         rec.onstop = function () {
           stream.getTracks().forEach(function (t) { t.stop(); });
           new Blob(chunks).arrayBuffer().then(function (buf) {
@@ -223,7 +223,7 @@
   /* the moving cut as an MP4 (H.264): played in real time into MediaRecorder */
   function mediaMp4(m, k, c, onStep) {
     var mime = mp4Mime();
-    if (!mime) return Promise.reject(new Error('this browser cannot make MP4 videos: use Chrome or Edge'));
+    if (!mime) return Promise.reject(new Error('This browser cannot make the video. Use Chrome or Edge.'));
     if (smoothUsed(m)) return smoothMp4(m, k, c, onStep, mime);
     var o = CT_OUT[k], r = cropRect(m, k, c);
     var cv = document.createElement('canvas');
@@ -252,7 +252,7 @@
       var chunks = [];
       var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: k === 'bg' ? 14000000 : 8000000 });
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-      rec.onerror = function (e) { no(new Error('video recording failed: ' + (e.error || e))); };
+      rec.onerror = function (e) { no(new Error('The video was not made: ' + (e.error || e))); };
       rec.onstop = function () {
         stream.getTracks().forEach(function (t) { t.stop(); });
         new Blob(chunks).arrayBuffer().then(function (buf) {

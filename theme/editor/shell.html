@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#121210">
+<meta name="theme-color" content="#0b0a07">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,54 +19,24 @@
 </style>
 </head>
 <body>
-<div class="top">
-<header>
-  <button type="button" id="btnRailToggle" class="icon-btn rail-toggle" title="Collapse or expand navigation" aria-label="Toggle navigation rail" aria-expanded="true">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>
-  </button>
-  <div class="brand"><img class="logo" id="brandLogo" alt=""><div class="brand-txt"><h1>Folio</h1><span class="brand-sub">Modified from ZhiThemes by Zhi</span></div></div>
-  <div id="themeTitleBox"><div id="themeTitle" title="The theme in use. To change its name: Theme ▾ → Rename">…</div></div><span class="grow"></span>
-  <span id="fwinfo" title="PS5 firmware and Folio version"></span>
-  <span id="status"><span id="statusTxt">loading…</span><i id="stBar"></i></span>
-  <span class="sep"></span>
-  <button type="button" id="btnQuickSearch" class="ui-kbtn" title="Search every setting (Ctrl+K)" aria-label="Search settings">
-    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.8"/><path d="M13.5 13.5L17.5 17.5"/></svg>
-    <span class="ui-kbtn-txt">Search…</span>
-    <span class="kbd">Ctrl K</span>
-  </button>
-  <label class="ui-toggle advsw" title="Show every setting (off = Simple mode with essentials only)"><span class="advtxt">All options</span><input type="checkbox" id="advSwitch" role="switch"><span class="ui-toggle-track"></span></label>
-  <div id="themesWrap">
-    <button id="btnThemes" type="button" title="Switch, create, rename or delete themes"><span class="th-lbl">Theme: </span><b id="themeNow">…</b><span class="th-caret" aria-hidden="true"> ▾</span></button>
-    <div id="themesPanel"></div>
+<header id="top">
+  <div class="brand"><img class="logo" id="brandLogo" alt=""><div><h1>Folio</h1><p>Modified from <span>ZhiThemes by Zhi</span></p></div></div>
+  <nav id="tabs" aria-label="Pages"></nav>
+  <div class="tools">
+    <button type="button" id="btnQuickSearch" class="ico" title="Search every setting (Ctrl+K)" aria-label="Search every setting"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/></svg></button>
+    <button type="button" id="btnUndo" class="ico" aria-label="Undo the last change" disabled><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5"/><path d="M4 10h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button type="button" id="btnThemes" title="Change, add, rename or delete themes" aria-haspopup="dialog" aria-label="Themes"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.5 0 2-.9 2-1.8 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.9-1.7h2.1a3.7 3.7 0 0 0 3.7-3.8c0-4-3.8-6.9-8.5-6.9z"/><circle cx="7.8" cy="11" r=".7"/><circle cx="11" cy="7.5" r=".7"/><circle cx="15.5" cy="8.6" r=".7"/></svg><b id="themeNow">…</b></button>
+    <button type="button" id="btnApply" class="main" title="Save on the PS5 and reload its Home (Ctrl+S)">Apply</button>
   </div>
-  <label class="btn" for="file" title="Install a .folio or .ztheme pack">Install</label>
-  <input type="file" id="file" accept=".folio,.ztheme,.zip,.js,text/javascript,text/plain">
-  <!-- "Letra…" cancelado (Folio 11) -->
-  <input type="file" id="fontfile" accept=".otf,.ttf,.ttc">
-  <input type="file" id="ps5bgfile" accept=".png,.jpg,.jpeg,.mp4">
-  <button id="btnDownload" type="button" title="Save the active theme as a .folio pack">Download</button>
-  <button id="btnFactory" type="button" title="Put every field back to the PS5 stock value and apply">Reset all</button>
-  <div id="moreWrap"><button id="btnMore" type="button" title="More actions" aria-label="More actions" aria-haspopup="menu">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-  </button>
-    <div id="moreMenu" role="menu">
-      <button type="button" data-do="adv" class="more-adv-only">All options: Off</button>
-      <button type="button" data-do="install">Install theme…</button>
-      <button type="button" data-do="download">Download .folio</button>
-      <button type="button" data-do="reset" class="danger">Reset all to stock</button>
-    </div>
-  </div>
-  <button type="button" id="btnUndo" title="Undo last change (Ctrl+Z)" aria-label="Undo last change" disabled>
-    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3 9l4 4"/><path d="M3 9h9a5 5 0 0 1 0 10h-2"/></svg>
-    <span class="undo-txt">Undo</span>
-  </button>
-  <button id="btnApply" type="button" class="primary" title="Save on the console and reload Home (Ctrl+S)">Apply</button>
-  <span id="reloadCount" hidden title="Home reloads in this ShellUI since it started"></span>
 </header>
-</div>
-<nav id="tabs" aria-label="Primary navigation"></nav>
 <div id="tabhead"></div>
 <main id="view"></main>
+<footer id="foot"><span id="fwinfo"></span><span id="reloadCount" hidden title="How often the Home was reloaded since the PS5's interface started"></span></footer>
+<div id="status" role="status" aria-live="polite"><span id="statusTxt"></span><i id="stBar"></i></div>
+<label class="ui-toggle advsw" title="Show every setting. Off: only the main ones."><span>All options</span><input type="checkbox" id="advSwitch" role="switch"><span class="ui-toggle-track"></span></label>
+<input type="file" id="file" accept=".folio,.ztheme,.zip,.js,text/javascript,text/plain" hidden>
+<input type="file" id="fontfile" accept=".otf,.ttf,.ttc" hidden>
+<input type="file" id="ps5bgfile" accept=".png,.jpg,.jpeg,.mp4" hidden>
 <script>
 /*__FOLIO_EDITOR_JS__*/
 </script>

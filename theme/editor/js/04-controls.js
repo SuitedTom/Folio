@@ -99,7 +99,7 @@
     el.className = 'card';
     var fab = factoryOf(f.hint);
     if (fab !== null && fab !== f.value) el.classList.add('changed');
-    el.innerHTML = '<div class="head"><span class="key"></span><code class="id"></code><button class="reset">↺</button></div>' +
+    el.innerHTML = '<div class="head"><span class="key"></span><code class="id"></code><button type="button" class="reset" aria-label="Back to the PS5 default">' + IC.undo + '</button></div>' +
                    '<div class="hint"></div><div class="ctl"></div>';
     el.querySelector('.key').textContent = labelOf(f.key);
     el.querySelector('.id').textContent = f.key;
@@ -110,18 +110,17 @@
     hintEl.id = hintId;
     el.querySelector('.key').title = '';
     hintEl.innerHTML = html(hint) + (fab !== null ? (hint ? ' · ' : '') + '<span class="fab">default ' + html(showValue(fab)) + '</span>' : '') +
-      (RETIRED.test(f.key) ? ' · <b>old field</b>: ↺ removes it' : '');
-    /* Subtle clickable info popover with default value + internal PS5 field ID */
+      (RETIRED.test(f.key) ? ' · <b>old field</b>: the arrow removes it' : '');
+    /* what it does, the PS5's own value and the field's name in theme.js */
     var infoBtn = uiInfo(
-      hint || labelOf(f.key),
-      [['Default', fab !== null ? showValue(fab) : null], ['Field', f.key], ['Current', showValue(f.value)]]
+      (hint || labelOf(f.key)) + (RETIRED.test(f.key) ? ' (An old field: the arrow removes it.)' : ''),
+      [['PS5 default', fab !== null ? showValue(fab) : null], ['In theme.js', f.key]]
     );
     el.querySelector('.head').insertBefore(infoBtn, el.querySelector('.reset'));
     /* an advanced field says so cleanly beside its label */
     if (isAdvanced(f.key)) {
       el.classList.add('adv');
-      el.querySelector('.key').insertAdjacentHTML('afterend',
-        '<span class="advtag" title="Advanced setting">Advanced</span>');
+      el.querySelector('.key').insertAdjacentHTML('afterend', '<span class="advtag">advanced</span>');
     }
     var reset = el.querySelector('.reset');
     if (fab === null) reset.remove();
@@ -214,7 +213,6 @@
          the PC (/data/Folio/backgrounds), picked from the list */
       var itx = document.createElement('input');
       itx.type = 'text';
-      itx.className = 'btn';
       itx.placeholder = 'stock';
       itx.value = f.value.slice(1, -1);
       itx.setAttribute('list', 'sysicons');
@@ -246,8 +244,7 @@
       if (iprev) itx.style.display = 'none';
       if (iprev) {
         var ipick = document.createElement('button');
-        ipick.className = 'btn';
-        ipick.textContent = 'Pick…';
+        ipick.textContent = 'Pick an icon';
         ipick.title = 'See the PS5 system icons and pick one';
         ipick.onclick = function () {
           iconPicker(function (name) {
@@ -262,7 +259,7 @@
       }
       showIcon();
       var isel = uiSelect({
-        options: [['', 'Your images…']], value: '', searchable: true, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
+        options: [['', 'Your images']], value: '', searchable: true, ariaLabel: labelOf(f.key), ariaDescribedBy: hintId,
         onChange: function (val) {
           if (!val) return;
           itx.value = val;
@@ -274,8 +271,7 @@
       }).catch(function () {});
       ctl.appendChild(isel);
       var isend = document.createElement('button');
-      isend.className = 'btn';
-      isend.textContent = 'Upload image…';
+      isend.textContent = 'Upload';
       isend.title = '.png with transparency, square (e.g. 96×96)';
       isend.onclick = function () { bgUploadKey = f.key; document.getElementById('ps5bgfile').click(); };
       ctl.appendChild(isend);
@@ -304,8 +300,7 @@
       }).catch(function () {});
       ctl.appendChild(asel);
       var amake = document.createElement('button');
-      amake.className = 'btn';
-      amake.textContent = 'Make avatar…';
+      amake.textContent = 'Make avatar';
       amake.title = 'Picture, GIF, animated WebP or video (.mp4): made square and small enough for the PS5';
       amake.onclick = function () {
         var inp = document.createElement('input');
@@ -316,18 +311,17 @@
       };
       ctl.appendChild(amake);
       var adel = document.createElement('button');
-      adel.className = 'btn';
       adel.textContent = 'Delete';
       adel.title = 'Delete the selected file from the PS5';
       adel.onclick = function () {
         var n = asel.value;
         if (!n) return;
-        uiConfirm({ title: 'Delete avatar', message: 'Delete ' + n + ' from the PS5?', okText: 'Delete', danger: true }).then(function (ok) {
+        uiBox({ title: 'Delete this avatar?', message: n + ' goes from the PS5.', ok: 'Delete', danger: true }).then(function (ok) {
           if (!ok) return;
           request('POST', '/avatar/delete?name=' + encodeURIComponent(n)).then(function () {
             setField('avatar', "''"); setField('avatarOn', 'false'); setField('avatarCrop', "''");
             renderTabs(); return apply();
-          }).then(function () { status('avatar ' + n + ' deleted', 'ok'); uiToast('Avatar deleted', 'ok'); }).catch(fail);
+          }).then(function () { status('Avatar deleted', 'ok'); }).catch(fail);
         });
       };
       ctl.appendChild(adel);
@@ -345,22 +339,20 @@
       }).catch(function () {});
       ctl.appendChild(msel);
       var mplay = document.createElement('button');
-      mplay.className = 'btn';
-      mplay.textContent = '\u25b6';
+      mplay.textContent = 'Listen';
       mplay.title = 'Listen here (from the PS5)';
       mplay.onclick = function () {
         var n = msel.value;
-        if (musicPreview) { musicPreview.pause(); var was = musicPreview.__name; musicPreview = null; mplay.textContent = '\u25b6'; if (was === n) return; }
+        if (musicPreview) { musicPreview.pause(); var was = musicPreview.__name; musicPreview = null; mplay.textContent = 'Listen'; if (was === n) return; }
         if (!n) return;
         musicPreview = new Audio('/asset?kind=wallpapers&name=' + encodeURIComponent(n));
         musicPreview.__name = n;
-        musicPreview.onended = function () { mplay.textContent = '\u25b6'; musicPreview = null; };
-        musicPreview.play().then(function () { mplay.textContent = '\u25a0'; }, function () { musicPreview = null; status('this browser cannot play ' + n + ' (the PS5 may still play it)', 'err'); });
+        musicPreview.onended = function () { mplay.textContent = 'Listen'; musicPreview = null; };
+        musicPreview.play().then(function () { mplay.textContent = 'Stop'; }, function () { musicPreview = null; status('This browser cannot play ' + n + '. The PS5 may still play it.', 'err'); });
       };
       ctl.appendChild(mplay);
       var msend = document.createElement('button');
-      msend.className = 'btn';
-      msend.textContent = 'Upload music…';
+      msend.textContent = 'Upload music';
       msend.title = '.mp3, .m4a, .aac, .wav, .at9 or .mp4';
       msend.onclick = function () {
         bgUploadKey = f.key;
@@ -389,8 +381,7 @@
       }).catch(function () {});
       ctl.appendChild(bsel);
       var bsend = document.createElement('button');
-      bsend.className = 'btn';
-      bsend.textContent = f.key === 'wallpaper' || f.key === 'sysBg' ? 'Upload image / video…' : 'Upload image…';
+      bsend.textContent = 'Upload';
       bsend.title = f.key === 'wallpaper' || f.key === 'sysBg' ? '.png or .jpg, 1920×1080, or an .mp4 video' : '.png or .jpg, 1920×1080';
       bsend.onclick = function () { bgUploadKey = f.key; document.getElementById('ps5bgfile').click(); };
       ctl.appendChild(bsend);
@@ -467,7 +458,7 @@
           setField(f.key, jsString(val)); mark(jsString(val));
           if (f.key === 'systemFont' && val) fontMissingSame();
           if (f.key === 'particlesStyle' && val && foldField('particlesOn') !== 'true') { setField('particlesOn', 'true'); renderTabs(); }
-          if (moved) { renderTabs(); status('old name fields converted (game / fake title): Apply to keep them'); }
+          if (moved) { renderTabs(); status('This theme is from an older version: its title settings were converted. Apply to keep them.'); }
         }
       });
       ctl.appendChild(sel);
@@ -478,8 +469,7 @@
           sel.value = now;
         }).catch(function () {});
         var send = document.createElement('button');
-        send.className = 'btn';
-        send.textContent = 'Upload my font…';
+        send.textContent = 'Upload my font';
         send.title = '.otf or .ttf; applied at once';
         send.onclick = function () { fontUploadKey = f.key; document.getElementById('fontfile').click(); };
         ctl.appendChild(send);
@@ -605,8 +595,7 @@
         if (im) im.onerror = function () { fprev.innerHTML = ''; };
       };
       var fpick = document.createElement('button');
-      fpick.className = 'btn';
-      fpick.textContent = 'Pick…';
+      fpick.textContent = 'Pick';
       fpick.title = 'The button before this hint (a PS5 icon)';
       fpick.onclick = function () {
         iconPicker(function (name) {
@@ -617,8 +606,7 @@
         });
       };
       var fnone = document.createElement('button');
-      fnone.className = 'btn';
-      fnone.textContent = '✕';
+      fnone.innerHTML = IC.close; fnone.className = 'ico small';
       fnone.title = 'No button';
       fnone.onclick = function () { setField(bkey, "''"); showBtn(); el.dispatchEvent(new Event('change', { bubbles: true })); };
       ctl.insertBefore(fnone, ctl.firstChild);

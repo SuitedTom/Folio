@@ -27,7 +27,7 @@
     var u8 = function () { return d[p++]; };
     var u16 = function () { var v = d[p] | d[p + 1] << 8; p += 2; return v; };
     var sig = String.fromCharCode(d[0], d[1], d[2]);
-    if (sig !== 'GIF') throw new Error('not a GIF');
+    if (sig !== 'GIF') throw new Error('That is not a GIF.');
     p = 6;
     var W = u16(), H = u16(), packed = u8();
     p += 2;
@@ -120,7 +120,7 @@
       gce = { disposal: 0, delay: 100, transparent: -1 };
       if (frames.length >= 600) break;
     }
-    if (!frames.length) throw new Error('no frames in this GIF');
+    if (!frames.length) throw new Error('There is no picture in this GIF.');
     return frames;
   }
   /* GIF / WebP frames as ImageBitmaps with their delay */
@@ -129,7 +129,7 @@
     if (!Dec) {
       if (/\.gif$/i.test(file.name) || file.type === 'image/gif')
         return file.arrayBuffer().then(gifFrames);
-      return Promise.reject(new Error('an animated WebP needs ImageDecoder (only on https pages): use a GIF or a video'));
+      return Promise.reject(new Error('This browser cannot open a moving WebP here. Use a GIF or a video.'));
     }
     var dec = new Dec({ data: file.stream(), type: file.type || (/\.webp$/i.test(file.name) ? 'image/webp' : 'image/gif') });
     return dec.tracks.ready.then(function () { return dec.completed; }).then(function () {
@@ -153,7 +153,7 @@
     return new Promise(function (resolve, reject) {
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () { resolve(img); };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('not a picture')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('That is not a picture.')); };
       img.src = url;
     });
   }
@@ -161,7 +161,7 @@
     return new Promise(function (resolve, reject) {
       var v = document.createElement('video'), url = URL.createObjectURL(file);
       v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = url;
-      v.onerror = function () { URL.revokeObjectURL(url); reject(new Error('the browser cannot play this video')); };
+      v.onerror = function () { URL.revokeObjectURL(url); reject(new Error('This browser cannot play that video.')); };
       v.onloadeddata = function () {
         v.onloadeddata = null;
         if (isFinite(v.duration) && v.duration > 0.05) { resolve(v); return; }
@@ -323,10 +323,9 @@
       list = list.filter(function (f, i) { return i % 2 === 0; }).map(function (f) { return { canvas: f.canvas, delay: f.delay * 2 }; });
       if (list.length < 2) break;
     }
-    return Promise.reject(new Error('could not make it small enough (shorter part, fewer fps or a smaller size)'));
+    return Promise.reject(new Error('It is too big for the PS5. Take a shorter part, or fewer frames a second.'));
   }
   function uploadAvatarResult(r) {
-    status('avatar: uploading ' + r.name + ' (' + r.info + ')…');
     return upPost('/background?kind=avatars&name=' + encodeURIComponent(r.name), r.blob)
       .then(function (res) { return res.text().then(function (t) { if (!res.ok) throw new Error(t); }); })
       .then(function () {
@@ -336,7 +335,7 @@
         renderTabs();
         return apply();
       })
-      .then(function () { status('avatar ' + r.name + ' uploaded (' + r.info + ')', 'ok'); });
+      .then(function () { status('Your avatar is on the PS5 and in use', 'ok'); });
   }
   /* the window: circle over the picture, drag = move, wheel / slider = zoom */
   function openAvatarMaker(file) {
@@ -344,7 +343,7 @@
     /* a GIF goes whole to the PS5 with the crop (up to 8 MB) */
     var whole = (/\.gif$/i.test(file.name) || file.type === 'image/gif') && file.size <= AVATAR_MAX_GIF;
     var video = /\.(mp4|m4v|webm|mov)$/i.test(file.name) || /^video\//.test(file.type);
-    status('avatar: reading ' + file.name + '…');
+    status('Reading ' + file.name + '…');
     var loading = video ? avatarLoadVideo(file) : animated ? avatarDecodeAll(file) : avatarLoadImage(file);
     loading.then(function (src) {
       var frames = animated ? src : null, still = !video && !animated ? src : null, vid = video ? src : null;
@@ -356,22 +355,21 @@
       var S = { zoom: 1, cx: W / 2, cy: H / 2, start: 0, length: Math.min(4, VD),
                 fps: 15, size: 256 };
       var ov = document.createElement('div');
-      ov.className = 'avatar-maker';
+      ov.className = 'back';
       ov.innerHTML =
-        '<div class="am-box"><h3>Avatar</h3>' +
+        '<div class="box am-box" role="dialog" aria-modal="true" aria-label="Avatar"><h3>Avatar</h3>' +
         '<div class="am-main"><div class="am-left"><canvas class="am-view" width="360" height="360"></canvas>' +
         (vid ? '<canvas class="am-time" width="720" height="68"></canvas>' +
-               '<div class="am-play"><button class="btn am-pp">Pause</button><span class="am-tc"></span></div>' : '') +
+               '<div class="am-play"><button type="button" class="am-pp">Pause</button><span class="am-tc"></span></div>' : '') +
         '</div><div class="am-ctl">' +
         '<label>Zoom <span class="am-slot-zoom"></span></label>' +
-        (vid ? '<label>Start (s) <span class="am-slot-start"></span></label>' +
-               '<label>Length (s) <span class="am-slot-length"></span></label>' : '') +
-        (!whole && (vid || frames) ? '<label>Frames per second <span class="am-slot-fps"></span></label>' : '') +
-        '<p class="am-info"></p><p class="tip">Drag the picture to move it inside the circle; mouse wheel or Zoom to make it bigger. ' +
-        (whole ? 'The GIF is sent as it is with this circle: the PS5 cuts it out and makes it fit (256 px, up to 120 frames). ' +
-                 'Until that is done (a few seconds) the avatar shows still.'
-               : 'The avatar is made at 256 px (the most the PS5 plays well); an animated one only smaller if it passes 2 MB.') + '</p>' +
-        '<div class="am-btns"><button class="btn am-ok">Make avatar</button><button class="btn am-cancel">Cancel</button></div>' +
+        (vid ? '<label>Starts at (seconds) <span class="am-slot-start"></span></label>' +
+               '<label>Lasts (seconds) <span class="am-slot-length"></span></label>' : '') +
+        (!whole && (vid || frames) ? '<label>Frames a second <span class="am-slot-fps"></span></label>' : '') +
+        '<p class="am-info"></p><p class="tip" style="margin:0">Drag the picture to move it inside the circle. ' +
+        (whole ? 'The GIF goes as it is, and the PS5 cuts it out with this circle: for a few seconds the avatar stands still.'
+               : 'It is made at 256 px, the most the PS5 plays well.') + '</p>' +
+        '<div class="acts"><button type="button" class="am-cancel">Cancel</button><button type="button" class="main am-ok">Make avatar</button></div>' +
         '</div></div></div>';
       var zSl = uiSlider({ min: 1, max: 6, step: 0.01, value: S.zoom, ariaLabel: 'Zoom' });
       zSl.dataset.k = 'zoom'; ov.querySelector('.am-slot-zoom').appendChild(zSl);
@@ -390,6 +388,8 @@
         ov.querySelector('.am-slot-fps').appendChild(fpsSel);
       }
       document.body.appendChild(ov);
+      var off = uiOnTop(function () { close(); });
+      stHide(0);
       var cv = ov.querySelector('canvas.am-view'), ctx = cv.getContext('2d'), info = ov.querySelector('.am-info');
       var crop = function () {
         var side = Math.min(W, H) / S.zoom;
@@ -420,13 +420,11 @@
         ctx.restore();
         if (vid) {
           var u = used(), cut = S.length > u + 0.05;
-          info.textContent = W + '×' + H + ', video ' + VD.toFixed(1) + ' s → ' + S.start.toFixed(1) + '–' + (S.start + u).toFixed(1) +
-                             ' s, ' + count() + ' frames at ' + S.fps + ' fps' +
-                             (cut ? ' (the GIF holds 120 frames: the last ' + (S.length - u).toFixed(1) + ' s are cut; fewer fps keeps more)' : '');
+          info.textContent = 'From ' + S.start.toFixed(1) + ' to ' + (S.start + u).toFixed(1) + ' of ' + VD.toFixed(1) + ' seconds, ' + count() + ' frames.' +
+                             (cut ? ' It holds 120 frames, so the last ' + (S.length - u).toFixed(1) + ' seconds are left out: fewer frames a second keep more.' : '');
           timeline();
         } else
-          info.textContent = W + '×' + H + (frames ? ', ' + frames.length + ' frames' : '') +
-                             ' → ' + count() + ' frame' + (count() > 1 ? 's' : '');
+          info.textContent = W + '×' + H + (frames ? ', ' + frames.length + ' frames' + (count() < frames.length ? ', ' + count() + ' of them used' : '') : '') + '.';
       };
       /* the video's time line: the whole video, the part in the GIF (blue),
          the part cut by the 120 frames (red), where it plays now (white);
@@ -441,8 +439,7 @@
         tlx.fillStyle = '#f2cf3a'; tlx.fillRect(px(S.start), 8, Math.max(2, px(u)), h - 16);
         var t = vid.currentTime;
         tlx.fillStyle = '#fff'; tlx.fillRect(Math.min(w - 3, px(t)), 0, 3, h);
-        if (tc) tc.textContent = (t - S.start).toFixed(2) + ' / ' + u.toFixed(2) + ' s · frame ' +
-                                 Math.min(count(), Math.floor((t - S.start) * S.fps) + 1) + ' of ' + count();
+        if (tc) tc.textContent = Math.max(0, t - S.start).toFixed(1) + ' of ' + u.toFixed(1) + ' s';
       };
       ov.querySelectorAll('[data-k]').forEach(function (el) {
         var k = el.getAttribute('data-k');
@@ -531,8 +528,9 @@
         if (timer) clearTimeout(timer);
         if (vid) { playing = false; if (raf) cancelAnimationFrame(raf); vid.pause(); }
         ov.remove();
+        off();
       };
-      ov.querySelector('.am-cancel').onclick = function () { close(); status('avatar: cancelled'); };
+      ov.querySelector('.am-cancel').onclick = function () { close(); };
       ov.querySelector('.am-ok').onclick = function () {
         var c = crop(), n = count(), list = [], btn = this;
         btn.disabled = true;
@@ -553,7 +551,7 @@
             var fc = avatarCanvas(256);
             avatarDraw(fc.getContext('2d'), vid, c, 256);
             list.push({ canvas: fc, delay: 1000 / S.fps });
-            info.textContent = 'frame ' + (k + 1) + ' of ' + n + '…';
+            info.textContent = 'Frame ' + (k + 1) + ' of ' + n + '…';
             return grabVideo(k + 1);
           });
         };
@@ -577,13 +575,12 @@
           job = Promise.resolve();
         }
         job.then(function () {
-          info.textContent = 'making the GIF…';
+          info.textContent = 'Making the GIF…';
           return avatarEncode(list, avatarName(file), S.size, AVATAR_MAX_BYTES);
         }).then(function (r) { close(); return uploadAvatarResult(r); })
           .catch(function (e) { btn.disabled = false; info.textContent = e.message; fail(e); });
       };
       if (vid) avatarSeek(vid, 0).then(function () { draw(); setPlaying(true); }); else draw();
-      status('avatar: place the circle and press Make avatar');
     }).catch(fail);
   }
 
@@ -605,11 +602,11 @@
   }
   function musicMp4(file, onStep) {
     var mime = musicMime();
-    if (!mime) return Promise.reject(new Error('this browser cannot make MP4 with sound: use Chrome or Edge (recent)'));
+    if (!mime) return Promise.reject(new Error('This browser cannot make the music file. Use a recent Chrome or Edge.'));
     var Ctx = window.AudioContext || window.webkitAudioContext;
     var ac = new Ctx();
     return file.arrayBuffer().then(function (buf) {
-      return new Promise(function (ok, no) { ac.decodeAudioData(buf, ok, function () { no(new Error('no sound found in ' + file.name + ' (or this browser cannot read it)')); }); });
+      return new Promise(function (ok, no) { ac.decodeAudioData(buf, ok, function () { no(new Error('No sound was found in ' + file.name + '.')); }); });
     }).then(function (audio) {
       return new Promise(function (ok, no) {
         var dest = ac.createMediaStreamDestination(), src = ac.createBufferSource();
@@ -620,7 +617,7 @@
         var chunks = [], rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 192000, videoBitsPerSecond: 50000 });
         var timer = null, t0 = 0;
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-        rec.onerror = function (e) { clearInterval(timer); no(new Error('recording failed: ' + (e.error || e))); };
+        rec.onerror = function (e) { clearInterval(timer); no(new Error('The music file was not made: ' + (e.error || e))); };
         rec.onstop = function () {
           clearInterval(timer);
           stream.getTracks().forEach(function (t) { t.stop(); });
@@ -650,10 +647,9 @@
     ev.target.accept = '.png,.jpg,.jpeg,.mp4';
     var name = uploadName(file.name);
     var video = /\.mp4$/i.test(name), music = bgUploadKey === 'homeMusic';
-    if (music && !video && !AUDIO_FILE.test(name)) { status('music files only: .mp3 .m4a .aac .wav .at9 .ogg .mp4', 'err'); return; }
-    if (!music && AUDIO_FILE.test(name)) { status('music files go to Sounds > Music file', 'err'); return; }
-    if (video && !music && bgUploadKey !== 'wallpaper' && bgUploadKey !== 'sysBg') { status('videos only as the wallpaper or behind Settings', 'err'); return; }
-    status('uploading ' + (video ? 'video (' + (file.size / 1048576).toFixed(1) + ' MB)' : 'image (' + Math.round(file.size / 1024) + ' KB)') + '…');
+    if (music && !video && !AUDIO_FILE.test(name)) { status('That is not music. It can be .mp3, .m4a, .aac, .wav, .at9, .ogg or .mp4', 'err'); return; }
+    if (!music && AUDIO_FILE.test(name)) { status('That is music, and this is for a picture or a video', 'err'); return; }
+    if (video && !music && bgUploadKey !== 'wallpaper' && bgUploadKey !== 'sysBg') { status('A video can only be the wallpaper or behind Settings. Here it has to be a picture', 'err'); return; }
     /* icons to icons/, the rest (wallpaper, overlay, Settings background) to wallpapers/ */
     var kind = /Icon$|^tabsGroup(Left|Right)$|^particlesImage$/.test(bgUploadKey) ? 'icons' : 'wallpapers';
     /* music (an .mp4 too: only its sound is kept, with a tiny picture, so it takes no big video decoder next to the tile and background videos) is made into an MP4 here first */
@@ -661,9 +657,8 @@
     if (music) {
       name = name.replace(/\.[^.]+$/, '') + '.mp4';
       ready = musicMp4(file, function (f, dur) {
-        statusProg('making ' + name + ' (MP4 with AAC sound, plays in real time: ' + Math.round(dur) + ' s) ' +
-                   Math.round(f * 100) + '%… keep this tab in front', f);
-      }).then(function (b) { statusEl.classList.remove('prog', 'wait'); return b; });
+        statusProg('Making ' + name + '. It takes as long as the song (' + Math.round(dur) + ' s). Keep this page in front', f);
+      }).then(function (b) { statusIdle(); return b; });
     }
     ready.then(function (body) { return upPost('/background?kind=' + kind + '&name=' + encodeURIComponent(name), body); })
       .then(function (r) { return r.text().then(function (t) { if (!r.ok) throw new Error(t); }); })
@@ -678,7 +673,7 @@
           setField(bgUploadKey === 'bgOverlay' ? 'bgOverlayOn' : bgUploadKey === 'sysBg' ? 'sysBgOn' : 'wallpaperOn', 'true');
         renderTabs(); return apply();
       })
-      .then(function () { status((music ? 'music ' : video ? 'video ' : 'image ') + name + ' uploaded', 'ok'); })
+      .then(function () { status((music ? 'Your music' : video ? 'Your video' : 'Your picture') + ' is on the PS5 and in use', 'ok'); })
       .catch(fail);
   };
   function undoChange() {
@@ -686,7 +681,7 @@
     source = history.pop(); lastPush = 0;
     syncUndoBtn();
     renderTabs();
-    status('Undone' + (history.length ? ' (' + history.length + ' left)' : ''), 'ok');
+    status('Undone' + (history.length ? '. ' + history.length + ' more to undo' : ''), 'ok');
     if (V.live) changed();
   }
   var undoBtn = document.getElementById('btnUndo');
@@ -699,27 +694,24 @@
       undoChange();
       return;
     }
-    if (current !== 'visual' || typing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (current !== 'visual' || typing || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector('.back, .sheet')) return;
     var e = BY[V.sel], step = ev.shiftKey ? 10 : 1;
-    if (ev.key === 'Escape') { select(null); return; }
     if (!e) return;
     var keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (keys[ev.key]) { ev.preventDefault(); nudge(e, '', keys[ev.key][0], keys[ev.key][1]); }
     else if (ev.key === 'h' || ev.key === 'H') nudge(e, 'h');
   });
 
-  var advSw = document.getElementById('advSwitch');
   function setAllOptions(on) {
     ADV = !!on;
-    if (advSw) advSw.checked = ADV;
-    try { localStorage.setItem('zt.advanced', ADV ? '1' : '0'); } catch (e) {}
-    if (typeof syncMoreAdv === 'function') syncMoreAdv();
+    advSw.checked = ADV;
+    store('zt.advanced', ADV ? '1' : '0');
     renderTabs();
-    status(ADV ? 'All options on: showing every setting' : 'Simple mode: showing essentials only', 'ok');
+    status(ADV ? 'Every setting is shown' : 'Only the main settings are shown', 'ok');
   }
   advSw.checked = ADV;
   advSw.onchange = function () { setAllOptions(advSw.checked); };
-  if (typeof syncMoreAdv === 'function') syncMoreAdv();
+  if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   load();
   loadSysinfo();
 })();

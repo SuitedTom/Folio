@@ -1,4 +1,4 @@
-  /* ---- wallpapers in the Visual tab ----
+  /* ---- wallpapers on Studio's TV ----
      Files come from the PS5 (GET /asset, wallpapers/ or the old
      backgrounds/). The video element is kept between redraws, so it does
      not start again on every change. */
@@ -33,68 +33,15 @@
   function draw() {
     var screen = document.getElementById('vscreen');
     if (!screen) return;
-    var v = values(), c = v.cur, all = {}, measured = 0, total = 0;
-    var list = EL;
-    list.forEach(function (e) { all[e.id] = box(e, v); });
+    var v = values(), c = v.cur;
     /* an icon is either in the bar or free: the selection follows it */
     var se = BY[V.sel];
     if (se && se.alt && offNow(se, c)) V.sel = se.alt;
-    screen.innerHTML = '';
-    screen.className = 'screen' + (V.mode === 'boxes' ? ' boxes' : '');
-    /* the wallpaper set in the theme (image or .mp4 video) and the
-       overlay, as on the PS5; without one, the screenshot loaded here */
-    var wall = c.bgClean ? '' : wallpaperOf(c);
-    var bg = wall || c.bgClean ? '' : stored('theme-bg-' + V.scene);
-    /* bgClean: the stock system background, a dark base with the light in
-       the top left corner (drawn roughly) */
-    screen.style.backgroundImage = c.bgClean
-      ? 'radial-gradient(ellipse 1100px 700px at 8% 0%, rgba(120,150,255,.45), rgba(40,60,160,.18) 45%, transparent 75%), linear-gradient(160deg,#141a3a,#05060f 70%)'
-      : bg ? 'url("' + bg + '")' : '';
-    if (wall) screen.appendChild(wallLayer(wall));
-    if (c.bgOverlayOn && typeof c.bgOverlay === 'string' && c.bgOverlay && !isVideoName(c.bgOverlay))
-      screen.insertAdjacentHTML('beforeend', '<img alt="" src="' + assetUrl(c.bgOverlay) + '" style="position:absolute;inset:0;' +
-        'width:1920px;height:1080px;object-fit:cover;pointer-events:none;opacity:' +
-        (c.bgOverlayOpacity == null ? 1 : num(c.bgOverlayOpacity)) + '" onerror="this.remove()">');
-    /* dimmed background / gradient, as theme.js draws it */
-    if (num(c.bgDim) > 0)
-      screen.insertAdjacentHTML('beforeend', '<div style="position:absolute;inset:0;pointer-events:none;background:' + html(c.bgColor || '#000') + ';opacity:' + num(c.bgDim) + '"></div>');
-    if (num(c.bgGradient) > 0)
-      screen.insertAdjacentHTML('beforeend', '<div style="position:absolute;left:0;right:0;bottom:0;pointer-events:none;height:' + (num(c.bgGradientHeight) || 600) +
-        'px;background:linear-gradient(to bottom,transparent,' + html(c.bgColor || '#000') + ');opacity:' + num(c.bgGradient) + '"></div>');
-    V.boxes = all;
-    V.drawn = [];
-    /* as on the PS5: box 3 at the bottom, box 1 over box 2, the footer and
-       the top bar backgrounds over the free boxes */
-    var BEHIND_Z = { box3: 0, box2: 1, box1: 2, footerBgEl: 3, topBarBgEl: 4 };
-    list.forEach(function (e) {
-      if ((e.toggle && !c[e.toggle]) || (e.vanishes && hidden(e, c)) || (e.free && c[e.free]) ||
-          (e.id === 'footerBgEl' && !c.footer)) return;
-      var r = all[e.id], b = r.b;
-      /* In Preview mode, keep overlays & below-the-fold hub cards out of the way
-         unless the user selected them (they still appear in Boxes mode). */
-      if (V.mode === 'preview' && V.sel !== e.id) {
-        if (e.id === 'optionsMenu' || e.id === 'folderStrip' || e.id === 'trophies' || e.id === 'friends') return;
-        if (e.id === 'buttons' && (c.logoOn || c.__fake || c.__mode === 'none' || b[1] + b[3] > 970)) return;
-        if (e.id === 'title' && (c.__mode !== 'game' || c.logoOn || b[1] + b[3] > 970)) return;
-        if (e.id === 'clock' && c.ownClock) return;
-      }
-      V.drawn.push(e.id);
-      var d = document.createElement('div');
-      total++; if (r.measured) measured++;
-      d.className = 'el' + (b[1] < 50 ? ' low' : '') + (e.group ? ' grp' : '') + (V.sel === e.id ? ' sel' : '') +
-                    (V.multi.indexOf(e.id) >= 0 ? ' multi' : '') + (hidden(e, c) ? ' hiddenEl' : '');
-      d.style.cssText = 'left:' + b[0] + 'px;top:' + b[1] + 'px;width:' + b[2] + 'px;height:' + b[3] + 'px;z-index:' + (e.behind ? BEHIND_Z[e.id] || 0 : e.group ? 10 : 11);
-      d.innerHTML = content(e, c, b, all) + '<div class="tag">' + html(e.name) + (r.measured ? '' : ' ≈') +
-                    (hidden(e, c) ? ' (hidden)' : '') + '</div>' + (e.grow || e.growW ? '<div class="grip"></div>' : '');
-      d.onpointerdown = function (ev) {
-        if (ev.ctrlKey || ev.metaKey) { multiClick(ev, e); return; }
-        startDrag(ev, e, ev.target.className === 'grip');
-      };
-      screen.appendChild(d);
-    });
+    V.row = homeRow();
+    var all = drawHome(screen, v, false);
     /* selected element: distance in px from each edge to the screen edge */
     var sb = V.sel && all[V.sel] && all[V.sel].b;
-    if (sb) {
+    if (sb && (ADV || V.dragging)) {
       var cx = sb[0] + sb[2] / 2, cy = sb[1] + sb[3] / 2, x2 = sb[0] + sb[2], y2 = sb[1] + sb[3];
       [['h', 0, sb[0], cy], ['h', x2, 1920, cy], ['v', 0, sb[1], cx], ['v', y2, 1080, cx]].forEach(function (d) {
         var a = Math.max(0, d[1]), z = Math.min(d[0] === 'h' ? 1920 : 1080, d[2]), len = Math.round(d[2] - d[1]);
@@ -105,10 +52,80 @@
       });
     }
     var info = document.getElementById('vinfo');
-    if (info)
-      /* plainer words; the tooltip says what it means */
-      info.innerHTML = V.measured ? '<span class="measuredTxt">● Real PS5 positions: ' + measured + ' of ' + total + '</span> · the rest (≈) are guesses'
-                                : '<span class="estimatedTxt">● Positions are guesses</span> · turn on Debug mode (Info › Logs) for the real ones';
+    if (info) info.textContent = V.measured ? V.count[0] + ' of ' + V.count[1] + ' places are as this PS5 measured them. ≈ marks the others.'
+      : 'The places are estimates. Turn on debug mode (Tools, Logs) and this PS5 tells the real ones.';
+  }
+  /* the Home with these values, 1920x1080, into `screen`. mini = one of the
+     starter looks: only to look at */
+  function drawHome(screen, v, mini) {
+    var c = v.cur, all = {}, measured = 0, total = 0, mode = mini ? 'preview' : V.mode, sel = mini ? null : V.sel;
+    EL.forEach(function (e) { all[e.id] = box(e, v); });
+    screen.innerHTML = '';
+    screen.className = 'screen' + (mode === 'boxes' ? ' boxes' : '');
+    /* the wallpaper set in the theme (image or .mp4 video) and the
+       overlay, as on the PS5; without one, the screenshot loaded here, or
+       the art of the game in the focused tile */
+    var wall = c.bgClean ? '' : wallpaperOf(c);
+    var shot = wall || c.bgClean ? '' : stored('theme-bg-' + V.scene);
+    var g = V.row && V.row.focus, mine = g && ctBgs ? kShown('bg', g.id) : null, art = '';
+    if (g && !wall && !c.bgClean && !shot) {
+      if (mine) { art = picNow(kSrc('bg', mine), 1600); if (!art && !picBad(kSrc('bg', mine), 1600)) picGet(kSrc('bg', mine), 1600).then(drawSoon, function () {}); }
+      else if (artSrc(g)) art = picNow(artSrc(g), 1600);
+    }
+    /* bgClean: the stock system background, a dark base with the light in
+       the top left corner (drawn roughly) */
+    screen.style.background = c.bgClean
+      ? 'radial-gradient(ellipse 1100px 700px at 8% 0%, rgba(120,150,255,.45), rgba(40,60,160,.18) 45%, transparent 75%), linear-gradient(160deg,#141a3a,#05060f 70%)'
+      : shot ? 'url("' + shot + '") center/cover'
+      : art ? (mini ? 'linear-gradient(rgba(9,9,13,.66),rgba(9,9,13,.66)),' : '') + 'linear-gradient(to top,rgba(0,0,0,.72),transparent 62%),linear-gradient(rgba(0,0,0,.5),transparent 30%),url(' + art + ') center/cover' : '';
+    if (wall && !mini) screen.appendChild(wallLayer(wall));
+    else if (wall && !isVideoName(wall)) screen.style.background = picCss(assetUrl(wall), '#111824', 640);
+    if (c.bgOverlayOn && typeof c.bgOverlay === 'string' && c.bgOverlay && !isVideoName(c.bgOverlay) && !mini)
+      screen.insertAdjacentHTML('beforeend', '<img alt="" src="' + assetUrl(c.bgOverlay) + '" style="position:absolute;inset:0;' +
+        'width:1920px;height:1080px;object-fit:cover;pointer-events:none;opacity:' +
+        (c.bgOverlayOpacity == null ? 1 : num(c.bgOverlayOpacity)) + '" onerror="this.remove()">');
+    /* dimmed background / gradient, as theme.js draws it */
+    if (num(c.bgDim) > 0)
+      screen.insertAdjacentHTML('beforeend', '<div style="position:absolute;inset:0;pointer-events:none;background:' + html(c.bgColor || '#000') + ';opacity:' + num(c.bgDim) + '"></div>');
+    if (num(c.bgGradient) > 0)
+      screen.insertAdjacentHTML('beforeend', '<div style="position:absolute;left:0;right:0;bottom:0;pointer-events:none;height:' + (num(c.bgGradientHeight) || 600) +
+        'px;background:linear-gradient(to bottom,transparent,' + html(c.bgColor || '#000') + ');opacity:' + num(c.bgGradient) + '"></div>');
+    var drawn = [];
+    /* as on the PS5: box 3 at the bottom, box 1 over box 2, the footer and
+       the top bar backgrounds over the free boxes */
+    var BEHIND_Z = { box3: 0, box2: 1, box1: 2, footerBgEl: 3, topBarBgEl: 4 };
+    EL.forEach(function (e) {
+      if ((e.toggle && !c[e.toggle]) || (e.vanishes && hidden(e, c)) || (e.free && c[e.free]) ||
+          (e.id === 'footerBgEl' && !c.footer)) return;
+      var r = all[e.id], b = r.b;
+      /* In Preview mode, keep overlays & below-the-fold hub cards out of the way
+         unless the user selected them (they still appear in Boxes mode). */
+      if (mode === 'preview' && sel !== e.id) {
+        if (e.id === 'optionsMenu' || e.id === 'folderStrip' || e.id === 'folderTitle' || e.id === 'trophies' || e.id === 'friends') return;
+        if (e.id === 'buttons' && (c.logoOn || c.__fake || c.__mode === 'none' || b[1] + b[3] > 970)) return;
+        if (e.id === 'title' && (c.__mode !== 'game' || c.logoOn || b[1] + b[3] > 970)) return;
+        if (e.id === 'clock' && c.ownClock) return;
+      }
+      drawn.push(e.id);
+      var d = document.createElement('div');
+      total++; if (r.measured) measured++;
+      d.className = 'el' + (b[1] < 70 ? ' low' : '') + (e.group ? ' grp' : '') + (sel === e.id ? ' sel' : '') + (e.mx || e.my ? ' move' : '') +
+                    (!mini && V.multi.indexOf(e.id) >= 0 ? ' multi' : '') + (hidden(e, c) ? ' hiddenEl' : '');
+      d.style.cssText = 'left:' + b[0] + 'px;top:' + b[1] + 'px;width:' + b[2] + 'px;height:' + b[3] + 'px;z-index:' + (e.behind ? BEHIND_Z[e.id] || 0 : e.group ? 10 : 11);
+      d.innerHTML = content(e, c, b, all);
+      if (!mini) {
+        d.dataset.id = e.id;
+        d.insertAdjacentHTML('beforeend', '<div class="tag">' + html(e.name) + (ADV && !r.measured ? ' ≈' : '') + (hidden(e, c) ? ' (hidden)' : '') + '</div>' +
+          (e.grow || e.growW ? '<div class="grip"></div>' : ''));
+        d.onpointerdown = function (ev) {
+          if (ev.ctrlKey || ev.metaKey) { multiClick(ev, e); return; }
+          startDrag(ev, e, ev.target.className === 'grip');
+        };
+      }
+      screen.appendChild(d);
+    });
+    if (!mini) { V.boxes = all; V.drawn = drawn; V.count = [measured, total]; }
+    return all;
   }
 
   function fieldKeys(e) {
@@ -139,12 +156,11 @@
         if (ok(k) && essList.indexOf(k) >= 0) { p.appendChild(card(fields[k])); essCount++; }
       });
       det = document.createElement('details');
-      det.className = 'st-finetune';
+      det.className = 'fold';
       if (moreOpen[id] || essCount === 0) det.open = true;
       var sum = document.createElement('summary');
-      sum.innerHTML = '<span class="st-ft-lbl">More tweaks</span><span class="st-ft-n"></span>';
+      sum.innerHTML = '<span>More settings</span><small></small>';
       body = document.createElement('div');
-      body.className = 'st-ft-body';
       det.appendChild(sum);
       det.appendChild(body);
       det.addEventListener('toggle', function () { moreOpen[id] = det.open; });
@@ -153,16 +169,16 @@
     keys.forEach(function (k) {
       if (k.charAt(0) === '#') { head = k.slice(1); return; }
       if (!ok(k) || (split && essSkip.indexOf(k) >= 0)) return;
-      if (head) { body.insertAdjacentHTML('beforeend', '<h4 class="sub">' + html(head) + '</h4>'); head = null; }
+      if (head) { body.insertAdjacentHTML('beforeend', '<h4>' + html(head) + '</h4>'); head = null; }
       body.appendChild(card(fields[k]));
       n++;
     });
     if (!split || !n) return;
-    det.querySelector('.st-ft-n').textContent = n;
+    det.querySelector('small').textContent = n;
     p.appendChild(det);
   }
   /* Minimal plain-English allowlist shown directly in Simple mode (ADV = false).
-     Every other option stays tucked inside "More tweaks" or under "All options". */
+     Every other option stays tucked inside "More settings" or under "All options". */
   var ESSENTIAL = {
     row: ['tileSize', 'focusSize', 'rowTileGap', 'tileCorners', 'tileVertical', 'hideTileName'],
     focusTile: ['focusSize', 'focusShape', 'hideFocus', 'hideGlow', 'focusThickness'],
@@ -276,12 +292,10 @@
   var STUDIO_PRESETS = [
     {
       id: 'stock', name: 'Stock+', desc: 'Clean PS5 defaults',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#182235"/><rect x="5" y="5" width="14" height="3" rx="1.5" fill="#fff" opacity=".8"/><rect x="5" y="11" width="6" height="6" rx="1.5" fill="#5e7296"/><rect x="13" y="10" width="9" height="9" rx="2" fill="#f2cf3a"/><rect x="24" y="11" width="6" height="6" rx="1.5" fill="#5e7296"/>',
       set: presetSet({ tileSize: '106', focusSize: '168', tileCorners: '16' })
     },
     {
       id: 'minimal', name: 'Minimal', desc: 'Quiet bar, airy row',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#121417"/><rect x="23" y="5" width="18" height="3" rx="1.5" fill="#fff" opacity=".75"/><rect x="5" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="14" y="13" width="11" height="11" rx="2.5" fill="#e5e7eb"/><rect x="27" y="15" width="7" height="7" rx="2" fill="#3a404a"/><rect x="36" y="15" width="7" height="7" rx="2" fill="#3a404a"/>',
       set: presetSet({ tileSize: '124', focusSize: '188', tileCorners: '20', rowOffsetY: '36', rowTileGap: '12',
              tabsAlign: "'center'", tabsPillOn: 'true', hideIconLabels: 'true', hideTileName: 'true', hidePS5Icon: 'true', hideStore: 'true',
              hideGlow: 'true', focusThickness: '4', focusGap: '4', bgDim: '0.2',
@@ -291,7 +305,6 @@
     },
     {
       id: 'large', name: 'Large tiles', desc: 'Big artwork, bold focus',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#181c28"/><rect x="5" y="4" width="14" height="3" rx="1.5" fill="#fff" opacity=".8"/><rect x="5" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/><rect x="17" y="10" width="15" height="15" rx="3" fill="#f2cf3a"/><rect x="34" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/><rect x="46" y="12" width="10" height="10" rx="2" fill="#4f5d7a"/>',
       set: presetSet({ tileSize: '150', focusSize: '238', tileCorners: '22', rowOffsetY: '16', rowTileGap: '10',
              hideStore: 'true', focusThickness: '6', bgDim: '0.15', titleY: '-16',
              foldersBg: "'art'", foldersColor: "'#1c2436'", foldersAlpha: '0.92', folderTitleY: '540',
@@ -300,7 +313,6 @@
     },
     {
       id: 'pillbar', name: 'Centered bar', desc: 'Floating pill header',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#101824"/><rect x="16" y="4" width="32" height="6" rx="3" fill="#ffffff" opacity=".18"/><rect x="20" y="6" width="8" height="2" rx="1" fill="#f2cf3a"/><rect x="31" y="6" width="12" height="2" rx="1" fill="#fff" opacity=".6"/><rect x="6" y="15" width="8" height="8" rx="2" fill="#3e5575"/><rect x="16" y="13" width="12" height="12" rx="2.5" fill="#f2cf3a"/><rect x="30" y="15" width="8" height="8" rx="2" fill="#3e5575"/>',
       set: presetSet({ tileSize: '132', focusSize: '204', tileCorners: '18', rowOffsetY: '28', rowTileGap: '10',
              hideStore: 'true', tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsPillOn: 'true', tabsPillOpacity: '0.22',
              foldersBg: "'grid'", foldersColor: "'#1e2c44'", foldersAlpha: '0.85', folderTitleY: '530',
@@ -310,7 +322,6 @@
     },
     {
       id: 'sharp', name: 'Sharp Classic', desc: 'Square tiles, PS particles',
-      svg: '<rect x="1" y="1" width="62" height="34" rx="3" fill="#1c2029"/><rect x="20" y="4" width="24" height="5" rx="2" fill="#ffffff" opacity=".2"/><circle cx="12" cy="8" r="1.2" fill="#f472b6"/><circle cx="52" cy="14" r="1.2" fill="#38bdf8"/><rect x="6" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="18" y="11" width="11" height="11" fill="#f2cf3a" stroke="#fff" stroke-width=".6"/><rect x="31" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="43" y="12" width="10" height="10" fill="#4f5d7a"/><rect x="6" y="27" width="16" height="2" rx="1" fill="#fff" opacity=".7"/>',
       set: presetSet({ tileSize: '190', focusSize: '260', tileCorners: '0', rowOffsetY: '32', rowTileGap: '12', hideStore: 'true',
              tabsAlign: "'center'", tabsGroup: 'true', tabsGroupBgOn: 'true', tabsGroupBgOpacity: '0.45', tabsGroupCorners: '16',
              powerBtnOn: 'true', powerBtnX: '-1544', trophyBtnOn: 'true', trophyBtnX: '-1544', hideSearch: 'true',
@@ -334,7 +345,7 @@
       if (fields[k]) setField(k, preset.set[k], true);
     });
     renderTabs();
-    status('Starter look applied: ' + preset.name + ' (Ctrl+Z to undo)', 'ok');
+    status(preset.name + ' is on the preview. Apply to send it, or undo to go back', 'ok');
     if (V.live) changed();
   }
   function elemFieldKeys(x) {
@@ -367,182 +378,67 @@
     });
     panel();
     changed();
-    status('Reset ' + x.name + ' to stock (' + keys.length + ' changed)', 'ok');
+    status(x.name + ' is as the PS5 has it again', 'ok');
   }
   function updatePanelStatus() {
-    var p = document.getElementById('vpanel');
-    if (!p) return;
-    var x = BY[V.sel] || VBY[V.sel];
-    if (!x) return;
-    var v = values();
-    var ch = elemChangedKeys(x, v.fields).length;
-    var badge = p.querySelector('.st-ch-badge');
-    var rst = p.querySelector('.st-reset');
-    if (badge) { badge.textContent = ch ? ch + ' changed' : 'Stock'; badge.classList.toggle('on', !!ch); }
-    if (rst) { rst.disabled = !ch; rst.hidden = !ch; }
-    if (BY[x.id]) {
-      var r = box(BY[x.id], v);
-      var coords = p.querySelector('.st-coords');
-      if (coords) coords.textContent = 'x ' + Math.round(r.b[0]) + ' · y ' + Math.round(r.b[1]) + ' · ' + Math.round(r.b[2]) + '×' + Math.round(r.b[3]);
-    }
+    var p = document.getElementById('vpanel'), x = BY[V.sel] || VBY[V.sel];
+    if (!p || !x) return;
+    var v = values(), rst = p.querySelector('.st-reset'), sub = p.querySelector('.vp-sub');
+    if (rst) rst.hidden = !elemChangedKeys(x, v.fields).length;
+    if (sub) { sub.textContent = placeText(x, v); sub.hidden = !sub.textContent; }
   }
-  function inspectorHeader(p, x, v, isVirt) {
-    var ch = elemChangedKeys(x, v.fields).length;
-    var head = document.createElement('div');
-    head.className = 'st-head';
-    var topRow = document.createElement('div');
-    topRow.className = 'st-head-top';
-    var back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'st-back';
-    back.textContent = '← Studio';
-    back.onclick = function () { select(null); };
-    var actions = document.createElement('div');
-    actions.className = 'st-head-act';
-    var badge = document.createElement('span');
-    badge.className = 'st-ch-badge' + (ch ? ' on' : '');
-    badge.textContent = ch ? ch + ' changed' : 'Stock';
-    var rst = document.createElement('button');
-    rst.type = 'button';
-    rst.className = 'st-reset';
-    rst.textContent = 'Reset';
-    rst.title = 'Reset ' + x.name + ' back to PS5 defaults (Ctrl+Z to undo)';
-    rst.disabled = !ch;
-    rst.hidden = !ch;
+  /* where the part is, in the PS5's own pixels (with All options) */
+  function placeText(x, v) {
+    if (!ADV || !BY[x.id]) return '';
+    var r = box(x, v), n = r.b.map(Math.round);
+    return n[0] + ' from the left, ' + n[1] + ' from the top, ' + n[2] + '×' + n[3] + (r.measured ? '' : ' (estimated)');
+  }
+  function inspectorHeader(p, x, v) {
+    p.innerHTML = '<div class="vp-head"><button type="button" class="ico bare" title="All parts" aria-label="Back to all parts">' + IC.left + '</button><h3></h3>' +
+      '<button type="button" class="st-reset">Reset</button></div><p class="vp-sub"></p>';
+    p.querySelector('h3').textContent = x.name;
+    p.querySelector('.ico').onclick = function () { select(null); };
+    var rst = p.querySelector('.st-reset');
+    rst.title = 'Back to how the PS5 has it (Ctrl+Z undoes it)';
     rst.onclick = function () { resetElement(x); };
-    actions.appendChild(badge);
-    actions.appendChild(rst);
-    topRow.appendChild(back);
-    topRow.appendChild(actions);
-    var title = document.createElement('h3');
-    title.textContent = x.name;
-    head.appendChild(topRow);
-    head.appendChild(title);
-    if (ADV) {
-      var meta = document.createElement('div');
-      meta.className = 'st-meta';
-      if (isVirt) {
-        meta.innerHTML = '<span class="st-pill">Whole screen</span>';
-      } else {
-        var r = box(x, v);
-        meta.innerHTML = (r.measured ? '<span class="st-pill ok">Real PS5</span>' : '<span class="st-pill est">Est. ≈</span>') +
-          '<span class="st-coords">x ' + Math.round(r.b[0]) + ' · y ' + Math.round(r.b[1]) + ' · ' + Math.round(r.b[2]) + '×' + Math.round(r.b[3]) + '</span>';
-      }
-      head.appendChild(meta);
-    }
-    p.appendChild(head);
+    updatePanelStatus();
+  }
+  /* a small map of the screen with the part on it */
+  function partMap(x, v) {
+    var r;
+    if (BY[x.id]) {
+      var b = box(x, v).b, w = Math.max(190, Math.min(b[2], 1900)), h = Math.max(130, Math.min(b[3], 1060));
+      var l = Math.max(0, Math.min(1920 - w, b[0] + (b[2] - w) / 2)), t = Math.max(0, Math.min(1080 - h, b[1] + (b[3] - h) / 2));
+      r = '<rect x="' + l + '" y="' + t + '" width="' + w + '" height="' + h + '" rx="34"/>';
+    } else r = {
+      scrBackground: '<rect x="0" y="0" width="1920" height="1080"/>',
+      scrParticles: [[300, 260], [760, 620], [1120, 250], [1560, 560], [480, 820], [1330, 850], [1700, 200]].map(function (p) { return '<rect x="' + p[0] + '" y="' + p[1] + '" width="110" height="110" rx="55"/>'; }).join(''),
+      scrFonts: '<rect x="330" y="290" width="1260" height="140" rx="40"/><rect x="890" y="290" width="140" height="560" rx="40"/>',
+      scrAnimations: '<rect x="260" y="380" width="320" height="320" rx="50" opacity=".3"/><rect x="760" y="380" width="320" height="320" rx="50" opacity=".6"/><rect x="1260" y="380" width="320" height="320" rx="50"/>',
+      scrExperimental: '<rect x="260" y="250" width="900" height="110" rx="50"/><rect x="260" y="480" width="620" height="110" rx="50"/><rect x="260" y="710" width="1100" height="110" rx="50"/>'
+    }[x.id] || '';
+    return '<svg class="map" viewBox="0 0 1920 1080" preserveAspectRatio="none" aria-hidden="true">' + r + '</svg>';
   }
   function panel() {
     var p = document.getElementById('vpanel');
     if (!p) return;
-    p.innerHTML = '<div class="st-grip" aria-hidden="true"></div>';
-    var v = values(), e = BY[V.sel], vm = VBY[V.sel];
+    var v = values(), e = BY[V.sel], vm = VBY[V.sel], body = document.createElement('div');
+    body.className = 'vp-body';
+    var st = view.querySelector('.studio');
+    if (st) st.classList.toggle('picked', !!(e || vm));
     if (vm) {
-      inspectorHeader(p, vm, v, true);
-      var bodyVm = document.createElement('div');
-      bodyVm.className = 'st-body';
-      moduleCards(bodyVm, vm.keys, v.fields, BASIC[vm.id] || null, vm.id);
-      p.appendChild(bodyVm);
+      inspectorHeader(p, vm, v);
+      moduleCards(body, vm.keys, v.fields, BASIC[vm.id] || null, vm.id);
+      p.appendChild(body);
       applyDepends();
       return;
     }
-    if (!e) {
-      p.insertAdjacentHTML('beforeend', '<div class="st-home-head"><h3>Theme Studio</h3><p class="tip">' +
-        (ADV ? 'Click any item on the preview to edit just its settings, or start from a look below.'
-             : 'Pick a starter look or click something on the preview to adjust the basics.') + '</p></div>');
-      /* Starter looks */
-      p.insertAdjacentHTML('beforeend', '<h4 class="st-sec">Starter looks</h4>');
-      var lookGrid = document.createElement('div');
-      lookGrid.className = 'st-looks';
-      STUDIO_PRESETS.forEach(function (pr) {
-        var cardBtn = document.createElement('button');
-        cardBtn.type = 'button';
-        cardBtn.className = 'st-look';
-        cardBtn.innerHTML = '<svg viewBox="0 0 64 36" aria-hidden="true">' + pr.svg + '</svg><b></b><small></small>';
-        cardBtn.querySelector('b').textContent = pr.name;
-        cardBtn.querySelector('small').textContent = pr.desc;
-        cardBtn.onclick = function () { applyPreset(pr); };
-        lookGrid.appendChild(cardBtn);
-      });
-      p.appendChild(lookGrid);
-      var c0 = v.cur;
-      function appendGroup(parent, g) {
-        parent.insertAdjacentHTML('beforeend', '<h4 class="st-sec">' + g[0] + '</h4>');
-        var l = document.createElement('div');
-        l.className = 'list st-chips';
-        g[1].forEach(function (id) {
-          var x = BY[id] || VBY[id];
-          if (!x) return;
-          var ch = elemChangedKeys(x, v.fields).length;
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'st-chip' + (BY[id] && hidden(x, c0) ? ' is-off' : '');
-          b.textContent = x.name.replace(/ \(group\)$/, '');
-          if (ch) b.insertAdjacentHTML('beforeend', '<span class="st-dot" title="' + ch + ' changed"></span>');
-          if (BY[id] && hidden(x, c0)) b.title = x.toggle && !c0[x.toggle] ? 'turned off' : 'hidden';
-          b.onclick = function () { select(x.id); };
-          l.appendChild(b);
-        });
-        parent.appendChild(l);
-      }
-      if (!ADV) {
-        appendGroup(p, ['Quick edit', ['scrBackground', 'row', 'focusTile', 'tabs', 'clock', 'scrFonts']]);
-        var note = document.createElement('div');
-        note.className = 'st-simple-note';
-        note.innerHTML = '<p>Showing essentials only so it stays easy to use. Want layouts, system UI, or experimental tweaks?</p>';
-        var allBtn = document.createElement('button');
-        allBtn.type = 'button';
-        allBtn.textContent = 'Show all options';
-        allBtn.onclick = function () { setAllOptions(true); };
-        note.appendChild(allBtn);
-        p.appendChild(note);
-        return;
-      }
-      /* All options mode: full element catalog */
-      var GROUPS = [
-        ['Top bar', ['tabs', 'clock', 'ownClock', 'search', 'settings', 'profile', 'user', 'topBarBgEl', 'powerBtn', 'trophyBtn', 'padInfo']],
-        ['Games row', ['row', 'focusTile', 'tileName', 'fakeTitle', 'logo', 'folderTitle', 'folderStrip', 'optionsMenu']],
-        ['Whole screen', VIRT.map(function (m) { return m.id; })]
-      ];
-      var EXTRA_GROUPS = [
-        ['Game page & overlays', ['title', 'buttons', 'trophies', 'homeTrophies', 'playInfo', 'friends', 'footer', 'box1', 'box2', 'box3']],
-        ['Icons & experimental', ['deco1', 'deco2', 'deco3', 'deco4', 'debugPanel']]
-      ];
-      GROUPS.forEach(function (g) { appendGroup(p, g); });
-      var moreEl = document.createElement('details');
-      moreEl.className = 'st-fold';
-      moreEl.innerHTML = '<summary>More elements (Game page, footer, boxes…)</summary><div class="st-fold-body"></div>';
-      var moreBody = moreEl.querySelector('.st-fold-body');
-      EXTRA_GROUPS.forEach(function (g) { appendGroup(moreBody, g); });
-      p.appendChild(moreEl);
-      /* Quick shortcuts to Artwork / System tabs */
-      var links = document.createElement('div');
-      links.className = 'st-jumps';
-      [['Covers & logos', 'tiles'], ['Wallpapers & video', 'background'], ['System UI', 'system']].forEach(function (it) {
-        var jb = document.createElement('button');
-        jb.type = 'button';
-        jb.className = 'st-jump';
-        jb.textContent = it[0] + ' →';
-        jb.onclick = function () { current = it[1]; query = ''; renderTabs(); };
-        links.appendChild(jb);
-      });
-      p.appendChild(links);
-      p.insertAdjacentHTML('beforeend', '<details class="st-fold"><summary>Keyboard shortcuts</summary><div class="keys">' +
-        '<span class="kbd">← ↑ → ↓</span><span>move 1 px (Shift = 10 px)</span>' +
-        '<span class="kbd">Shift + drag</span><span>move without snapping</span>' +
-        '<span class="kbd">H</span><span>hide / show</span>' +
-        '<span class="kbd">Esc</span><span>deselect</span>' +
-        '<span class="kbd">Ctrl Z</span><span>undo</span>' +
-        '<span class="kbd">Ctrl S</span><span>apply</span></div></details>');
-      return;
-    }
-    inspectorHeader(p, e, v, false);
-    var body = document.createElement('div');
-    body.className = 'st-body';
+    if (!e) { partsPanel(p, body, v); return; }
+    inspectorHeader(p, e, v);
     if (ADV && e.id === 'focusTile') {
       var row = document.createElement('div');
-      row.className = 'list st-align-row';
-      row.innerHTML = '<span class="tip" style="margin:0">Align:</span>';
+      row.className = 'row';
+      row.innerHTML = '<span class="dim">Line it up with the row:</span><div class="seg"></div>';
       [['Top', 0], ['Centre', 0.5], ['Bottom', 1]].forEach(function (a) {
         var bt = document.createElement('button');
         bt.type = 'button';
@@ -552,7 +448,7 @@
           setField('focusY', String(Math.round((num(c.tileSize) - num(c.focusSize)) * a[1])));
           panel(); changed();
         };
-        row.appendChild(bt);
+        row.lastChild.appendChild(bt);
       });
       body.appendChild(row);
     }
@@ -560,7 +456,59 @@
     p.appendChild(body);
     applyDepends();
   }
-  function select(id) { V.sel = id; V.multi = []; draw(); panel(); }
+  /* nothing picked: every part of the Home, where it is and what it has changed */
+  function partsPanel(p, body, v) {
+    p.innerHTML = '<div class="vp-head"><h3>What do you want to change?</h3></div><p class="vp-sub">Pick it on the TV or in this list.</p>';
+    var add = function (to, title, ids) {
+      if (title) to.insertAdjacentHTML('beforeend', '<h4>' + title + '</h4>');
+      ids.forEach(function (id) {
+        var x = BY[id] || VBY[id];
+        if (!x) return;
+        var ch = elemChangedKeys(x, v.fields).length, off = !!BY[id] && hidden(x, v.cur), b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'part' + (off ? ' off' : '');
+        b.innerHTML = partMap(x, v) + '<span></span><small' + (ch ? ' class="ch"' : '') + '></small>' + IC.right;
+        b.children[1].textContent = x.name;
+        b.children[2].textContent = [off ? (x.toggle && !v.cur[x.toggle] ? 'off' : 'hidden') : '', ch ? ch + ' changed' : ''].filter(Boolean).join(', ');
+        b.onclick = function () { select(x.id); };
+        /* shows it on the TV */
+        b.onpointerenter = function () { view.querySelectorAll('.el[data-id="' + id + '"]').forEach(function (n) { n.classList.add('hint'); }); };
+        b.onpointerleave = function () { view.querySelectorAll('.el.hint').forEach(function (n) { n.classList.remove('hint'); }); };
+        to.appendChild(b);
+      });
+    };
+    if (!ADV) {
+      add(body, '', ['scrBackground', 'row', 'focusTile', 'tabs', 'clock', 'scrFonts']);
+      body.insertAdjacentHTML('beforeend', '<div class="more">These are the main ones. All options has every part of the Home, the PS5\'s own screens, animations and more.<button type="button">Show all options</button></div>');
+      body.querySelector('.more button').onclick = function () { setAllOptions(true); };
+    } else {
+      add(body, 'Top bar', ['tabs', 'clock', 'ownClock', 'search', 'settings', 'profile', 'user', 'topBarBgEl', 'powerBtn', 'trophyBtn', 'padInfo']);
+      add(body, 'Games row', ['row', 'focusTile', 'tileName', 'fakeTitle', 'logo', 'folderTitle', 'folderStrip', 'optionsMenu']);
+      add(body, 'Whole screen', VIRT.map(function (m) { return m.id; }));
+      add(body, 'Game page and overlays', ['title', 'buttons', 'trophies', 'homeTrophies', 'playInfo', 'friends', 'footer', 'box1', 'box2', 'box3']);
+      add(body, 'Free icons and debug', ['deco1', 'deco2', 'deco3', 'deco4', 'debugPanel']);
+      body.insertAdjacentHTML('beforeend', '<details class="fold"><summary><span>Keyboard</span></summary><div class="keys">' +
+        '<b class="kbd">← ↑ → ↓</b><span>move it 1 px, with Shift 10</span><b class="kbd">Shift + drag</b><span>move it without snapping</span>' +
+        '<b class="kbd">Ctrl + click</b><span>pick several, to move them together</span><b class="kbd">H</b><span>hide or show it</span><b class="kbd">Esc</b><span>pick nothing</span>' +
+        '<b class="kbd">Ctrl Z</b><span>undo</span><b class="kbd">Ctrl S</b><span>apply</span></div></details>');
+    }
+    p.appendChild(body);
+  }
+  /* on a phone the panel is under the TV: its first lines come in sight */
+  function panelInSight() {
+    var p = document.getElementById('vpanel'), tb = view.querySelector('.tvbox');
+    if (!p || !tb || getComputedStyle(tb).position !== 'sticky') return;
+    var under = tb.offsetHeight + document.getElementById('top').offsetHeight;
+    window.scrollTo(0, Math.max(0, p.getBoundingClientRect().top + scrollY - under));
+  }
+  var selOff = null;
+  function select(id) {
+    V.sel = id; V.multi = [];
+    draw(); panel(); panelInSight();
+    /* Esc, or Back on a phone, goes to the list of parts */
+    if (id && !selOff) selOff = uiOnTop(function () { select(null); });
+    else if (!id && selOff) { var off = selOff; selOff = null; off(); }
+  }
   /* Ctrl + click: several elements selected, moved together (drag or
      arrows). The one picked is the smallest box under the pointer, so a big
      one (the row, more than 1/8 of the screen) gives way to a smaller one
@@ -590,7 +538,7 @@
     V.sel = sel[0] || null;
     V.multi = sel.slice(1);
     draw(); panel();
-    if (sel.length > 1) status(sel.length + ' selected: drag one or use the arrows to move them together (Ctrl + click takes one out)');
+    if (sel.length > 1) status(sel.length + ' parts picked. Drag one, or use the arrows, to move them together');
   }
 
   /* after any change: redraw and, when live, apply */
@@ -599,14 +547,17 @@
     updatePanelStatus();
     if (!V.live) return;
     clearTimeout(V.timer);
-    status('live: waiting…');
+    status('Live: sending in a moment…');
     V.timer = setTimeout(apply, 1200);
   }
 
   function startDrag(ev, e, grow) {
     ev.preventDefault(); ev.stopPropagation();
     if (!grow && V.multi.length && selectedIds().indexOf(e.id) >= 0) { groupDrag(ev); return; }
-    if (V.sel !== e.id) select(e.id);
+    var was = V.sel === e.id;
+    if (!was) select(e.id);
+    /* with a finger the first touch only picks it: the next one can drag */
+    if (!was && ev.pointerType === 'touch') return;
     var v = values().cur, sx = ev.clientX, sy = ev.clientY, moved = false;
     var start = { mx: num(v[e.mx]), my: num(v[e.my]), grow: num(v[e.grow]), w: num(v[e.growW]), h: num(v[e.growH]) };
     if (!grow && !e.mx && !e.my) return;
@@ -636,6 +587,7 @@
       var snap = function (n) { return Math.round(n); };
       if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
       if (!moved) return;
+      V.dragging = true; /* the distances to the edges show */
       guides = [];
       if (!grow && b0 && !m.shiftKey) {
         var gx = e.mx ? magnet(b0[0] + dx, b0[2], targets.x) : null;
@@ -662,6 +614,7 @@
     var up = function () {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      V.dragging = false;
       if (moved) { draw(); panel(); changed(); }
     };
     window.addEventListener('pointermove', move);
@@ -723,43 +676,29 @@
 
   function showVisual() {
     if (V.page === 'settings' || V.page === 'trophy') { showSysVisual(); return; }
-    view.innerHTML =
-      '<div class="vbar">' + visualPages() +
-      (ADV ? '<div class="group"><button data-mode="preview" title="Draw an approximation of each element">Preview</button>' +
-        '<button data-mode="boxes" title="Only the element boxes (best with a screenshot behind)">Boxes</button></div>' +
-        '<div class="group"><details class="menu" id="vlayersmenu"><summary class="btn">Layers</summary><div class="pop" id="vlayers"></div></details></div>' : '') +
-      '<div class="group" id="vlivewrap"></div>' +
-      '<details class="menu st-vmore"><summary class="btn" title="More canvas tools">⋯</summary><div class="pop pop-right">' +
-      '<button type="button" id="vmeasure" title="Ask the PS5 again where each element is on its screen">Read PS5 positions</button>' +
-      '<label for="bgfile" title="A PS5 screenshot (1920x1080) as the background">Upload screenshot…</label>' +
-      '<button type="button" id="vbgclear" title="Remove the background image">Clear screenshot</button>' +
-      (!ADV ? '<button type="button" id="vshowall">Show all tools &amp; layers</button>' : '') +
-      '</div></details><input type="file" id="bgfile" accept="image/*">' +
-      (ADV ? '<span class="info" id="vinfo" title="The PS5 tells the editor where each element really is on its screen (with Debug mode on). Elements marked ≈ use estimated positions."></span>' : '') + '</div>' +
-      '<div class="vwrap"><div class="stagebox"><div class="stage" id="vstage"><div id="vscreen" class="screen"></div></div></div>' +
-      '<div class="vpanel" id="vpanel"><div class="st-grip" aria-hidden="true"></div></div></div>';
+    view.innerHTML = studioHtml(
+      (ADV ? '<details class="menu"><summary class="btn">Parts on or off</summary><div class="pop" id="vlayers"></div></details>' : '') +
+      '<span class="sp"></span><details class="menu end"><summary class="btn ico" title="More" aria-label="More">' + IC.more + '</summary><div class="pop" id="vmore">' +
+        '<button type="button" id="vmeasure" title="Ask the PS5 again where each part is on its screen">Read the places from the PS5</button>' +
+        '<label for="bgfile" title="A PS5 screenshot (1920×1080) behind the preview">Put a screenshot behind it</label>' +
+        '<button type="button" id="vbgclear">Take the screenshot away</button></div></details>', 'vscreen') +
+      '<input type="file" id="bgfile" accept="image/*" hidden>';
     bindPages();
-    var liveSw = uiToggle({
-      id: 'vlive', label: 'Live', pill: true, checked: V.live,
-      title: 'Every change is saved and the Home reloaded on the console',
-      onChange: function (v) { V.live = v; store('theme-live', V.live ? '1' : '0'); }
-    });
-    document.getElementById('vlivewrap').appendChild(liveSw);
-    var vmore = view.querySelector('details.st-vmore');
-    var closeVmore = function () { if (vmore) vmore.open = false; };
-    document.getElementById('vmeasure').onclick = function () { closeVmore(); status('measuring…'); refreshLayout().then(function () { status(V.measured ? 'measurements read' : 'no /layout (old ELF?)', V.measured ? 'ok' : 'err'); }); };
-    var showAllBtn = document.getElementById('vshowall');
-    if (showAllBtn) showAllBtn.onclick = function () { closeVmore(); setAllOptions(true); };
-    var bgLbl = view.querySelector('label[for="bgfile"]');
-    if (bgLbl) bgLbl.addEventListener('click', closeVmore);
-    /* optional layers: shown only in All options mode */
+    var closeMenus = function () { view.querySelectorAll('details.menu').forEach(function (d) { d.open = false; }); };
+    document.getElementById('vmeasure').onclick = function () {
+      closeMenus();
+      status('Asking the PS5…');
+      refreshLayout().then(function () { status(V.measured ? 'The places are read from the PS5' : 'This Folio payload does not tell the places: load a newer one', V.measured ? 'ok' : 'err'); });
+    };
+    view.querySelector('label[for="bgfile"]').addEventListener('click', function () { setTimeout(closeMenus, 0); });
+    /* the parts that are off by default, with All options */
     var layers = document.getElementById('vlayers');
     if (layers) [['topBarBgOn', 'Top bar background'], ['ownClock', 'Own clock'], ['user', 'User name'], ['__fake', 'Fake title'], ['logoOn', 'Game logo'],
      ['footer', 'Footer'], ['box1On', 'Box 1'], ['box2On', 'Box 2'],
      ['box3On', 'Box 3'], ['fakeTrophies', 'Fake trophies'], ['playInfoOn', 'Play info'], ['deco1On', 'Icon 1'], ['deco2On', 'Icon 2'],
      ['deco3On', 'Icon 3'], ['deco4On', 'Icon 4'], ['powerBtnOn', 'Power button'], ['trophyBtnOn', 'Trophies button'],
      ['padInfoOn', 'Controller']].forEach(function (l) {
-      var lt = uiToggle({
+      layers.appendChild(uiToggle({
         checked: !!values().cur[l[0]],
         label: l[1],
         onChange: function (checked) {
@@ -773,16 +712,20 @@
                                   /^(powerBtn|trophyBtn|padInfo)On$/.test(l[0]) ? l[0].replace('On', '') : 'footer';
           panel(); changed();
         }
-      });
-      layers.appendChild(lt);
+      }));
     });
-    var modes = view.querySelectorAll('[data-mode]');
+    var boxes = uiToggle({
+      label: 'Only boxes', title: 'Only where each part is, best over a screenshot', checked: V.mode === 'boxes',
+      onChange: function (on) { setMode(on ? 'boxes' : 'preview'); }
+    });
+    document.getElementById('vmore').appendChild(boxes);
+    var shotSet = function (on) { document.getElementById('vbgclear').hidden = !on; boxes.hidden = !on && !ADV; };
     var setMode = function (m) {
       V.mode = m;
-      modes.forEach(function (b) { b.classList.toggle('on', b.dataset.mode === m); });
+      boxes.input.checked = m === 'boxes';
       draw();
     };
-    modes.forEach(function (b) { b.onclick = function () { setMode(b.dataset.mode); }; });
+    shotSet(stored('theme-bg-' + V.scene));
     setMode(ADV ? V.mode : 'preview');
     document.getElementById('bgfile').onchange = function (ev) {
       var f = ev.target.files && ev.target.files[0];
@@ -790,29 +733,57 @@
       var rd = new FileReader();
       rd.onload = function () {
         store('theme-bg-' + V.scene, rd.result);
-        if (stored('theme-bg-' + V.scene) !== rd.result) status('image too big to keep; this session only', 'err');
+        if (stored('theme-bg-' + V.scene) !== rd.result) status('The screenshot is too big to keep: it is there until you reload this page', 'err');
         setMode('boxes');
-        if (!stored('theme-bg-' + V.scene)) document.getElementById('vscreen').style.backgroundImage = 'url("' + rd.result + '")';
+        shotSet(true);
+        if (!stored('theme-bg-' + V.scene)) document.getElementById('vscreen').style.background = 'url("' + rd.result + '") center/cover';
       };
       rd.readAsDataURL(f);
       ev.target.value = '';
     };
-    document.getElementById('vbgclear').onclick = function () { closeVmore(); store('theme-bg-' + V.scene, null); draw(); };
+    document.getElementById('vbgclear').onclick = function () { closeMenus(); store('theme-bg-' + V.scene, null); shotSet(false); setMode('preview'); };
     var stage = document.getElementById('vstage'), screen = document.getElementById('vscreen');
-    var fit = function () { V.k = stage.clientWidth / 1920; screen.style.transform = 'scale(' + V.k + ')'; };
-    fit();
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
-    else window.addEventListener('resize', fit);
+    fitTv(stage, screen);
     stage.onpointerdown = function (ev) { if (ev.target === stage || ev.target === screen) select(null); };
     var pn = document.getElementById('vpanel');
     pn.addEventListener('input', changed);
     pn.addEventListener('change', changed);
-    draw(); panel();
+    var looks = document.getElementById('vlooks');
+    looks.hidden = false;
+    looks.innerHTML = '<h3>Starter looks</h3><div class="looks-row"></div>' + (ADV ? '<p class="vinfo" id="vinfo" style="margin-top:16px"></p>' : '');
+    STUDIO_PRESETS.forEach(function (pr) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'look';
+      b.title = pr.desc;
+      b.innerHTML = '<span class="mini"><span class="screen" style="display:block"></span></span><b></b>';
+      b.querySelector('b').textContent = pr.name;
+      b.onclick = function () { applyPreset(pr); };
+      looks.children[1].appendChild(b);
+    });
+    draw(); panel(); drawLooks();
+    if (V.sel && !selOff) selOff = uiOnTop(function () { select(null); });
     refreshLayout();
+    /* the pictures chosen in Artwork and the games, for the TV */
+    if (!ctFiles) ctLoad().then(drawSoon).catch(function () {});
+  }
+  /* the starter looks, each drawn as the TV is, with its own values */
+  function drawLooks() {
+    var bs = view.querySelectorAll('.look');
+    if (!bs.length) return;
+    var v = values();
+    bs.forEach(function (b, i) {
+      var cur = {}, set = STUDIO_PRESETS[i].set, mini = b.querySelector('.mini'), screen = b.querySelector('.screen');
+      Object.keys(v.cur).forEach(function (k) { cur[k] = v.cur[k]; });
+      Object.keys(set).forEach(function (k) { if (k in cur) cur[k] = parseVal(set[k]); });
+      cur.__old = false; cur.__mode = cur.titleMode || 'game'; cur.__fake = cur.__mode === 'fake';
+      drawHome(screen, { cur: cur, fab: v.fab, fields: v.fields }, true);
+      screen.style.transform = 'scale(' + mini.clientWidth / 1920 + ')';
+    });
   }
 
   /* fixed tabs (TABS) that group theme.js sections; new sections go to "More" */
-  var query = '';
+  var query = '', allPage = false; /* the results of a search as one page */
   /* the "bars" section of theme.js holds three things: split by field prefix */
   /* name fields from before titleMode (read once, converted by migrateTitles) */
   var OLD_TITLE_KEYS = /^(nameCopy|nameCopyX|nameCopyY|hideOriginalName|homeTitle|homeTitleX|homeTitleY|homeTitleFontSize|homeTitleColor|hideTitle)$/;
@@ -1240,59 +1211,33 @@
     });
     return out;
   }
-  /* the title of the open tab: its drawing, name, line and counts;
-     Tools shows its sub-tabs here */
-  function tabHead(tab, list) {
+  /* the head of a page: its name, what it is for, the pages it holds and,
+     for settings, "Changed only" and All options */
+  function tabHead(tab) {
     var h = document.getElementById('tabhead');
-    if (!h) return;
-    if (!tab || tab.id === 'visual') { h.innerHTML = ''; h.style.display = 'none'; return; }
+    if (!tab || tab.id === 'visual') { h.innerHTML = ''; h.hidden = true; return; }
     var rawTab = TABS.filter(function (x) { return x.id === tab.id; })[0] || tab;
     var wsId = rawTab.subOf && WORKSPACES[rawTab.subOf] ? rawTab.subOf : '';
-    var wsTab = wsId ? TABS.filter(function (x) { return x.id === wsId; })[0] : null;
-    var isQuiet = !!rawTab.quiet;
-    var isTool = TOOL_IDS.indexOf(tab.id) >= 0;
-    var t = wsTab || rawTab;
+    var wsTab = wsId ? TABS.filter(function (x) { return x.id === wsId; })[0] : null, t = wsTab || rawTab, isTool = TOOL_IDS.indexOf(tab.id) >= 0;
     var n = 0, ch = 0;
     (tab.groups || []).forEach(function (g) {
-      g.fields.forEach(function (f) { n++; var fb = factoryOf(f.hint); if (fb !== null && fb !== f.value) ch++; });
+      g.fields.forEach(function (f) { if (f.head || PANEL_SKIP.test(f.key)) return; n++; if (isFieldModified(f)) ch++; });
     });
-    h.style.display = '';
-    h.innerHTML = '<div class="th-txt"><h2></h2><p class="th-desc"></p>' +
-      (wsId ? '<div class="th-sub"></div>' : '') +
-      (n && !isTool ? '<p class="th-n">' + (ADV ? n + ' settings' + (ch ? ' · <b>' + ch + ' customized</b>' : '') + ' · showing all'
-        : 'Simple mode' + (ch ? ' · <b>' + ch + ' customized</b>' : '') + ' · turn on <b>All options</b> for every setting') + '</p>' : '') +
-      ((n && !isTool && !tab.plain) || isQuiet ? '<div class="th-tools"></div>' : '') + '</div>';
+    h.hidden = false;
+    h.innerHTML = '<div class="th-txt"><h2></h2><p class="th-desc"></p></div><div class="th-bar"></div>';
     h.querySelector('h2').textContent = t.label;
-    h.querySelector('.th-desc').textContent = (wsTab ? rawTab.desc : t.desc) || '';
-    var tools = h.querySelector('.th-tools');
-    if (tools) {
-      if (isQuiet) {
-        var backSt = document.createElement('button');
-        backSt.type = 'button';
-        backSt.className = 'ui-chip';
-        backSt.textContent = '← Back to Studio';
-        backSt.onclick = function () { current = 'visual'; renderTabs(); };
-        tools.appendChild(backSt);
-      }
-      if (n && !isTool && !tab.plain) {
-        var modChip = document.createElement('button');
-        modChip.type = 'button';
-        modChip.className = 'ui-chip' + (onlyModified ? ' on' : '');
-        modChip.innerHTML = '<span>Modified only</span>' + (ch ? '<span class="ui-chip-n">' + ch + '</span>' : '') +
-          (onlyModified ? '<span class="ui-chip-x">×</span>' : '');
-        modChip.title = 'Show only settings changed from PS5 stock';
-        modChip.onclick = function () { onlyModified = !onlyModified; renderTabs(); };
-        tools.appendChild(modChip);
-        var qChip = document.createElement('button');
-        qChip.type = 'button';
-        qChip.className = 'ui-chip';
-        qChip.textContent = 'Quick jump (Ctrl+K)';
-        qChip.onclick = function () { openQuickSearch(); };
-        tools.appendChild(qChip);
-      }
-    }
+    h.querySelector('.th-desc').textContent = rawTab.desc || '';
+    var bar = h.lastChild, btn = function (text, cls, go) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = cls; b.innerHTML = text; b.onclick = go;
+      bar.appendChild(b);
+      return b;
+    };
+    if (rawTab.quiet) btn(IC.left + 'Studio', '', function () { current = 'visual'; renderTabs(); });
+    if (tab.id === 'all') btn(IC.left + 'Back', '', function () { query = ''; allPage = onlyModified = false; renderTabs(); });
     if (wsId) {
-      var sub = h.querySelector('.th-sub');
+      var sub = document.createElement('div');
+      sub.className = 'seg';
       WORKSPACES[wsId].forEach(function (id) {
         var x = TABS.filter(function (y) { return y.id === id; })[0];
         if (!x || x.hidden) return;
@@ -1300,13 +1245,32 @@
         b.type = 'button';
         b.textContent = x.label;
         if (id === tab.id) b.className = 'on';
-        b.onclick = function () { current = id; wsLast[wsId] = id; if (wsId === 'tools') toolLast = id; renderTabs(); };
+        b.onclick = function () { current = id; wsLast[wsId] = id; if (wsId === 'tools') toolLast = id; onlyModified = false; renderTabs(); };
         sub.appendChild(b);
       });
+      bar.appendChild(sub);
     }
+    /* Folders has them over its own settings, under the wall of games */
+    if (n && !isTool && tab.id !== 'all' && (tab.id !== 'folders' || onlyModified)) {
+      btn('Changed only' + (ch ? ' <span class="ui-chip-n">' + ch + '</span>' : ''), 'ui-chip' + (onlyModified ? ' on' : ''), function () { onlyModified = !onlyModified; renderTabs(); })
+        .title = 'Only the settings that are not as the PS5 has them';
+      bar.appendChild(advEl);
+    }
+    if (!bar.firstChild) bar.remove();
+  }
+  /* windows and bars that belong to the page that goes */
+  var shownTab = '';
+  function leavePage() {
+    if (shownTab === current) return;
+    shownTab = current;
+    foldSel = []; foldOpen = -1; foldAdding = false; ctSel = null;
+    if (foldOff) { var a = foldOff; foldOff = null; a(); }
+    if (ctOff) { var b = ctOff; ctOff = null; b(); }
+    if (selOff) { var c = selOff; selOff = null; c(); }
+    window.scrollTo(0, 0);
   }
   function renderTabs() {
-    showThemeTitle();
+    syncApply();
     var all = tabGroups(), used = {};
     var list = TABS.map(function (t) {
       var gs = [];
@@ -1314,7 +1278,7 @@
         used[n] = true;
         all.forEach(function (g) { if (g.name === n || g.from === n) gs.push(g); });
       });
-      return { id: t.id, group: t.group || '', label: t.label, desc: t.desc || '', groups: gs, plain: !t.sections,
+      return { id: t.id, label: t.label, desc: t.desc || '', groups: gs, plain: !t.sections,
                hidden: t.hidden, advOnly: t.advOnly, tool: t.tool, tools: t.tools, workspace: t.workspace, subOf: t.subOf, quiet: t.quiet, soon: t.soon };
     });
     list.forEach(function (t) { if (t.soon) t.groups.forEach(function (g) { all = all.filter(function (x) { return x !== g; }); }); });
@@ -1323,7 +1287,7 @@
     if (rest.length) {
       var ex = list.filter(function (t) { return t.id === 'extras'; })[0];
       if (ex) ex.groups = ex.groups.concat(rest);
-      else list.push({ id: 'more', group: 'More', label: 'More', desc: 'Other settings', groups: rest });
+      else list.push({ id: 'more', label: 'More', desc: 'Other settings', groups: rest });
     }
     list = list.filter(function (t) { return !t.hidden && (ADV || !t.advOnly) && (t.plain || t.id === 'log' || t.groups.length); });
     if (WORKSPACES[current]) current = wsLast[current] || WORKSPACES[current][0];
@@ -1332,68 +1296,43 @@
     Object.keys(WORKSPACES).forEach(function (wid) {
       if (WORKSPACES[wid].indexOf(current) >= 0) { wsLast[wid] = current; if (wid === 'tools') toolLast = current; }
     });
-    var adv = document.querySelector('.advsw');
+    leavePage();
+    var bar = document.getElementById('putbar');
+    if (bar) bar.remove();
+    if (indexOff) { indexOff(); indexOff = null; }
+    uiClosePop(); uiCloseInfo();
+    var filtered = !!query || allPage;
     tabsEl.innerHTML = '';
-    var top = document.createElement('div');
-    top.className = 'side-top';
-    var search = document.createElement('input');
-    search.type = 'search'; search.id = 'search'; search.placeholder = 'Filter settings…'; search.value = query;
-    search.oninput = function () {
-      query = search.value;
-      tabsEl.querySelectorAll('button.tab').forEach(function (b) { b.classList.remove('on'); });
-      if (query) { view.classList.remove('wide'); tabHead(null); showSections(all, query); }
-      else { renderTabs(); var s = document.getElementById('search'); if (s) s.focus(); }
-    };
-    top.appendChild(search);
-    if (adv) top.appendChild(adv);
-    tabsEl.appendChild(top);
-    var tabList = document.createElement('div');
-    tabList.className = 'tablist';
-    tabsEl.appendChild(tabList);
-    var lastGroup = '';
     list.forEach(function (t) {
-      if (t.subOf) return;
-      if (t.group && t.group !== lastGroup) {
-        lastGroup = t.group;
-        var gl = document.createElement('div');
-        gl.className = 'nav-group';
-        gl.textContent = t.group;
-        tabList.appendChild(gl);
-      }
-      var b = document.createElement('button');
-      var changedN = 0;
-      var countGroups = t.workspace
-        ? list.filter(function (x) { return x.subOf === t.id && !x.tool; }).reduce(function (acc, x) { return acc.concat(x.groups); }, [])
-        : t.groups;
-      countGroups.forEach(function (g) {
-        g.fields.forEach(function (f) { var fb = factoryOf(f.hint); if (fb !== null && fb !== f.value) changedN++; });
-      });
-      b.className = 'tab';
+      if (t.subOf || t.soon) return;
+      var b = document.createElement('button'), changedN = 0;
+      (t.workspace ? list.filter(function (x) { return x.subOf === t.id && !x.tool; }).reduce(function (acc, x) { return acc.concat(x.groups); }, []) : t.groups)
+        .forEach(function (g) { g.fields.forEach(function (f) { if (isFieldModified(f)) changedN++; }); });
+      b.type = 'button';
       b.setAttribute('data-tab', t.id);
-      b.title = t.desc || t.label;
-      b.innerHTML = '<span class="ti">' + tabIcon(t.id) + '</span><span class="tt"><b></b><small></small></span>' +
-                    (changedN ? '<span class="count" title="Customized settings">' + changedN + '</span>' : '');
-      b.querySelector('b').textContent = t.label;
-      b.querySelector('small').textContent = t.desc;
-      var activeWs = t.workspace && WORKSPACES[t.id] && WORKSPACES[t.id].indexOf(current) >= 0;
-      var quietOnStudio = t.id === 'visual' && (current === 'row' || current === 'top' || current === 'hub');
-      if ((activeWs || quietOnStudio || t.id === current) && !query) b.classList.add('on');
-      if (t.soon) {
-        b.disabled = true; b.style.opacity = '0.4'; b.style.cursor = 'default';
-        b.title = t.label + ': coming soon';
-        var cnt = b.querySelector('.count'); if (cnt) cnt.remove();
-        tabList.appendChild(b);
-        return;
-      }
-      b.onclick = function () { current = t.workspace ? (wsLast[t.id] || WORKSPACES[t.id][0]) : t.id; query = ''; renderTabs(); };
-      tabList.appendChild(b);
+      b.title = (t.desc || t.label) + (changedN ? ' (' + changedN + ' changed)' : '');
+      b.innerHTML = tabIcon(t.id) + '<span></span>';
+      b.lastChild.textContent = t.label;
+      var on = !filtered && (t.id === current || (t.workspace && WORKSPACES[t.id] && WORKSPACES[t.id].indexOf(current) >= 0) ||
+                             (t.id === 'visual' && /^(row|top|hub)$/.test(current)));
+      if (on) { b.className = 'on'; b.setAttribute('aria-current', 'page'); }
+      b.onclick = function () {
+        var to = t.workspace ? (wsLast[t.id] || WORKSPACES[t.id][0]) : t.id;
+        if (to === current && !filtered && !onlyModified) { window.scrollTo({ top: 0, behavior: 'smooth' }); if (to === 'visual' && V.sel) select(null); return; }
+        current = to; query = ''; allPage = onlyModified = false;
+        renderTabs();
+      };
+      tabsEl.appendChild(b);
     });
-    var onTab = tabList.querySelector('button.tab.on');
-    if (onTab && tabList.scrollWidth > tabList.clientWidth) tabList.scrollLeft = Math.max(0, onTab.offsetLeft - 40);
     foldCount();
-    if (query) { view.classList.remove('wide'); tabHead(null); showSections(all, query); return; }
+    view.classList.remove('wide');
+    if (filtered) {
+      tabHead({ id: 'all', label: query ? '“' + query + '”' : 'What you changed', desc: query ? 'Every setting that matches' + (onlyModified ? ' and was changed.' : '.') : 'Every setting that is not as the PS5 has it.', groups: all });
+      showSections(all, query);
+      return;
+    }
     var tab = list.filter(function (t) { return t.id === current; })[0];
-    tabHead(tab, list);
+    tabHead(tab);
     view.classList.toggle('wide', tab.id === 'visual');
     if (tab.id === 'visual') showVisual();
     else if (tab.id === 'log') showLog(tab.groups);
@@ -1402,4 +1341,3 @@
     else if (tab.id === 'tiles') showTiles(tab.groups);
     else showSections(tab.groups);
   }
-

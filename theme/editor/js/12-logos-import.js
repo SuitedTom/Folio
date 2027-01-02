@@ -5,11 +5,11 @@
   /* logos are still pictures (animated logos removed: the
      PS5 has no video with transparency and frame tricks flickered); an
      animated one is sent as its first frame */
-  var LOGO_STILL_MSG = 'Animated logos are not possible: the PS5 cannot play a video with transparency, so the first frame is used.';
+  var LOGO_STILL_MSG = 'A logo cannot move: the PS5 plays no video with transparency. Its first frame is used.';
   function logoImport(id, blob) {
     var name0 = id + '_logo_' + kNext('lg', id);
     return mediaLoad(blob, 'lg').then(function (m) {
-      if (m.video) throw new Error('a logo is a picture (PNG, WebP…), not a video. ' + LOGO_STILL_MSG);
+      if (m.video) throw new Error('A logo is a picture (PNG, WebP), not a video.');
       return canvasBlob(m.still).then(function (b) {
         var u = URL.createObjectURL(b);
         return logoPng(u).then(function (png) {
@@ -22,13 +22,13 @@
     });
   }
   function logoSave(id, blob) {
-    status('reading the logo…');
+    status('Reading the logo…');
     logoImport(id, blob).then(function (files) {
-      status('sending ' + files[0][0] + '…');
+      status('Sending the logo…');
       return files.reduce(function (pr, x) {
         return pr.then(function () {
           return upPost('/customtile?name=' + encodeURIComponent(x[0]), x[1]).then(function (r) {
-            if (!r.ok) throw new Error('upload ' + r.status);
+            if (!r.ok) throw new Error('The PS5 did not take the picture (' + r.status + ').');
           });
         });
       }, Promise.resolve()).then(function () { return files; });
@@ -36,7 +36,7 @@
       return ctLoad().then(function () {
         var n = parseInt(/_logo_(\d+)\.png$/.exec(files[0][0])[1], 10);
         kChoose('lg', id, n);
-        status(files[0][0] + ' saved and picked — press Apply to reload the Home' + (files.moved ? '. ' + LOGO_STILL_MSG : ''), 'ok');
+        status('Logo saved and picked. Apply to see it on the PS5' + (files.moved ? '. ' + LOGO_STILL_MSG : ''), 'ok');
       });
     }).catch(fail);
   }
@@ -68,28 +68,28 @@
         I.busy = t; I.busyFrac = f;
         progSet(document.getElementById('impbusy'), t, f);
       }).then(function (r) {
-        if (!r.ok) throw new Error('upload ' + r.status);
+        if (!r.ok) throw new Error('The PS5 did not take the picture (' + r.status + ').');
       });
     };
     var steps = Promise.resolve();
     if (impMoves(I.m, k)) {
-      I.busy = 'Making the video… keep this tab in front'; I.busyFrac = 0;
+      I.busy = 'Making the video. Keep this page in front'; I.busyFrac = 0;
       drawTiles();
       steps = mediaMp4(I.m, k, I.c, function (f, what) {
-        I.busy = (what || 'Making the video') + ' ' + Math.round(f * 100) + '%… keep this tab in front'; I.busyFrac = f;
+        I.busy = (what || 'Making the video') + ', ' + Math.round(f * 100) + '%. Keep this page in front'; I.busyFrac = f;
         progSet(document.getElementById('impbusy'), I.busy, f);
       }).then(function (mp4) {
-        I.busy = 'Sending ' + base + '.mp4 (' + Math.round(mp4.size / 1024) + ' KB)…';
+        I.busy = 'Sending the video (' + Math.round(mp4.size / 1024) + ' KB)…';
         drawTiles();
         return send(base + '.mp4', mp4);
       });
-    } else { I.busy = 'Sending ' + base + '.png…'; drawTiles(); }
+    } else { I.busy = 'Sending the picture…'; drawTiles(); }
     steps.then(function () { return stillPng(I.m, k, I.c); })
       .then(function (png) { return send(base + '.png', png); })
       .then(function () { imp = null; sg.pick = null; sg.full = null; return ctLoad(); })
       .then(function () {
         kChoose(k, id, n);
-        status(base + (impMoves(I.m, k) ? '.png + .mp4 (animated)' : '.png') + ' saved and picked — press Apply to reload the Home', 'ok');
+        status((impMoves(I.m, k) ? 'Moving picture' : 'Picture') + ' saved and picked. Apply to see it on the PS5', 'ok');
       })
       .catch(function (e) { if (imp === I) { I.busy = ''; drawTiles(); } fail(e); });
   }
@@ -100,9 +100,8 @@
     var k = I.k, o = CT_OUT[k], f = CT_FMT[k];
     var box = document.createElement('div');
     box.className = 'sg-pick imp';
-    var h = document.createElement('h3');
-    h.textContent = 'New ' + f.label.toLowerCase() + ' ' + f.ratio + ' picture' + (I.src === 'sgdb' ? ' (SteamGridDB)' : ' (upload)');
-    box.appendChild(h);
+    box.innerHTML = '<h4></h4>';
+    box.firstChild.textContent = 'New ' + f.label.toLowerCase() + ' picture';
     if (I.busy || !I.m) {
       box.appendChild(progEl(I.busy || '…', I.busyFrac == null ? null : I.busyFrac, 'impbusy'));
       dEl.appendChild(box);
@@ -136,20 +135,19 @@
       };
       requestAnimationFrame(tick);
     }
-    var mk = function (label, key, min, max, title) {
-      var row = document.createElement('div'); row.className = 'row';
-      var lab = document.createElement('span'); lab.className = 'tip'; lab.style.margin = '0'; lab.style.minWidth = '44px';
-      lab.textContent = label;
-      var r = document.createElement('input');
-      r.type = 'range'; r.min = min; r.max = max; r.className = 'sg-range'; r.title = title;
-      r.value = Math.round((key === 'zoom' ? I.c.zoom : I.c[key]) * (key === 'zoom' ? 100 : 1000));
-      r.oninput = function () { I.c[key] = r.value / (key === 'zoom' ? 100 : 1000); paint(); };
-      row.appendChild(lab); row.appendChild(r);
+    var sliders = {};
+    var mk = function (label, key, min, max) {
+      var row = document.createElement('div'), z = key === 'zoom' ? 100 : 1000;
+      row.className = 'sg-row';
+      row.innerHTML = '<span></span>';
+      row.firstChild.textContent = label;
+      sliders[key] = uiSlider({ min: min, max: max, value: Math.round(I.c[key] * z), ariaLabel: label, onInput: function (v) { I.c[key] = v / z; paint(); } });
+      row.appendChild(sliders[key]);
       box.appendChild(row);
     };
-    mk('Zoom', 'zoom', 100, 400, 'Zoom in');
-    mk('↔', 'px', 0, 1000, 'Left / right');
-    mk('↕', 'py', 0, 1000, 'Up / down');
+    mk('Zoom', 'zoom', 100, 400);
+    mk('Across', 'px', 0, 1000);
+    mk('Down', 'py', 0, 1000);
     /* drag on the preview moves the window */
     var drag = null;
     cv.onpointerdown = function (e) { drag = { x: e.clientX, y: e.clientY, px: I.c.px, py: I.c.py }; cv.setPointerCapture(e.pointerId); };
@@ -158,70 +156,62 @@
       var r = cropRect(m, k, I.c), sx = r.w / pw, sy = r.h / ph;
       var fx = m.w - r.w > 0.5 ? (drag.x - e.clientX) * sx / (m.w - r.w) : 0, fy = m.h - r.h > 0.5 ? (drag.y - e.clientY) * sy / (m.h - r.h) : 0;
       I.c.px = Math.max(0, Math.min(1, drag.px + fx)); I.c.py = Math.max(0, Math.min(1, drag.py + fy));
+      ['px', 'py'].forEach(function (x) { sliders[x].value = I.c[x] * 1000; uiSyncSlider(sliders[x]); });
       paint();
     };
     cv.onpointerup = function () { drag = null; };
-    var info = document.createElement('p'); info.className = 'tip';
-    info.textContent = m.w + '×' + m.h + (m.kind === 'video' ? ' video, ' + (m.ms / 1000).toFixed(1) + ' s' :
-      m.anim ? ' animated ' + (m.kind === 'apng' ? 'PNG' : 'WebP') + ', ' + m.frames + ' frames, ' + (m.ms / 1000).toFixed(1) + ' s' : '') +
-      (shapeFits(m, k) ? '' : ' — not ' + f.ratio + ': drag the picture or use the sliders to choose the part') + '. ' +
-      (cropRect(m, k, I.c).w < o.w * 0.6 ? 'Low resolution: the part used is ' + Math.round(cropRect(m, k, I.c).w) + '×' +
-        Math.round(cropRect(m, k, I.c).h) + ' and the TV shows it bigger, so it looks soft (pick a bigger picture if you can). ' : '') +
-      (moves ? 'The PS5 gets ' + o.w + '×' + o.h + ' PNG (first frame) + ' + o.vw + '×' + o.vh + ' MP4, played ' +
-               (k === 'bg' ? 'behind the Home while the game is focused (not with your wallpaper on).' : 'on the focused tile.')
-             : 'Sent as PNG.') + (m.scaled ? ' (frames read at ' + Math.round(m.scaled * 100) + '% to fit in memory)' : '');
+    var info = document.createElement('p'), cut = cropRect(m, k, I.c);
+    info.className = 'tip';
+    info.textContent = m.w + '×' + m.h + (m.kind === 'video' ? ' video, ' + (m.ms / 1000).toFixed(1) + ' s.' :
+      m.anim ? ' moving picture, ' + m.frames + ' frames, ' + (m.ms / 1000).toFixed(1) + ' s.' : '.') +
+      (shapeFits(m, k) ? '' : ' It is not ' + f.ratio + ': drag it, or use the sliders, to choose the part.') +
+      (cut.w < o.w * 0.6 ? ' That part is only ' + Math.round(cut.w) + '×' + Math.round(cut.h) + ', so it looks soft on the TV.' : '') +
+      (moves ? ' The PS5 gets a picture of its first frame and a video, played ' +
+               (k === 'bg' ? 'behind the Home while the game is focused (not with your wallpaper on).' : 'on the focused tile.') : '') +
+      (m.scaled ? ' Its frames were read at ' + Math.round(m.scaled * 100) + '% to fit in memory.' : '');
     box.appendChild(info);
     /* Smooth motion (only animated WebP / APNG) */
     if (moves && m.anim && !m.video) {
       var fps = m.frames / Math.max(0.001, m.ms / 1000);
-      var sr = document.createElement('div'); sr.className = 'row';
-      var sl = document.createElement('span'); sl.className = 'tip'; sl.style.margin = '0';
-      sl.textContent = 'Make frames in between';
+      var sr = document.createElement('div'); sr.className = 'sg-row'; sr.style.marginTop = '12px';
+      var sl = document.createElement('span'); sl.textContent = 'In between';
       var sel = uiSelect({
         id: 'impSmooth', compact: true, value: smoothMode, searchable: false,
-        title: 'Animated pictures often have 8-15 frames a second. Motion measures how things move and makes the frames in between (on this PC), so the MP4 has ' +
-          SMOOTH_FPS + ' fps; the PS5 only plays it. Cross-fade only mixes the two frames. The choice is remembered for the next download.',
-        options: [['motion', 'Yes — follow the movement'], ['blend', 'Yes — cross-fade only'], ['off', 'No — keep the original frames']],
+        title: 'Moving pictures often have 8 to 15 frames a second. This makes the frames in between, here in the browser, so the video has ' + SMOOTH_FPS + '.',
+        options: [['motion', 'Follow the movement'], ['blend', 'Only cross-fade'], ['off', 'Keep its own frames']],
         onChange: function (val) {
           smoothMode = val;
           try { localStorage.setItem('zt.smooth', smoothMode); } catch (e) {}
           stText();
         }
       });
-      var st = document.createElement('span'); st.className = 'tip'; st.style.margin = '0';
+      var st = document.createElement('p'); st.className = 'tip';
       var stText = function () {
-        st.textContent = fps.toFixed(1) + ' fps → ' + (smoothUsed(m) ? SMOOTH_FPS + ' fps in the MP4' :
-          smoothMode === 'off' ? 'as it is' : 'already smooth, kept as it is');
+        st.textContent = fps.toFixed(0) + ' frames a second' + (smoothUsed(m) ? ', made into ' + SMOOTH_FPS + ' for the video.' :
+          smoothMode === 'off' ? ', kept as they are.' : ': smooth already, kept as it is.');
       };
       stText();
-      sr.appendChild(sl); sr.appendChild(sel); sr.appendChild(st);
-      box.appendChild(sr);
+      sr.appendChild(sl); sr.appendChild(sel);
+      box.appendChild(sr); box.appendChild(st);
     }
     if (moves && !mp4Mime()) {
-      var w = document.createElement('p'); w.className = 'tip'; w.textContent = 'This browser cannot make MP4: only the still picture will be sent (use Chrome or Edge for the video).';
+      var w = document.createElement('p'); w.className = 'note warn'; w.textContent = 'This browser cannot make the video, so only the still picture is sent. Chrome and Edge can.';
       box.appendChild(w);
     }
     var act = document.createElement('div'); act.className = 'row';
     var go = document.createElement('button'); go.className = 'primary';
-    go.textContent = '⬇ Save to the PS5';
+    go.textContent = 'Save on the PS5';
     go.onclick = function () {
       if (impMoves(m, k) && !mp4Mime()) { m = I.m = { w: m.w, h: m.h, still: m.still, anim: null, video: null, ms: 0, frames: 1, kind: 'still' }; }
       impSave();
     };
-    var mid = document.createElement('button'); mid.textContent = 'Reset';
+    var mid = document.createElement('button'); mid.textContent = 'Start over';
     mid.onclick = function () { I.c = { zoom: 1, px: 0.5, py: 0.5 }; drawTiles(); };
     var no = document.createElement('button'); no.textContent = 'Cancel';
     no.onclick = function () { if (m.video) m.video.pause(); imp = null; drawTiles(); };
     act.appendChild(go); act.appendChild(mid); act.appendChild(no);
     box.appendChild(act);
     dEl.appendChild(box);
-  }
-  function ctImg(el, src, fallbackText) {
-    var img = document.createElement('img');
-    img.alt = '';
-    img.onerror = function () { var n = document.createElement('div'); n.className = 'noimg'; n.textContent = fallbackText; img.replaceWith(n); };
-    img.src = src;
-    el.appendChild(img);
   }
   /* the video of a tile picture (<name>.mp4 next to <name>.png) or '' */
   /* the files that go with a picture (video, logo frames, old sheet) */
@@ -240,75 +230,87 @@
     var v = p.file.replace(/\.\w+$/, '.mp4');
     return kFiles(k).indexOf(v) >= 0 ? v : '';
   }
+  /* a moving picture: its video, the still one until it plays */
   function ctVideo(el, src, poster) {
     var v = document.createElement('video');
     v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.poster = poster;
-    v.onerror = function () { var i = document.createElement('img'); i.src = poster; v.replaceWith(i); };
+    v.onerror = function () { var i = document.createElement('img'); i.alt = ''; i.src = poster; v.replaceWith(i); };
     v.src = src;
     el.appendChild(v);
   }
-  function ctNoImg(el, text) {
-    var n = document.createElement('div'); n.className = 'noimg'; n.textContent = text; el.appendChild(n);
-  }
+  function kSrc(k, p) { return kKind(k).dir + '?name=' + encodeURIComponent(p.file); }
+  /* the wall: each game with the picture it has in the row now */
   function drawTiles() {
-    var gEl = document.getElementById('ctgames'), dEl = document.getElementById('ctdetail');
+    var gEl = document.getElementById('ctgames'), dEl = document.getElementById('ctdetail'), pane = document.getElementById('ctpane');
     if (!gEl || !dEl) return;
-    var shape = CT_FMT[rowKind()].cls;
+    document.querySelectorAll('#ctspace button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === ctSpace); });
+    var key = document.getElementById('ctkey');
+    key.innerHTML = IC.key + '<span></span>';
+    key.lastChild.textContent = sgKeySet ? 'SteamGridDB connected' : 'Connect SteamGridDB';
+    key.style.color = sgKeySet ? 'var(--dim)' : '';
     gEl.innerHTML = '';
-    if (!foldGames || !ctFiles) { gEl.innerHTML = '<div class="fold-empty">Loading from the PS5...</div>'; }
+    gEl.className = 'games' + (rowKind() === 'v' ? ' tall' : '');
+    var q = ctQuery.trim().toLowerCase(), say = '';
+    if (!foldGames || !ctFiles) wallWait(gEl, gamesBad || ctBad, document.getElementById('ctrefresh').onclick);
     else {
-      var q = ctQuery.trim().toLowerCase();
       var games = foldGames.filter(function (g) {
         return (g.space || 'game') === ctSpace && !/^NPXS/.test(g.id) && /^[A-Z]{4}\d{5}$/.test(g.id) &&
                (!q || (g.name + ' ' + g.id).toLowerCase().indexOf(q) >= 0);
       });
-      if (!games.length) gEl.innerHTML = '<div class="fold-empty">' + (q ? 'No game matches the search.' : 'No games.') + '</div>';
+      if (!games.length) say = q ? 'No game matches “' + ctQuery.trim() + '”.' : 'No games yet. Open the Home on the PS5 once, then ask again with the round arrow.';
       games.forEach(function (g) {
-        var d = document.createElement('div'), shown = ctShown(g.id), count = 0;
+        var d = document.createElement('button'), shown = ctShown(g.id), count = 0;
         CT_ORDER.forEach(function (k) { count += kPics(k, g.id).length; });
-        d.className = 'ct-game ' + shape + (ctSel === g.id ? ' sel' : '');
-        d.title = g.name + ' (' + g.id + ')' + (count ? ', ' + count + ' pictures' : '');
-        if (shown) ctImg(d, '/customtile?name=' + encodeURIComponent(shown.file), g.id);
-        else if (g.icon) ctImg(d, '/icon?p=' + g.icon, g.id);
-        else ctNoImg(d, g.id);
-        if (count) { var b = document.createElement('div'); b.className = 'badge'; b.textContent = count; d.appendChild(b); }
-        var s = document.createElement('span'); s.textContent = g.name || g.id; d.appendChild(s);
-        d.onclick = function () { ctSel = ctSel === g.id ? null : g.id; drawTiles(); };
+        d.type = 'button';
+        d.className = 'tile' + (ctSel === g.id ? ' on' : '');
+        d.title = g.name + ' (' + g.id + ')' + (count ? ', ' + count + (count === 1 ? ' picture of yours' : ' pictures of yours') : '');
+        var pic = picEl(shown ? kSrc(rowKind(), shown) : iconUrl(g), g.id);
+        if (count) { var b = document.createElement('span'); b.className = 'badge'; b.textContent = count; pic.appendChild(b); }
+        d.appendChild(pic);
+        d.insertAdjacentHTML('beforeend', '<b></b>');
+        d.querySelector('b').textContent = g.name || g.id;
+        d.onclick = function () { if (ctSel === g.id) ctClose(); else ctOpen(g.id); };
         gEl.appendChild(d);
       });
     }
-    dEl.innerHTML = '';
+    if (say) { gEl.className = ''; var p = document.createElement('p'); p.className = 'tip'; p.textContent = say; gEl.appendChild(p); }
+
+    /* the game that was clicked: what it uses in each shape, its pictures in one of them, and where to find more */
     var g = ctSel && (foldGames || []).filter(function (x) { return x.id === ctSel; })[0];
-    if (!g) { dEl.innerHTML = '<div class="fold-empty">Click a game to see its pictures.</div>'; return; }
+    pane.classList.toggle('open', !!g);
+    pane.classList.toggle('fresh', ctFresh);
+    if (!g) { dEl.innerHTML = ''; return; }
     if (sg.id !== g.id) {
       sg = { id: g.id, q: sgClean(g.name || g.id), games: null, game: null, grids: null, page: 0, total: 0, busy: '',
              kind: CT_FMT[sg.kind] ? sg.kind : rowKind() };
     }
-    var h = document.createElement('h3');
-    h.textContent = (g.name || g.id) + ' · ' + g.id;
-    dEl.appendChild(h);
-    ctFormats(dEl, g);
-    ctBlock(dEl, g, sg.kind);
-    impDraw(dEl, g);
-    sgDraw(dEl, g);
+    var was = dEl.querySelector('.side-body'), top = was ? was.scrollTop : 0, fm = dEl.querySelector('.ct-fmts'), fl = fm ? fm.scrollLeft : 0;
+    dEl.innerHTML = '<div class="side-head"><div><h3></h3><small></small></div><button type="button" class="ico" title="Close" aria-label="Close">' + IC.close + '</button></div><div class="side-body"></div>';
+    dEl.querySelector('.side-head').insertBefore(picEl(iconUrl(g), ''), dEl.querySelector('.side-head').firstChild);
+    dEl.querySelector('h3').textContent = g.name || g.id;
+    dEl.querySelector('small').textContent = g.id;
+    dEl.querySelector('.ico').onclick = ctClose;
+    var body = dEl.querySelector('.side-body');
+    ctFormats(body, g);
+    impDraw(body, g);
+    ctBlock(body, g, sg.kind);
+    sgDraw(body, g);
+    body.scrollTop = top;
+    body.querySelector('.ct-fmts').scrollLeft = fl;
   }
-  /* the four formats: the picture each one uses now; click = work on it */
+  /* the shapes, each with what the game shows in it now; click = work on it */
   function ctFormats(dEl, g) {
     var row = document.createElement('div');
     row.className = 'ct-fmts';
     CT_ORDER.forEach(function (k) {
       var f = CT_FMT[k], shown = kShown(k, g.id), n = kPics(k, g.id).length, role = kRole(k);
-      var c = document.createElement('div');
+      var c = document.createElement('button');
+      c.type = 'button';
       c.className = 'ct-fmt ' + f.cls + (sg.kind === k ? ' on' : '');
-      c.title = f.label + ' ' + f.ratio + ' (' + f.fmt + '): ' + n + ' picture' + (n === 1 ? '' : 's') + ' on the PS5' +
-                (role ? ', used now for the ' + role : '');
-      if (shown) ctImg(c, kKind(k).dir + '?name=' + encodeURIComponent(shown.file), '#' + shown.n);
-      else if (k === 'sq' && g.icon) ctImg(c, '/icon?p=' + g.icon, 'icon');
-      else ctNoImg(c, k === 'bg' ? 'game art' : k === 'lg' ? (n ? 'no logo' : 'none') : n ? 'own icon' : 'none');
-      var t = document.createElement('span');
-      t.textContent = f.label + ' ' + f.ratio + (n ? ' · ' + n : '');
-      c.appendChild(t);
-      if (role) { var r = document.createElement('span'); r.className = 'tag'; r.textContent = role; c.appendChild(r); }
+      c.title = f.label + ' ' + f.ratio + (role ? ', used now' : ', not used now') + (n ? ', ' + n + (n === 1 ? ' picture' : ' pictures') + ' on the PS5' : '');
+      c.appendChild(shown ? picEl(kSrc(k, shown), '') : k === 'bg' ? picEl(artSrc(g), '', '', 1600) : picEl(k === 'lg' ? '' : iconUrl(g), ''));
+      c.insertAdjacentHTML('beforeend', '<span>' + f.label + '<br><small' + (role ? ' class="use"' : '') + '></small></span>');
+      c.querySelector('small').textContent = role || (k === 'lg' ? 'off' : 'not used');
       c.onclick = function () {
         if (sg.kind === k) return;
         sg.kind = k; sg.pick = null; sg.full = null;
@@ -318,76 +320,93 @@
     });
     dEl.appendChild(row);
   }
-  /* pictures of one format on the PS5: own icon / art, #n (click = use it), upload, delete */
-  function ctBlock(dEl, g, k) {
-    var f = CT_FMT[k], shape = f.cls;
-    var box = document.createElement('div');
-    box.className = 'ct-block';
-    var h = document.createElement('h3');
-    h.textContent = 'On the PS5: ' + f.label.toLowerCase() + ' ' + f.ratio + (kRole(k) ? ' (' + kRole(k) + ')' : '');
-    box.appendChild(h);
-    if (k === 'st' && focusKind() !== 'st') {
-      var tip = document.createElement('p'); tip.className = 'tip';
-      tip.textContent = 'Shown on the focused tile with "Focused tile shape" set to Steam (Games row › Tiles).';
-      box.appendChild(tip);
-    } else if (k === 'lg') {
-      var tl = document.createElement('p'); tl.className = 'tip';
-      if (foldField('logoOn') !== 'true') {
-        var lw = document.createElement('p'); lw.className = 'depwarn';
-        lw.textContent = '⚠ Game logos are off: they are not shown on the Home. Turn on "Game logo" in Games row › Logo.';
-        box.appendChild(lw);
-      }
-      tl.textContent = (foldField('logoOn') === 'true' ? 'Shown on the Home' : 'Shown on the Home with "Game logo" on') +
-        ' at the logo box (drag it in the Screen tab). Transparent margins are cut on download / upload. Logos are still pictures (an animated one gives its first frame: the PS5 has no video with transparency). ' +
-        (foldField('logoHidesTitle') === 'false' ? '' : 'A game with a logo hides its fake title.');
-      box.appendChild(tl);
-    } else if (k === 'v' && rowKind() === 'sq' && focusKind() !== 'v') {
-      var tv = document.createElement('p'); tv.className = 'tip';
-      tv.textContent = 'Used by vertical tiles, or by the focused tile with "Focused tile" set to Vertical.';
-      box.appendChild(tv);
+  /* where the PS5 shows this shape, with a way to the setting that decides it */
+  function ctNote(box, k) {
+    var text = '', key = '', go = '';
+    if (k === 'st') { text = 'For the focused tile, when its shape is Steam.'; if (focusKind() !== 'st') { key = 'focusShape'; go = 'Change its shape'; } }
+    else if (k === 'bg') text = 'Behind the Home while this game is focused' + (foldField('wallpaperOn') === 'true' ? '. Your wallpaper covers it now.' : '.');
+    else if (k === 'lg') {
+      text = foldField('logoOn') === 'true' ? 'On the Home, in the logo box: drag that in Studio.' + (foldField('logoHidesTitle') === 'false' ? '' : ' A game with a logo hides its fake title.')
+        : 'Game logos are off, so the Home does not show it.';
+      key = 'logoOn'; go = foldField('logoOn') === 'true' ? 'Logo settings' : 'Turn them on';
     }
-    var pics = kPics(k, g.id), shownNow = kShown(k, g.id);
+    else if (k !== rowKind() && k !== focusKind()) { text = 'Not used now: the row has ' + (rowKind() === 'v' ? 'vertical' : 'square') + ' tiles.'; key = 'tileVertical'; go = 'Change the tile shape'; }
+    if (!text) return;
+    var p = document.createElement('p');
+    p.className = 'note';
+    p.textContent = text + ' ';
+    if (key) {
+      var a = document.createElement('button');
+      a.type = 'button'; a.className = 'bare'; a.style.cssText = 'color:var(--accent);font-size:inherit;display:inline';
+      a.textContent = go;
+      a.onclick = function () { ctClose(); goField(key); };
+      p.appendChild(a);
+    }
+    box.appendChild(p);
+  }
+  /* pictures of one shape on the PS5: its own icon / art, then yours (click =
+     use it), upload, delete */
+  function ctBlock(dEl, g, k) {
+    var f = CT_FMT[k], pics = kPics(k, g.id), shownNow = kShown(k, g.id);
+    dEl.insertAdjacentHTML('beforeend', '<h4>On the PS5</h4>');
+    var list = document.createElement('div');
+    list.className = 'ct-pics' + (k === 'bg' || k === 'lg' || k === 'st' ? ' wide' : '');
+    var put = function (pic, text, on, title, go) {
+      var c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'ct-pic' + (on ? ' on' : '');
+      c.title = title || ''; c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      c.appendChild(pic);
+      c.insertAdjacentHTML('beforeend', '<span></span>');
+      c.lastChild.textContent = text;
+      c.onclick = go;
+      list.appendChild(c);
+    };
+    var own = k === 'bg' ? artSrc(g) : k === 'lg' ? '' : iconUrl(g);
+    put(picEl(own, k === 'bg' ? 'Its own art' : k === 'lg' ? 'No logo' : 'Its own icon', f.cls, k === 'bg' ? 1600 : PIC),
+        k === 'bg' ? 'Its own art' : k === 'lg' ? 'No logo' : 'Its own icon', !shownNow,
+        k === 'lg' ? 'This game shows no logo' : k === 'bg' || k === rowKind() ? '' : 'Its icon, cut to this shape', function () { kChoose(k, g.id, 0); });
+    pics.forEach(function (p) {
+      var mv = k === 'lg' ? '' : kVideo(k, p), pic;
+      if (mv) {
+        pic = document.createElement('span');
+        pic.className = 'pic ' + f.cls;
+        ctVideo(pic, kKind(k).dir + '?name=' + encodeURIComponent(mv), kSrc(k, p));
+        pic.insertAdjacentHTML('beforeend', '<i class="tag" style="font-style:normal">moves</i>');
+      } else pic = picEl(kSrc(k, p), p.file, f.cls);
+      put(pic, 'Picture ' + p.n, !!shownNow && shownNow.n === p.n, p.file, function () { kChoose(k, g.id, p.n); });
+    });
+    dEl.appendChild(list);
     var bar = document.createElement('div');
     bar.className = 'row';
     var up = document.createElement('button');
-    up.textContent = 'Upload… (' + g.id + '_' + kFmt(k) + '_' + kNext(k, g.id) + ')';
-    up.title = k === 'lg' ? 'PNG / WebP, transparent' : 'PNG, JPEG, WebP, animated WebP / APNG or a video (MP4, WebM): cut to ' + f.ratio + ' here' + ('; animated ones also make an MP4 (focused tile / background)');
+    up.type = 'button';
+    up.innerHTML = IC.up + 'Upload one';
+    up.title = k === 'lg' ? 'A PNG or WebP with transparency' : 'A picture, or a video or moving picture: you cut it to ' + f.ratio + ' here';
     up.onclick = function () { ctUpKind = k; document.getElementById('ctfile').click(); };
     bar.appendChild(up);
     if (shownNow) {
       var del = document.createElement('button');
-      del.textContent = 'Delete #' + shownNow.n;
-      del.title = 'Delete the picture in use from the PS5';
+      del.type = 'button'; del.className = 'danger';
+      del.textContent = 'Delete picture ' + shownNow.n;
       del.onclick = function () { kDelete(k, g.id, shownNow); };
       bar.appendChild(del);
     }
-    box.appendChild(bar);
-    var list = document.createElement('div');
-    list.className = 'ct-pics';
-    var own = document.createElement('div');
-    own.className = 'ct-pic ' + shape + (shownNow ? '' : ' on');
-    if (k !== 'bg' && k !== 'lg' && g.icon) ctImg(own, '/icon?p=' + g.icon, 'icon');
-    else ctNoImg(own, k === 'bg' ? 'game art' : k === 'lg' ? 'none' : 'icon');
-    var os = document.createElement('span');
-    os.textContent = k === 'bg' ? 'Own art' : k === 'lg' ? 'No logo' : k === rowKind() ? 'Own icon' : 'Own icon (cut)';
-    own.appendChild(os);
-    own.title = k === 'lg' ? 'This game shows no logo (the fake title, if on)' : k === 'bg' || k === rowKind() ? '' : 'The focused tile shows its own icon cut to this shape';
-    own.onclick = function () { kChoose(k, g.id, 0); };
-    list.appendChild(own);
-    pics.forEach(function (p) {
-      var c = document.createElement('div');
-      c.className = 'ct-pic ' + shape + (shownNow && shownNow.n === p.n ? ' on' : '');
-      var mv = kVideo(k, p);
-      c.title = p.file + (mv ? ' + ' + mv + ' (animated: plays on the focused tile)' : '');
-      if (mv && k !== 'lg') ctVideo(c, kKind(k).dir + '?name=' + encodeURIComponent(mv), kKind(k).dir + '?name=' + encodeURIComponent(p.file));
-      else ctImg(c, kKind(k).dir + '?name=' + encodeURIComponent(p.file), p.file);
-      var sp = document.createElement('span'); sp.textContent = '#' + p.n; c.appendChild(sp);
-      if (mv) { var at = document.createElement('span'); at.className = 'tag'; at.textContent = 'animated'; c.appendChild(at); }
-      c.onclick = function () { kChoose(k, g.id, p.n); };
-      list.appendChild(c);
-    });
-    box.appendChild(list);
-    dEl.appendChild(box);
+    dEl.appendChild(bar);
+    ctNote(dEl, k);
+  }
+  /* the game's own art, for its background: the first file the PS5 has */
+  var artGot = {};
+  function artSrc(g) {
+    if (artGot[g.id] == null) {
+      artGot[g.id] = '';
+      var urls = artUrls(g.id);
+      picFirst(urls, 1600).then(function () {
+        artGot[g.id] = urls.filter(function (u) { return picNow(u, 1600); })[0] || '';
+        drawTiles(); if (current === 'visual') drawSoon();
+      }, function () {});
+    }
+    return artGot[g.id];
   }
   /* a name SteamGridDB finds: no accents, no (R)/(TM), no brackets */
   function sgClean(name) {
@@ -406,7 +425,7 @@
      The PS5 forwards both kinds from the CDN, and the browser reuses them. */
   var sgCache = {}, sgOrder = [], sgQueue = [], sgActive = 0, sgDownloadActive = false;
   var sgMB = sizeMB;
-  function sgProgText(e) { return e.now ? progText(e.now, e.total, e.t0) : 'waiting for the PS5…'; }
+  function sgProgText(e) { return e.now ? progText(e.now, e.total, e.t0) : 'waiting…'; }
   function sgFrac(e) { return e.total && e.now ? e.now / e.total : null; }
   function sgPump() {
     if (!sgDownloadActive) {
@@ -449,7 +468,7 @@
       };
       return step();
     }).then(function (b) {
-      if (e.total && b.size < e.total) throw new Error('the picture came cut off (' + sgMB(b.size) + ' of ' + sgMB(e.total) + ' MB)');
+      if (e.total && b.size < e.total) throw new Error('The picture came cut off (' + sgMB(b.size) + ' of ' + sgMB(e.total) + ' MB). Try again.');
       e.blob = b; e.subs = []; done(); e.ok(b);
     }).catch(function (er) {
       if (er && er.retry) {
@@ -511,7 +530,6 @@
       /* a thin bar on the thumbnail until it is here */
       var tb = document.createElement('div'); tb.className = 'folio-thumb wait';
       var ti = document.createElement('i'); tb.appendChild(ti);
-      el.style.position = 'relative';
       el.appendChild(tb);
       onProg = function (e) {
         var f = sgFrac(e);
@@ -522,7 +540,7 @@
       sgGet(u).then(gone, gone);
     }
     if (isVid) { m.muted = true; m.loop = true; m.autoplay = true; m.playsInline = true; } else m.alt = '';
-    var bad = function () { var n = document.createElement('div'); n.className = 'noimg'; n.textContent = fallbackText; if (m.parentNode) m.replaceWith(n); };
+    var bad = function () { var n = document.createElement('span'); n.className = 'noimg'; n.textContent = fallbackText; if (m.parentNode) m.replaceWith(n); };
     m.onerror = bad;
     el.appendChild(m);
     sgUrl(u, onProg, urgent).then(function (src) { m.src = src; }, function (er) { if (er.message !== 'dropped') bad(); });
@@ -544,21 +562,23 @@
       .then(function (r) { return r.text().then(function (t) { if (!r.ok) throw new Error(t || r.status); return t; }); });
   }
   function sgSearch(q) {
-    sg.q = q; sg.games = null; sg.game = null; sg.grids = null; sg.pick = null; sg.full = null; sg.busyFrac = null; sg.busy = 'Searching "' + q + '"…';
+    sg.q = q; sg.games = null; sg.game = null; sg.grids = null; sg.pick = null; sg.full = null; sg.busyFrac = null; sg.busy = 'Searching for “' + q + '”…';
+    var id = sg.id;
     drawTiles();
     sgFetch('/sgdb/search?q=' + encodeURIComponent(q)).then(function (t) {
+      if (sg.id !== id || sg.q !== q) return;
       var j = JSON.parse(t);
       sg.games = (j && j.data) || [];
       sg.busyFrac = null; sg.busy = '';
       if (sg.games.length === 1) return sgGrids(sg.games[0], 0);
       drawTiles();
-    }).catch(function (e) { sg.busyFrac = null; sg.busy = ''; sg.games = []; drawTiles(); fail(e); });
+    }).catch(function (e) { if (sg.id === id) { sg.busyFrac = null; sg.busy = ''; sg.games = []; drawTiles(); } fail(e); });
   }
   function sgGrids(game, page) {
     var k = sg.kind, id = sg.id;
     sg.game = game; sg.page = page; sg.pick = null; sg.full = null; sg.grids = null;
     sgDropQueue();
-    sg.busyFrac = null; sg.busy = 'Loading the ' + (sgAnim ? 'animated ' : '') + CT_FMT[k].label.toLowerCase() + ' pictures of ' + game.name + '…';
+    sg.busyFrac = null; sg.busy = 'Asking for ' + (sgAnim ? 'moving ' : '') + (k === 'bg' ? 'backgrounds' : k === 'lg' ? 'logos' : CT_FMT[k].label.toLowerCase() + ' pictures') + ' of ' + game.name + '…';
     var anim = sgAnim;
     sg.anim = anim;
     drawTiles();
@@ -576,33 +596,33 @@
     var k = sg.kind;
     /* logos (animated ones too) through logoSave */
     if (k === 'lg') {
-      sg.busyFrac = null; sg.busy = 'Downloading the logo through the PS5…';
+      sg.busyFrac = null; sg.busy = 'The PS5 downloads the logo…';
       drawTiles();
-      sgGet(pic.url, function (e) { sgBusySet('Downloading the logo through the PS5… ' + sgProgText(e), sgFrac(e)); }, true)
+      sgGet(pic.url, function (e) { sgBusySet('The PS5 downloads the logo: ' + sgProgText(e), sgFrac(e)); }, true)
         .then(function (b) { sg.busyFrac = null; sg.busy = ''; sg.pick = null; logoSave(id, b); })
         .catch(function (e) { sg.busyFrac = null; sg.busy = ''; drawTiles(); fail(e); });
       return;
     }
     /* an animated tile picture: PNG + MP4 made here (cropper if its shape differs) */
     if (sg.anim && (k === 'sq' || k === 'v' || k === 'st')) {
-      sg.busyFrac = null; sg.busy = 'Downloading the animated picture through the PS5…';
+      sg.busyFrac = null; sg.busy = 'The PS5 downloads the moving picture…';
       drawTiles();
-      sgGet(pic.url, function (e) { sgBusySet('Downloading the animated picture through the PS5… ' + sgProgText(e), sgFrac(e)); }, true).then(function (b) {
+      sgGet(pic.url, function (e) { sgBusySet('The PS5 downloads the moving picture: ' + sgProgText(e), sgFrac(e)); }, true).then(function (b) {
         sg.busyFrac = null; sg.busy = ''; sg.pick = null;
         impStart(k, id, b, 'sgdb');
       }).catch(function (e) { sg.busyFrac = null; sg.busy = ''; drawTiles(); fail(e); });
       return;
     }
-    sg.busyFrac = null; sg.busy = 'Downloading to the PS5…';
+    sg.busyFrac = null; sg.busy = 'The PS5 downloads the picture…';
     drawTiles();
-    var progress = function (e) { sgBusySet('Downloading to the PS5… ' + sgProgText(e), sgFrac(e)); };
+    var progress = function (e) { sgBusySet('The PS5 downloads the picture: ' + sgProgText(e), sgFrac(e)); };
     var picture = /\.png$/i.test(pic.url) && !sg.anim
       ? sgGet(pic.url, progress, true)
       : sgUrl(pic.url, progress, true).then(toPng);
     var save = picture.then(function (b) {
       var name = id + '_' + kFmt(k) + '_' + kNext(k, id) + '.png';
       return upPost('/customtile?name=' + encodeURIComponent(name), b).then(function (r) {
-        if (!r.ok) throw new Error('upload ' + r.status);
+        if (!r.ok) throw new Error('The PS5 did not take the picture (' + r.status + ').');
         return name;
       });
     });
@@ -612,7 +632,7 @@
         return ctLoad().then(function () {
           var m = /_(\d+)\.\w+$/.exec(name);
           if (m) kChoose(k, id, parseInt(m[1], 10));
-          status(name + ' saved and picked — press Apply to reload the Home', 'ok');
+          status('Picture saved and picked. Apply to see it on the PS5', 'ok');
         });
       }).catch(function (e) { sg.busyFrac = null; sg.busy = ''; drawTiles(); fail(e); });
   }
@@ -637,7 +657,7 @@
     /* an animated background: whole file through the PS5, then the cropper (PNG + MP4) */
     if (sg.anim) {
       sg.pick = null; sg.full = null;
-      var base = 'Downloading the animated background (' + pic.width + '×' + pic.height + ') through the PS5… ';
+      var base = 'The PS5 downloads the moving background: ';
       sg.busyFrac = null; sg.busy = base;
       drawTiles();
       sgGet(pic.url, function (e) { if (sg.id === id) sgBusySet(base + sgProgText(e), sgFrac(e)); }, true).then(function (b) {
@@ -647,19 +667,19 @@
       return;
     }
     sg.pick = pic; sg.pickPos = 0.5; sg.full = null;
-    var fb = 'Downloading the full picture (' + pic.width + '×' + pic.height + ') through the PS5… ';
+    var fb = 'The PS5 downloads the whole picture: ';
     sg.busyFrac = null; sg.busy = fb;
     drawTiles();
     var img = new Image();
     img.onload = function () {
       if (sg.pick !== pic || sg.id !== id) return;
       sg.full = img; sg.busyFrac = null; sg.busy = '';
-      drawTiles();
+      drawTiles(); sgShowPick();
     };
     img.onerror = function () {
       if (sg.pick !== pic) return;
       sg.busyFrac = null; sg.busy = ''; sg.pick = null; drawTiles();
-      fail(new Error('the picture did not come from SteamGridDB'));
+      fail(new Error('The picture did not come from SteamGridDB.'));
     };
     sgUrl(pic.url, function (e) { if (sg.pick === pic) sgBusySet(fb + sgProgText(e), sgFrac(e)); }, true)
       .then(function (src) { if (sg.pick === pic) img.src = src; }, function () { img.onerror(); });
@@ -671,219 +691,179 @@
     cv.width = 1920; cv.height = 1080;
     sgPaint(cv, img, pos);
     var name = id + '_16x9_' + kNext('bg', id) + '.png';
-    sg.busyFrac = null; sg.busy = 'Sending ' + name + ' (1920×1080) to the PS5…';
+    sg.busyFrac = null; sg.busy = 'Sending the background to the PS5…';
     drawTiles();
     new Promise(function (ok, no) {
-      cv.toBlob(function (b) { if (b) ok(b); else no(new Error('cannot make the picture')); }, 'image/png');
+      cv.toBlob(function (b) { if (b) ok(b); else no(new Error('This browser could not make the picture.')); }, 'image/png');
     }).then(function (blob) {
       return upPost('/custombg?name=' + encodeURIComponent(name), blob);
     }).then(function (r) {
-      if (!r.ok) throw new Error('upload ' + r.status);
+      if (!r.ok) throw new Error('The PS5 did not take the picture (' + r.status + ').');
       sg.busyFrac = null; sg.busy = ''; sg.pick = null; sg.full = null;
       return ctLoad();
     }).then(function () {
       kChoose('bg', id, parseInt(/_(\d+)\.png$/.exec(name)[1], 10));
-      status(name + ' saved and picked — press Apply to reload the Home', 'ok');
+      status('Background saved and picked. Apply to see it on the PS5', 'ok');
     }).catch(function (e) { sg.busyFrac = null; sg.busy = ''; drawTiles(); fail(e); });
   }
-  /* the picture clicked in the results: preview + Download (all formats) */
+  /* the picture clicked in the results: how it will look, and Use it */
   function sgPicked(box, g) {
-    var k = sg.kind, pic = sg.pick, wrap = document.createElement('div');
+    var k = sg.kind, pic = sg.pick, wrap = document.createElement('div'), fullBtn = null, showFull = null, preview = '', full = '';
     wrap.className = 'sg-pick';
     if (k === 'bg') {
       var cv = document.createElement('canvas');
-      cv.width = 640; cv.height = 360;
+      cv.width = 960; cv.height = 540;
       cv.className = 'sg-prev';
       wrap.appendChild(cv);
       var pos = sg.pickPos == null ? 0.5 : sg.pickPos;
       sgPaint(cv, sg.full, pos);
-      var cut = sgCut(sg.full, pos);
-      var ctl = document.createElement('div');
-      ctl.className = 'row';
-      var range = document.createElement('input');
-      range.type = 'range'; range.min = 0; range.max = 1000; range.value = Math.round(pos * 1000);
-      range.className = 'sg-range';
-      range.title = cut.wide ? 'Left / right' : 'Up / down';
-      range.oninput = function () { sg.pickPos = range.value / 1000; sgPaint(cv, sg.full, sg.pickPos); };
-      var lab = document.createElement('span'); lab.className = 'tip'; lab.style.margin = '0';
-      lab.textContent = cut.wide ? '\u2194' : '\u2195';
-      ctl.appendChild(lab);
-      ctl.appendChild(range);
-      var mid = document.createElement('button'); mid.textContent = 'Centre';
-      mid.onclick = function () { range.value = 500; range.oninput(); };
-      ctl.appendChild(mid);
+      var cut = sgCut(sg.full, pos), ctl = document.createElement('div');
+      ctl.className = 'sg-row';
+      ctl.innerHTML = '<span>' + (cut.wide ? 'Across' : 'Down') + '</span>';
+      var range = uiSlider({ min: 0, max: 1000, value: Math.round(pos * 1000), ariaLabel: cut.wide ? 'Left or right' : 'Up or down',
+        onInput: function (v) { sg.pickPos = v / 1000; sgPaint(cv, sg.full, sg.pickPos); } });
+      var mid = document.createElement('button');
+      mid.type = 'button'; mid.textContent = 'Centre';
+      mid.onclick = function () { range.value = 500; uiSyncSlider(range); sg.pickPos = 0.5; sgPaint(cv, sg.full, 0.5); };
+      ctl.appendChild(range); ctl.appendChild(mid);
       wrap.appendChild(ctl);
-      var info = document.createElement('p'); info.className = 'tip';
-      info.textContent = sg.full.naturalWidth + '×' + sg.full.naturalHeight + ' → 1920×1080: this is the picture the Home shows.';
-      wrap.appendChild(info);
     } else {
       var pv = document.createElement('div');
-      pv.className = 'ct-pic ' + CT_FMT[k].cls + ' on sg-big';
-      var preview = pic.thumb && pic.thumb !== pic.url ? pic.thumb : sg.anim ? '' : pic.url;
-      var first = preview ? sgMedia(pv, preview, '…') : null;
-      var sp = document.createElement('span'); sp.textContent = pic.width + '×' + pic.height + (pic.author && pic.author.name ? ' · by ' + pic.author.name : '');
-      pv.appendChild(sp);
+      pv.className = 'sg-big ' + CT_FMT[k].cls;
+      pv.innerHTML = '<span class="pic"></span>';
+      preview = pic.thumb && pic.thumb !== pic.url ? pic.thumb : sg.anim ? '' : pic.url;
+      var first = preview ? sgMedia(pv.firstChild, preview, '') : null;
       wrap.appendChild(pv);
+      wrap.insertAdjacentHTML('beforeend', '<p class="tip" style="text-align:center"></p>');
+      wrap.lastChild.textContent = pic.width + '×' + pic.height + (pic.author && pic.author.name ? ', by ' + pic.author.name : '');
       /* the full animation only when asked (it can be tens of MB); by
          itself when there is no thumbnail or it is already here / coming.
-         It uses the download slot, so Download afterwards reuses it */
-      var full = sg.anim && pic.url !== preview ? pic.url : '';
-      var showFull = null;
+         It uses the download slot, so Use it afterwards has it already */
+      full = sg.anim && pic.url !== preview ? pic.url : '';
       if (full) {
         showFull = function () {
           if (fullBtn) fullBtn.disabled = true;
-          var pg = document.createElement('div'); pg.className = 'sg-prog';
-          pg.title = 'The full animation comes through the PS5';
-          var bar = document.createElement('i'), pt = document.createElement('b');
-          pg.appendChild(bar); pg.appendChild(pt);
+          var pg = document.createElement('div');
+          pg.className = 'sg-prog';
+          pg.innerHTML = '<i></i><b></b>';
+          var bar = pg.firstChild, pt = pg.lastChild;
           pv.appendChild(pg);
           sgUrl(full, function (e) {
-            pt.textContent = 'Loading the animation… ' + sgProgText(e);
+            pt.textContent = 'The moving picture: ' + sgProgText(e);
             bar.style.width = (e.total ? Math.min(100, e.now * 100 / e.total) : 0) + '%';
           }, true).then(function (src) {
             pg.remove();
             if (fullBtn) fullBtn.remove();
             if (first && first.tagName === 'IMG' && !/\.(webm|mp4)(\?|$)/i.test(full)) { first.src = src; return; }
-            var nm = sgMedia(document.createElement('div'), full, '…');
-            if (first && first.parentNode) first.replaceWith(nm); else pv.insertBefore(nm, pv.firstChild);
+            var nm = sgMedia(document.createElement('span'), full, '');
+            if (first && first.parentNode) first.replaceWith(nm); else pv.firstChild.appendChild(nm);
           }, function (er) {
-            pt.textContent = 'The animation did not come: ' + er.message; bar.style.width = '0';
+            pt.textContent = 'It did not come: ' + er.message; bar.style.width = '0';
             if (fullBtn) fullBtn.disabled = false;
           });
         };
       }
     }
-    var act = document.createElement('div');
+    var act = document.createElement('div'), btn = function (text, cls, go) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = cls; b.textContent = text; b.onclick = go;
+      act.appendChild(b);
+      return b;
+    };
     act.className = 'row';
-    var dl = document.createElement('button');
-    dl.className = 'primary';
-    dl.textContent = '\u2b07 Download ' + (k === 'bg' ? '1920×1080' : CT_FMT[k].label.toLowerCase()) + ' to the PS5';
-    dl.disabled = !!sg.busy;
-    dl.onclick = function () { if (k === 'bg') sgSaveBg(g.id); else sgSave(g.id, pic); };
-    act.appendChild(dl);
-    var fullBtn = null;
+    btn('Use it', 'main', function () { if (k === 'bg') sgSaveBg(g.id); else sgSave(g.id, pic); }).disabled = !!sg.busy;
     if (showFull && !sgCache[full] && preview) {
-      fullBtn = document.createElement('button');
-      fullBtn.textContent = '▶ Show the full animation';
-      fullBtn.title = 'Loads the whole animation through the PS5 (it can be big)';
-      fullBtn.onclick = showFull;
-      act.appendChild(fullBtn);
+      fullBtn = btn('See it move', '', showFull);
+      fullBtn.title = 'Loads the whole moving picture through the PS5 (it can be big)';
     }
-    var no = document.createElement('button'); no.textContent = 'Cancel';
-    no.onclick = function () { sg.pick = null; sg.full = null; drawTiles(); };
-    act.appendChild(no);
+    btn('Cancel', '', function () { sg.pick = null; sg.full = null; drawTiles(); });
     wrap.appendChild(act);
     box.appendChild(wrap);
     if (showFull && !fullBtn) showFull();
   }
+  /* SteamGridDB: search the game, then its pictures in the shape chosen above */
   function sgDraw(dEl, g) {
-    var k = sg.kind, f = CT_FMT[k];
-    var box = document.createElement('div');
-    box.className = 'sg-box';
-    box.innerHTML = '<h3>SteamGridDB: ' + f.label.toLowerCase() + ' ' + f.ratio + '</h3>' +
-      '<div class="row"><input class="fold-search sg-q" type="search"><button class="sg-go">Search</button></div>';
-    var q = box.querySelector('.sg-q');
+    var k = sg.kind, f = CT_FMT[k], box = document.createElement('div');
+    box.innerHTML = '<h4>Find more <small>on SteamGridDB</small></h4>';
+    dEl.appendChild(box);
+    if (sgKeySet === false) {
+      box.insertAdjacentHTML('beforeend', '<p class="tip">Thousands of covers, backgrounds and logos made by its community. It needs a free key of yours.</p><div class="row"><button type="button" class="main">Connect SteamGridDB</button></div>');
+      box.querySelector('button').onclick = sgAskKey;
+      if (k === 'bg' && sgAnim) mbDraw(dEl, g);
+      return;
+    }
+    var row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = '<input type="search" aria-label="Name of the game" autocomplete="off"><button type="button">Search</button>';
+    var q = row.firstChild;
     q.value = sg.q;
     var go = function () { if (q.value.trim()) sgSearch(q.value.trim()); };
-    box.querySelector('.sg-go').onclick = go;
-    /* SteamGridDB search of the animated pictures only (every format), next to Search */
-    var al = document.createElement('label');
-    al.className = 'sg-anim';
-    al.title = 'Search SteamGridDB for animated pictures only (Steam Deck style animated WebP / APNG), in every format';
-    var ac = document.createElement('input');
-    ac.type = 'checkbox'; ac.checked = sgAnim;
-    ac.onchange = function () {
-      sgAnim = ac.checked;
-      try { localStorage.setItem('zt.sgAnim', sgAnim ? '1' : ''); } catch (e) {}
-      sg.pick = null; sg.full = null;
-      if (sg.game) sgGrids(sg.game, 0); else drawTiles();
-    };
-    al.appendChild(ac);
-    al.appendChild(document.createTextNode(' Animated only'));
-    box.querySelector('.sg-go').after(al);
+    row.children[1].onclick = go;
     q.onkeydown = function (ev) { if (ev.key === 'Enter') go(); };
-    if (sgKeySet === false) {
-      var kt = document.createElement('p'); kt.className = 'tip';
-      kt.textContent = 'Save your SteamGridDB API key above (steamgriddb.com > Preferences > API).';
-      box.appendChild(kt);
-    }
-    if (sg.busy) {
-      box.appendChild(progEl(sg.busy, sg.busyFrac, 'sgBusy'));
-    } else if (sg.grids && sg.game) {
-      var hd = document.createElement('p'); hd.className = 'tip';
-      hd.textContent = sg.game.name + ': ' + sg.total + ' ' + (sg.anim ? 'animated ' : '') + (k === 'bg'
-        ? 'backgrounds (SteamGridDB "heroes"). Click one: it is downloaded whole, then pick the 16:9 part and Download.'
-        : k === 'lg' ? 'logos (transparent PNG). Click one, then Download: the empty margins are cut.'
-        : f.label.toLowerCase() + ' pictures (' + f.size + '). Click one, then Download.');
-      box.appendChild(hd);
+    /* only the moving pictures, in every shape */
+    row.appendChild(uiToggle({
+      label: 'Only ones that move', checked: sgAnim, pill: true, title: 'Moving covers and backgrounds (animated WebP and PNG)',
+      onChange: function (v) {
+        sgAnim = v;
+        try { localStorage.setItem('zt.sgAnim', sgAnim ? '1' : ''); } catch (e) {}
+        sg.pick = null; sg.full = null;
+        if (sg.game) sgGrids(sg.game, 0); else drawTiles();
+      }
+    }));
+    box.appendChild(row);
+    var say = function (text) { var p = document.createElement('p'); p.className = 'tip'; p.style.marginTop = '14px'; p.textContent = text; box.appendChild(p); };
+    if (sg.busy) box.appendChild(progEl(sg.busy, sg.busyFrac, 'sgBusy'));
+    else if (sg.grids && sg.game) {
+      var what = k === 'bg' ? 'backgrounds' : k === 'lg' ? 'logos' : f.label.toLowerCase() + ' pictures';
+      say(sg.game.name + ': ' + (sg.grids.length ? sg.total + (sg.anim ? ' moving ' : ' ') + what + (k === 'bg' ? '. Pick one, then choose the part that fits the screen.' : k === 'lg' ? '. Empty edges are cut off.' : '.')
+        : 'no ' + (sg.anim ? 'moving ' : '') + what + ' here.'));
       if (sg.games && sg.games.length > 1) {
-        var back = document.createElement('button'); back.textContent = '\u2039 Other games';
-        back.onclick = function () { sg.grids = null; sg.game = null; sg.pick = null; sg.full = null; drawTiles(); };
-        box.appendChild(back);
+        box.insertAdjacentHTML('beforeend', '<div class="row"><button type="button">' + IC.left + 'Other games by that name</button></div>');
+        box.lastChild.firstChild.onclick = function () { sg.grids = null; sg.game = null; sg.pick = null; sg.full = null; drawTiles(); };
       }
       if (sg.pick && (k !== 'bg' || sg.full)) sgPicked(box, g);
+      if (sg.anim && sg.grids.length && !sg.pick) say(k === 'lg' ? LOGO_STILL_MSG
+        : k === 'bg' ? 'The PS5 gets a picture and a video, played behind the Home while the game is focused. Big ones take a while.'
+        : 'The PS5 gets a picture of the first frame and a video, played on the focused tile.');
       var list = document.createElement('div');
-      list.className = 'ct-pics';
-      var shape = k === 'bg' ? 'ct-h' : f.cls;
+      list.className = 'ct-pics' + (k === 'bg' || k === 'lg' || k === 'st' ? ' wide' : '');
+      list.style.marginTop = '16px';
       sg.grids.forEach(function (pic) {
-        var c = document.createElement('div');
-        c.className = 'ct-pic ' + shape + (sg.pick === pic ? ' on' : '');
-        c.title = (pic.author && pic.author.name ? 'by ' + pic.author.name + ' · ' : '') + pic.width + '×' + pic.height;
+        var c = document.createElement('button'), p = document.createElement('span');
+        c.type = 'button';
+        c.className = 'ct-pic' + (sg.pick === pic ? ' on' : '');
+        c.title = pic.width + '×' + pic.height + (pic.author && pic.author.name ? ', by ' + pic.author.name : '');
+        p.className = 'pic ' + (k === 'bg' ? 'ct-h' : f.cls);
         var preview = pic.thumb && pic.thumb !== pic.url ? pic.thumb : sg.anim ? '' : pic.url;
-        if (preview) sgMedia(c, preview, '…');
-        var sp = document.createElement('span');
-        sp.textContent = pic.width + '×' + pic.height;
-        c.appendChild(sp);
-        if (sg.anim) { var at = document.createElement('span'); at.className = 'tag'; at.textContent = 'animated'; c.appendChild(at); }
-        if (CT_OUT[k] && pic.width && pic.width < CT_OUT[k].w * (k === 'bg' ? 0.95 : 0.6)) {
-          var lr = document.createElement('span'); lr.className = 'tag low'; lr.textContent = 'low res';
-          lr.title = 'Smaller than what the TV shows: it will look soft'; c.appendChild(lr);
-        }
-        c.onclick = function () {
-          if (k === 'bg') sgPickBg(pic);
-          else { sg.pick = pic; drawTiles(); }
-        };
+        if (preview) sgMedia(p, preview, '');
+        if (sg.anim) p.insertAdjacentHTML('beforeend', '<i class="tag" style="font-style:normal">moves</i>');
+        if (CT_OUT[k] && pic.width && pic.width < CT_OUT[k].w * (k === 'bg' ? 0.95 : 0.6))
+          p.insertAdjacentHTML('beforeend', '<i class="tag low" style="font-style:normal" title="Smaller than what the TV shows: it will look soft">small</i>');
+        c.appendChild(p);
+        c.insertAdjacentHTML('beforeend', '<span></span>');
+        c.lastChild.textContent = pic.width + '×' + pic.height;
+        c.onclick = function () { if (k === 'bg') sgPickBg(pic); else { sg.pick = pic; drawTiles(); sgShowPick(); } };
         list.appendChild(c);
       });
-      if (!sg.grids.length) list.innerHTML = '<div class="fold-empty">No ' + (sg.anim ? 'animated ' : '') + f.label.toLowerCase() + ' pictures for this game on SteamGridDB.</div>';
-      if (sg.anim && sg.grids.length) {
-        var an = document.createElement('p'); an.className = 'tip';
-        an.textContent = k === 'lg' ? LOGO_STILL_MSG
-          : k === 'bg' ? 'Click one: it is downloaded whole (big ones take a while), then choose the 16:9 part. The PS5 gets a PNG and an MP4 played behind the Home while the game is focused.'
-          : 'Download makes a PNG (first frame) and an MP4: the focused tile plays it on the PS5 (Animated tiles on).';
-        box.appendChild(an);
-      }
       box.appendChild(list);
       var pages = Math.ceil(sg.total / 12);
-      if (pages > 1) {
-        var pager = document.createElement('div'); pager.className = 'fold-pager';
-        var mk = function (t, to, off) {
-          var bt = document.createElement('button'); bt.textContent = t; bt.disabled = off;
-          bt.onclick = function () { sgGrids(sg.game, to); };
-          return bt;
-        };
-        pager.appendChild(mk('\u2039 Prev', sg.page - 1, sg.page === 0));
-        var info = document.createElement('span'); info.textContent = 'Page ' + (sg.page + 1) + ' / ' + pages; pager.appendChild(info);
-        pager.appendChild(mk('Next \u203a', sg.page + 1, sg.page >= pages - 1));
-        box.appendChild(pager);
-      }
+      if (pages > 1) box.appendChild(pagerEl(sg.page, pages, function (to) { sgGrids(sg.game, to); }));
     } else if (sg.games) {
-      if (!sg.games.length) {
-        var n = document.createElement('p'); n.className = 'tip'; n.textContent = 'Nothing found: try another name (in English).'; box.appendChild(n);
-      }
+      if (!sg.games.length) say('Nothing by that name. Try its English name, or a shorter one.');
       sg.games.slice(0, 10).forEach(function (r) {
         var bt = document.createElement('button');
+        bt.type = 'button';
         bt.className = 'sg-game';
-        bt.textContent = r.name + (r.release_date ? ' (' + new Date(r.release_date * 1000).getFullYear() + ')' : '') + (r.verified ? ' \u2713' : '');
+        bt.textContent = r.name + (r.release_date ? ' (' + new Date(r.release_date * 1000).getFullYear() + ')' : '');
         bt.onclick = function () { sgGrids(r, 0); };
         box.appendChild(bt);
       });
-    } else {
-      var hint = document.createElement('p'); hint.className = 'tip';
-      hint.textContent = 'Search the game, then the ' + f.label.toLowerCase() + ' pictures show here. The other formats use the same search (click them above).';
-      box.appendChild(hint);
     }
-    dEl.appendChild(box);
     /* animated backgrounds: motionbgs.com as a second source */
     if (k === 'bg' && sgAnim) mbDraw(dEl, g);
+  }
+  /* the picture that was clicked is shown above the results: brought in sight */
+  function sgShowPick() {
+    var p = document.querySelector('#ctdetail .sg-pick');
+    if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }

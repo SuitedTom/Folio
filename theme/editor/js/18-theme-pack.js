@@ -65,8 +65,12 @@
   function savePack() {
     var tn = themesInfo.active;
     if (!tn) return;
-    if (source !== loaded && !confirm('Your changes to ' + tn + ' are not applied yet: the .folio will have the theme as it is on the PS5. Go on?')) return;
-    status('making ' + tn + '.folio…');
+    if (source === loaded || source === atLoad) return packNow(tn);
+    uiBox({ title: 'Download ' + tn + ' as it is on the PS5?', message: 'Your latest changes are not applied yet, so they are not in the file. Apply first to have them in it.', ok: 'Download anyway' })
+      .then(function (ok) { if (ok) packNow(tn); });
+  }
+  function packNow(tn) {
+    status('Making ' + tn + '.folio…');
     request('GET', '/themes/pack?check=1&name=' + enc(tn)).then(function (t) {
       var p = JSON.parse(t), a = document.createElement('a');
       a.href = '/themes/pack?name=' + enc(tn);
@@ -74,8 +78,8 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      status(tn + '.folio: ' + p.files + ' file' + (p.files === 1 ? '' : 's') + ', ' + themeBytes(p.size) + ' (in the browser\'s downloads)' +
-             (p.missing ? '; ' + p.missing + ' file' + (p.missing > 1 ? 's' : '') + ' the theme names are not on the PS5' : ''),
+      status(tn + '.folio is in your downloads: ' + p.files + (p.files === 1 ? ' file, ' : ' files, ') + themeBytes(p.size) +
+             (p.missing ? '. ' + p.missing + (p.missing > 1 ? ' files' : ' file') + ' the theme names are not on the PS5' : ''),
              p.missing ? 'err' : 'ok');
     }).catch(fail);
   }

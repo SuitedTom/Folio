@@ -11,4 +11,6 @@ Thank you to the projects Folio is built from:
 - [msf_gif](https://github.com/notnullnotvoid/msf_gif) by Miles Fogle
 - [cJSON](https://github.com/DaveGamble/cJSON)
 
+The web editor's letters are [Inter](https://github.com/rsms/inter) by Rasmus Andersson and contributors (SIL OFL 1.1, `theme/editor/assets/OFL.txt`); the Latin letters of two of its weights, as WOFF2.
+
 Empty tab icon: "box open" by Royyan Wijaya from [Noun Project](https://thenounproject.com/) (CC BY 3.0).

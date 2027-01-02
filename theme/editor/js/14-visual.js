@@ -120,7 +120,7 @@
     { id: 'folderStrip', name: 'Open folder games', app: 'home',
       mx: 'foldersStripX', my: 'foldersStripY', grow: 'foldersStripSize',
       extra: ['foldersStripMax', 'foldersStripGap', 'foldersStripBgOn', 'foldersStripBg', 'foldersStripBgOpacity', 'foldersStripBgPadding'] },
-    /* always on the Screen tab (the tile menu always opens at menuX/Y) */
+    /* always on the Studio (the tile menu always opens at menuX/Y) */
     { id: 'optionsMenu', name: 'Options menu', app: 'home',
       mx: 'menuX', my: 'menuY', extra: ['menuBgColor', 'menuBgOpacity', 'menuCorners', 'menuItemCorners', 'menuOffline'] },
     { id: 'homeTrophies', name: 'Folio trophies', app: 'home', toggle: 'fakeTrophies',
@@ -239,7 +239,7 @@
       '#Others', 'animInfo', 'animButtons', 'animFolders', 'animFolderClose', 'animToast', 'animTitleGlow', 'animTitleGlowColor', 'animTitleGlowSec'] },
     { id: 'scrExperimental', name: 'Experimental', keys: ['videoResourceTry', 'measureScreen', 'screenDump'] }
   ];
-  /* data fields with their own editors (Folders / Tiles tabs, Options menu) */
+  /* data fields with their own editors (Folders, Artwork, Options menu) */
   var PANEL_SKIP = /^(folders|foldersIcon|favorites|customTileChoice|customBgChoice|themeName|avatarCrop)$/;
   var BY = {};
   EL.forEach(function (e) { BY[e.id] = e; if (MODULE_FIELDS[e.id]) e.extra = MODULE_FIELDS[e.id]; });
@@ -754,6 +754,53 @@
            'px;font-weight:700;color:' + color + '">' + html(t) + '</span>';
   }
 
+  /* ---- what is on the TV: this PS5's own row (GET /games), with its folders
+     at their places and the pictures chosen in Artwork. Without games yet,
+     coloured tiles stand in for them. ---- */
+  function homeRow() {
+    var keep = foldSpace, inside = {};
+    foldSpace = 'game';
+    var gs = rowGames();
+    foldSpace = keep;
+    if (!gs.length) return { focus: null, rest: [], folder: null };
+    var fs = foldParse(foldValue()).filter(function (f) { return f.space === 'game' && f.ids.length; });
+    fs.forEach(function (f) { f.ids.forEach(function (id) { inside[id] = 1; }); });
+    var out = gs.filter(function (g) { return !inside[g.id]; }).map(function (g) { return { g: g }; }), def = parseInt(foldField('foldersPosition'), 10) || 0;
+    fs.slice().sort(function (a, b) { return (a.pos == null ? def : a.pos) - (b.pos == null ? def : b.pos); }).forEach(function (f) {
+      out.splice(Math.min(out.length, f.pos == null ? def : f.pos), 0, { f: f });
+    });
+    var at = 0;
+    while (at < out.length && !out[at].g) at++;
+    var focus = at < out.length ? out.splice(at, 1)[0].g : null;
+    return { focus: focus, rest: out, folder: fs[0] || null };
+  }
+  var drawTimer = 0;
+  function drawSoon() {
+    clearTimeout(drawTimer);
+    drawTimer = setTimeout(function () { if (current === 'visual' && document.getElementById('vscreen')) { draw(); drawLooks(); } }, 80);
+  }
+  /* a picture as a CSS background; `or` until it is here (then drawn again) */
+  function picCss(url, or, side) {
+    side = side || PIC;
+    var now = url ? picNow(url, side) : '';
+    if (now) return 'url(' + now + ') center/cover,' + or;
+    if (url && !picBad(url, side)) picGet(url, side).then(drawSoon, function () {});
+    return or;
+  }
+  function tileCss(g, k, or) {
+    var shown = ctFiles && kShown(k, g.id);
+    return picCss(shown ? kSrc(k, shown) : iconUrl(g), or);
+  }
+  /* a folder tile in the row, as its mosaic */
+  function folderTileHtml(f, w, r) {
+    var col = f.color || foldField('foldersColor') || '#24345a', s = '<div style="position:absolute;inset:0;border-radius:' + r + 'px;background:linear-gradient(135deg,' + html(col) + ',' + foldDarker(col) + ');opacity:' + foldAlpha(f) + '"></div>';
+    for (var i = 0; i < 4; i++) {
+      var g = i < 3 && f.ids[i] ? foldGame(f.ids[i]) : null;
+      s += '<div style="position:absolute;left:' + (7 + (i % 2) * 45) + '%;top:' + (7 + (i >> 1) * 45) + '%;width:41%;aspect-ratio:1;border-radius:' + Math.round(w * 0.05) + 'px;display:grid;place-items:center;font-size:' +
+           Math.round(w * 0.16) + 'px;font-weight:600;background:' + (g ? picCss(iconUrl(g), 'rgba(255,255,255,.14)') : 'rgba(255,255,255,.12)') + '">' + (i === 3 && f.ids.length > 3 ? '+' + (f.ids.length - 3) : '') + '</div>';
+    }
+    return s;
+  }
   /* what shows inside each box (preview mode) */
   function tabsJustify(c) {
     return { center: 'center', right: 'flex-end' }[tabsAligned(c) ? c.tabsAlign : ''] || 'flex-start';
@@ -798,11 +845,13 @@
              tabBarIcon(v, size, col) + '</span>';
     }).join('');
   }
+  function stripGame(i) { var f = V.row && V.row.folder; return f && f.ids[i] ? foldGame(f.ids[i]) : null; }
+  function stripCss(i, or) { var g = stripGame(i); return g ? tileCss(g, rowKind(), or) : or; }
   function tabsAligned(c) {
     return c.tabsAlign === 'left' || c.tabsAlign === 'center' || c.tabsAlign === 'right';
   }
   function content(e, c, b, all) {
-    var s = '';
+    var s = '', gname = (V.row && V.row.focus && V.row.focus.name) || 'Game name';
     if (e.id === 'tabs') {
       var fs = c.tabsFontSize || 32, col = c.tabsColor || '#fff';
       var pillStyle = function () {
@@ -900,15 +949,19 @@
     } else if (e.id === 'row') {
       var r = num(c.tileCorners);
       var refl = num(c.tileReflection), rh = Math.min(1, Math.max(0.1, num(c.tileReflectionHeight) || 0.5)), rgap = num(c.tileReflectionGap);
-      var tlay = tileLayout(c), hideL = c.rowHideLeft === true || c.rowHideLeft === 'true';
+      var tlay = tileLayout(c), hideL = c.rowHideLeft === true || c.rowHideLeft === 'true', nth = 0;
+      var rowK = c.tileVertical === true || c.tileVertical === 'true' ? 'v' : 'sq';
       tlay.tiles.forEach(function (t, i) {
         if (t.focus || t.b[0] > 1920 || t.b[0] + t.b[2] < 0) return;
         /* rowHideLeft: the tiles left of the focused one are gone */
         if (hideL && tlay.focus && t.b[0] < tlay.focus.b[0]) return;
         var bgT = t.store ? '#0b5fd6' : 'linear-gradient(135deg,hsl(' + (i * 47 % 360) + ',45%,38%),hsl(' + (i * 47 % 360 + 40) + ',45%,22%))';
+        var it = t.store ? null : V.row && V.row.rest[nth++];
+        if (it && it.g) bgT = tileCss(it.g, rowK, bgT);
+        if (!t.store && V.row && V.row.focus && !it) return;
         s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1]) + 'px;width:' + t.b[2] + 'px;height:' + t.b[3] +
-             'px;opacity:' + edgeFadeOp(c, t.b[0], t.b[2]) + ';border-radius:' + r + 'px;background:' + bgT +
-             ';font-size:18px;display:grid;place-items:center">' + (t.store ? 'Store' : '') + '</div>';
+             'px;opacity:' + edgeFadeOp(c, t.b[0], t.b[2]) + ';border-radius:' + r + 'px;background:' + (it && it.f ? 'none' : bgT) +
+             ';font-size:20px;display:grid;place-items:center">' + (t.store ? 'Store' : it && it.f ? folderTileHtml(it.f, t.b[2], r) : '') + '</div>';
         if (refl > 0) {
           var rH = Math.round(t.b[3] * rh);
           s += '<div style="position:absolute;left:' + (t.b[0] - b[0]) + 'px;top:' + (t.b[1] - b[1] + t.b[3] + rgap) + 'px;width:' + t.b[2] + 'px;height:' + rH +
@@ -924,10 +977,13 @@
       var line = c.focusLineColorOn ? rgb(c, 'focusLine') : '#f2f4f8';
       var glow = c.hideGlow ? 'none' : '0 0 22px ' + (c.focusGlowColorOn ? rgb(c, 'focusGlow') : line);
       var frefl = num(c.tileReflection), frh = Math.min(1, Math.max(0.1, num(c.tileReflectionHeight) || 0.5)), frgap = num(c.tileReflectionGap);
-      s = '<div class="sim" style="position:absolute;inset:0;border-radius:' + rad + 'px;background:linear-gradient(135deg,#8a4fd6,#1f3f8a)"></div>';
+      var fk = c.focusShape === 'steam' ? 'st' : c.focusShape === 'vertical' || c.tileVertical === true || c.tileVertical === 'true' ? 'v' : 'sq';
+      var fbg = 'linear-gradient(135deg,#8a4fd6,#1f3f8a)';
+      if (V.row && V.row.focus) fbg = tileCss(V.row.focus, fk, fbg);
+      s = '<div class="sim" style="position:absolute;inset:0;border-radius:' + rad + 'px;background:' + fbg + '"></div>';
       if (frefl > 0)
         s += '<div class="sim" style="position:absolute;left:0;right:0;top:' + (b[3] + frgap) + 'px;height:' + Math.round(b[3] * frh) +
-             'px;border-radius:' + rad + 'px;background:linear-gradient(135deg,#8a4fd6,#1f3f8a);opacity:' + frefl +
+             'px;border-radius:' + rad + 'px;background:' + fbg + ';opacity:' + frefl +
              ';transform:scaleY(-1);-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);mask-image:linear-gradient(to top,rgba(0,0,0,1),transparent);pointer-events:none"></div>';
       if (!c.hideFocus)
         s += '<div class="sim" style="position:absolute;inset:-' + out + 'px;border:' + th + 'px solid ' + line + ';border-radius:' +
@@ -939,7 +995,7 @@
             'px;white-space:nowrap;color:' + html(c.tileNameColor || '#fff') + '">' +
             (c.hidePS5Icon ? '' : '<b style="flex:none;font-size:.55em;line-height:1;letter-spacing:.5px;padding:3px 6px;border-radius:4px;' +
                                    'background:' + html(c.tileNameColor || '#fff') + ';color:#000">PS5</b>') +
-            (c.hideTileName ? '' : 'Game name') + '</div>';
+            (c.hideTileName ? '' : html(gname)) + '</div>';
     } else if (e.id === 'footer') {
       var rf = num(c.footerFontSize) || 28, isz = num(c.footerIconSize) || 40;
       s = '<div style="height:100%;display:flex;align-items:center;justify-content:' + ({ center: 'center', right: 'flex-end' }[c.footerAlign] || 'flex-start') +
@@ -949,7 +1005,9 @@
                    padIcon(c['footerIcon' + i], isz, c.footerIconColor) + html(FOOTER_TEXT[i]) + '</span>';
           }).join('') + '</div>';
     } else if (e.id === 'logo') {
-      var lf = (ctFiles || []).filter(function (f) { return /^[A-Za-z]{4}\d{5}_logo_\d+\.png$/i.test(f); })[0];
+      /* the logo of the focused game, or any other one that is there */
+      var fl = V.row && V.row.focus && ctFiles ? kShown('lg', V.row.focus.id) : null;
+      var lf = fl ? fl.file : (ctFiles || []).filter(function (f) { return /^[A-Za-z]{4}\d{5}_logo_\d+\.png$/i.test(f); })[0];
       var lh = { center: 'center', right: 'right' }[c.logoAlign] || 'left';
       var lv = { bottom: 'bottom', center: 'center' }[c.logoVAlign] || 'top';
       var lo = c.logoOpacity === '' || c.logoOpacity == null ? 1 : num(c.logoOpacity);
@@ -963,7 +1021,7 @@
           ';opacity:' + num(c[e.boxKey + 'Opacity']) + '"></div>';
     } else if (e.id === 'folderTitle') {
       s = '<div style="height:100%;display:flex;align-items:center;white-space:nowrap;font-size:' + (num(c.folderTitleSize) || 72) +
-          'px;color:' + html(c.folderTitleColor || '#fff') + '">Folder name</div>';
+          'px;color:' + html(c.folderTitleColor || '#fff') + '">' + html(V.row && V.row.folder ? V.row.folder.name : 'Folder name') + '</div>';
     } else if (e.id === 'fakeTitle') {
       var jc = { center: 'center', right: 'flex-end' }[c.nameCopyAlign] || 'flex-start';
       s = '<div style="height:100%;display:flex;align-items:center;justify-content:' + jc + ';white-space:nowrap;font-size:' +
@@ -971,8 +1029,8 @@
           (c.nameCopyBgOn && c.nameCopyBg
             ? '<span style="position:relative;padding:' + num(c.nameCopyBgPaddingV) + 'px ' + num(c.nameCopyBgPadding) + 'px">' +
               '<span style="position:absolute;inset:0;border-radius:' + num(c.nameCopyBgCorners) + 'px;background:' + html(c.nameCopyBg) +
-              ';opacity:' + (c.nameCopyBgOpacity === '' ? 1 : num(c.nameCopyBgOpacity)) + '"></span><span style="position:relative">Game name</span></span>'
-            : 'Game name') + '</div>';
+              ';opacity:' + (c.nameCopyBgOpacity === '' ? 1 : num(c.nameCopyBgOpacity)) + '"></span><span style="position:relative">' + html(gname) + '</span></span>'
+            : html(gname)) + '</div>';
     } else if (e.id === 'ownClock') {
       var on = new Date(), osec = c.ownClockSeconds === true || c.ownClockSeconds === 'true';
       var o24 = c.ownClock24h !== false && c.ownClock24h !== 'false';
@@ -1026,10 +1084,10 @@
         for (var si = 0; si < scCols * 2; si++) {
           scCells += '<div style="display:flex;flex-direction:column;align-items:center">' +
             '<div style="width:' + scTileW + 'px;height:' + scTileH + 'px;border-radius:' + scRad + 'px;' +
-            'background:rgba(255,255,255,' + (si === 0 ? '.2' : '.1') + ');box-sizing:border-box;' +
+            'background:' + stripCss(si, 'rgba(255,255,255,' + (si === 0 ? '.2' : '.1') + ')') + ';box-sizing:border-box;' +
             (si === 0 ? 'outline:4px solid ' + html(scRing) + ';transform:scale(1.05);' : 'opacity:.78;') +
-            'display:flex;align-items:center;justify-content:center;color:#fff;font-size:' + Math.round(Math.min(scTileW, scTileH) * 0.2) + 'px">' + (si + 1) + '</div>' +
-            '<div style="margin-top:10px;width:' + scTileW + 'px;text-align:center;font-size:20px;color:' + (si === 0 ? '#fff' : 'rgba(255,255,255,.64)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Game ' + (si + 1) + '</div>' +
+            'display:flex;align-items:center;justify-content:center;color:#fff;font-size:' + Math.round(Math.min(scTileW, scTileH) * 0.2) + 'px">' + (stripGame(si) ? '' : si + 1) + '</div>' +
+            '<div style="margin-top:10px;width:' + scTileW + 'px;text-align:center;font-size:20px;color:' + (si === 0 ? '#fff' : 'rgba(255,255,255,.64)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + html(stripGame(si) ? stripGame(si).name : 'Game ' + (si + 1)) + '</div>' +
             '</div>';
         }
         s = '<div style="position:relative;width:1920px;height:1080px;overflow:hidden">' +
@@ -1041,7 +1099,7 @@
                 '<span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.92)"></span><span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.68)"></span>' +
                 '<span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.68)"></span><span style="width:13px;height:13px;border-radius:4px;background:rgba(255,255,255,.92)"></span>' +
               '</div>' +
-              '<div><div style="font-size:46px;color:#fff;line-height:1.1">My Folder</div><div style="font-size:20px;color:rgba(255,255,255,.68)">' + (scCols * 2) + ' games</div></div>' +
+              '<div><div style="font-size:46px;color:#fff;line-height:1.1">' + html(V.row && V.row.folder ? V.row.folder.name : 'My Folder') + '</div><div style="font-size:20px;color:rgba(255,255,255,.68)">' + (scCols * 2) + ' games</div></div>' +
             '</div>' +
             '<div style="padding:9px 22px;border-radius:20px;background:rgba(255,255,255,.12);font-size:22px;color:rgba(255,255,255,.92)">1 / ' + (scCols * 2) + '</div>' +
           '</div>' +
@@ -1081,8 +1139,8 @@
       s = gbg + '<div style="position:relative;display:flex;gap:' + ggap + 'px;width:100%;height:100%">';
       for (var gi = 0; gi < gn; gi++)
         s += '<div style="flex:none;width:' + gsz + 'px;height:' + gszH + 'px;border-radius:' + grad +
-             'px;background:' + gTileBg + ';box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
-             'display:flex;align-items:center;justify-content:center;color:' + gTileFg + ';font-size:' + Math.round(gsz * 0.18) + 'px">' + (gi + 1) + '</div>';
+             'px;background:' + stripCss(gi, gTileBg) + ';box-sizing:border-box;' + (gi === 0 ? 'outline:' + rw + 'px solid ' + ring + ';' : '') +
+             'display:flex;align-items:center;justify-content:center;color:' + gTileFg + ';font-size:' + Math.round(gsz * 0.18) + 'px">' + (stripGame(gi) ? '' : gi + 1) + '</div>';
       s += '</div>';
       }
     } else if (e.id === 'optionsMenu') {
@@ -1123,7 +1181,7 @@
           '<div style="display:flex;align-items:center">' + dots + '</div></div></div>';
     } else if (e.id === 'title') {
       s = '<div style="height:100%;display:flex;align-items:center;font-weight:700;white-space:nowrap;font-size:' + (c.titleFontSize || 72) +
-          'px;color:' + html(c.titleColor || '#fff') + '">GAME TITLE</div>';
+          'px;color:' + html(c.titleColor || '#fff') + '">' + html(gname) + '</div>';
     } else if (e.id === 'buttons') {
       s = '<div style="display:flex;gap:16px;align-items:center;height:100%"><div style="width:300px;height:72px;border-radius:36px;display:grid;place-items:center;font-size:30px;font-weight:600;background:' +
           html(c.buttonBgFocusColor || '#fff') + ';color:' + html(c.buttonTextFocusColor || '#000') + '">Play</div>' +

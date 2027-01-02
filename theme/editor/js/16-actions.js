@@ -87,23 +87,33 @@
     }
     return moved;
   }
+  /* nothing to change or apply before the theme is here */
+  function ready(on) { ['btnApply', 'btnQuickSearch'].forEach(function (id) { document.getElementById(id).disabled = !on; }); }
   function load() {
-    status('loading…');
+    ready(false);
+    view.innerHTML = '<p class="empty late">Reading your theme from the PS5…</p>';
     return request('GET', '/theme.js').then(function (t) {
-      source = t; loaded = t;
+      source = t; loaded = t; converted = false;
       migrateSys();
       atLoad = source;
+      undoNone();
+      ready(true);
       renderTabs();
-      status('loaded', 'ok');
-      if (!foldGames) fetchGames().catch(function () {});
+      if (!foldGames) fetchGames().then(function () { drawSoon(); if (current === 'tiles') drawTiles(); }).catch(function () {});
       /* old name fields: converted with the console's measures, if any */
       return refreshLayout().catch(function () {}).then(function () {
         if (!migrateTitles()) return;
-        atLoad = source;
+        atLoad = source; converted = true;
+        undoNone();
         renderTabs();
-        status('loaded; old name fields converted (game / fake title): Apply to keep them');
+        status('This theme is from an older version: its title settings were converted. Apply to keep them');
       });
-    }).catch(fail);
+    }).catch(function (e) {
+      if (source) { fail(e); return; }
+      view.innerHTML = '<div class="empty"><p></p><button type="button" class="main">Try again</button></div>';
+      view.querySelector('p').textContent = failText(e);
+      view.querySelector('button').onclick = load;
+    });
   }
   /* The theme in use can change on the PS5 too (Home menu > Folio,
      a USB install): this page still holds the old theme (its name, its
@@ -114,7 +124,7 @@
   var staleTheme = '';
   /* the text right after loading (with the page's own conversions of old
      fields): not changes of the user */
-  var atLoad = '';
+  var atLoad = '', converted = false; /* converted: an older theme's titles, worth an Apply */
   function activeOnPs5() {
     if (typeof fetch !== 'function' || !themesInfo.active) return Promise.resolve('');
     return fetch('/themes/active', { cache: 'no-store' })
@@ -126,13 +136,13 @@
     if (staleTheme) return;
     staleTheme = to;
     if (source === loaded || source === atLoad) {
-      status('the PS5 now uses theme ' + to + ': loading it…', 'ok');
+      status('The PS5 uses the theme ' + to + ' now. Loading it…');
       setTimeout(function () { location.reload(); }, 700);
     } else themeSwitchedStatus();
   }
   function themeSwitchedStatus() {
-    status('the PS5 now uses theme ' + staleTheme + '. Your changes to ' + themesInfo.active +
-           ' were not applied and cannot be any more: reload the page to edit ' + staleTheme + '.', 'err');
+    status('The PS5 uses the theme ' + staleTheme + ' now, so your changes to ' + themesInfo.active +
+           ' cannot be applied any more. Reload this page to change ' + staleTheme + '.', 'err');
   }
   var syncing = false;
   function syncVisible() {
@@ -147,7 +157,7 @@
       if (!took.length) return;
       var typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (!typing) renderTabs();
-      status('updated from the PS5' + (took[0] === 'all' ? '' : ': ' + took.join(', ')), 'ok');
+      status('Updated from the PS5' + (took[0] === 'all' ? '' : ': ' + took.map(function (k) { return k === 'folders (merged)' ? 'your folders and its own together' : labelOf(k); }).join(', ')), 'ok');
       if (took.join(',').indexOf('all') >= 0 || took.join(',').indexOf('folders') >= 0) fetchGames().catch(function () {});
     }).catch(function () { syncing = false; });
   }
@@ -156,20 +166,21 @@
   /* the PS5 is used with the page still in front (no focus event) */
   setInterval(syncVisible, 4000);
   function apply() {
+    if (!source) return Promise.resolve();
     if (staleTheme) { themeSwitchedStatus(); return Promise.resolve(); }
-    status('saving…');
+    status('Saving on the PS5…');
     return activeOnPs5().then(function (to) {
       /* never the old theme's page over the theme the PS5 switched to */
       if (to) { themeSwitchedOnPs5(to); throw 'switched'; }
       return syncFromPs5().catch(function () { return []; });
     })
       .then(function (took) {
-        if (took.length && took[0] !== 'all') status('saving (kept from the PS5: ' + took.join(', ') + ')…');
+        if (took.length && took[0] !== 'all') status('Saving, with what the PS5 changed meanwhile…');
         return request('POST', '/theme.js', source);
       })
-      .then(function () { loaded = source; status('reloading the Home…'); return request('POST', '/reload'); })
+      .then(function () { loaded = source; converted = false; syncApply(); status('Reloading the Home…'); return request('POST', '/reload'); })
       .then(function () {
-        status('applied', 'ok');
+        status('Applied. The Home has your changes', 'ok');
         refreshReloads();
         var n = 0, t = setInterval(function () { refreshLog(); refreshLayout(); if (++n >= 6) clearInterval(t); }, 1500);
       }).catch(function (e) { if (e !== 'switched') fail(e); });
@@ -185,14 +196,17 @@
     }).then(function (t) {
       if (t == null || !/^\d+$/.test(t.trim())) return;
       var el = document.getElementById('reloadCount');
-      el.textContent = 'reloads ' + t.trim();
+      el.textContent = 'Home reloaded ' + (t.trim() === '1' ? 'once' : t.trim() + ' times');
       el.hidden = false;
     }).catch(function () {});
   }
   refreshReloads();
   setInterval(function () { if (!document.hidden) refreshReloads(); }, 5000);
   function resetFactory() {
-    if (!confirm('Put every field back to the PS5 stock value and apply?')) return;
+    uiBox({ title: 'Reset everything?', message: 'Every setting of ' + (themesInfo.active || 'this theme') + ' goes back to how the PS5 has it, and is applied. Your folders and the pictures you picked go too. The picture files and your other themes stay.',
+      ok: 'Reset everything', danger: true }).then(function (ok) { if (ok) resetNow(); });
+  }
+  function resetNow() {
     var n = 0;
     groups(source).forEach(function (g) {
       g.fields.forEach(function (f) {
@@ -201,54 +215,15 @@
       });
     });
     renderTabs();
-    status(n + ' fields reset');
+    status(n + (n === 1 ? ' setting' : ' settings') + ' reset');
     apply();
   }
 
   document.getElementById('btnApply').onclick = apply;
-  document.getElementById('btnFactory').onclick = resetFactory;
-  /* phone: Install / Download / Reset all / All options in the ⋯ menu */
-  (function () {
-    var more = document.getElementById('moreMenu');
-    var moreBtn = document.getElementById('btnMore');
-    moreBtn.onclick = function (e) { e.stopPropagation(); syncMoreAdv(); more.classList.toggle('open'); };
-    document.addEventListener('click', function (e) { if (!more.contains(e.target) && !moreBtn.contains(e.target)) more.classList.remove('open'); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') more.classList.remove('open'); });
-    more.querySelectorAll('button').forEach(function (b) {
-      b.onclick = function () {
-        more.classList.remove('open');
-        if (b.dataset.do === 'adv') { setAllOptions(!ADV); syncMoreAdv(); }
-        else if (b.dataset.do === 'install') document.getElementById('file').click();
-        else if (b.dataset.do === 'download') document.getElementById('btnDownload').click();
-        else document.getElementById('btnFactory').click();
-      };
-    });
-  })();
-  function syncMoreAdv() {
-    var b = document.querySelector('#moreMenu button[data-do="adv"]');
-    if (!b) return;
-    b.textContent = 'All options: ' + (ADV ? 'On' : 'Off');
-    b.classList.toggle('on', !!ADV);
-  }
-  /* Collapsible navigation rail (desktop/tablet) */
-  (function () {
-    var btn = document.getElementById('btnRailToggle');
-    if (!btn) return;
-    var saved = null;
-    try { saved = localStorage.getItem('zt.railCollapsed'); } catch (e) {}
-    function applyRail(collapsed) {
-      document.body.classList.toggle('rail-collapsed', !!collapsed);
-      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      btn.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
-    }
-    var initial = saved !== null ? saved === '1' : window.innerWidth <= 1120 && window.innerWidth >= 768;
-    applyRail(initial);
-    btn.onclick = function () {
-      var next = !document.body.classList.contains('rail-collapsed');
-      applyRail(next);
-      try { localStorage.setItem('zt.railCollapsed', next ? '1' : '0'); } catch (e) {}
-    };
-  })();
+  /* the header gets a dark ground once the page is scrolled under it */
+  var onScroll = function () { document.body.classList.toggle('scrolled', scrollY > 6); };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
   /* The Folio logo (THEME/logo.png, 160 px WebP), kept once here: the page
      is one file served by the PS5, so the header, the browser tab icon,
      the Apple touch icon, the inline PWA manifest and About all share it. */
@@ -266,8 +241,8 @@
         description: 'PS5 Home screen theming and folder editor',
         start_url: '/',
         display: 'standalone',
-        background_color: '#11110f',
-        theme_color: '#121210',
+        background_color: '#0b0a07',
+        theme_color: '#0b0a07',
         icons: [{ src: LOGO_URI, sizes: '160x160', type: 'image/webp', purpose: 'any maskable' }]
       };
       pwaEl.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(mani));

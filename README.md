@@ -20,11 +20,13 @@ Folio combines native-style game folders with the full [ZhiThemes](https://githu
 - Replace game covers, backgrounds, and logos manually or via **SteamGridDB** (using your own API key)
 
 ### Built-in Web Editor
-Open `http://<PS5-IP>:4444` from any browser on your local network while Folio is running:
-- **Screen** tab to visually drag and arrange Home screen elements
-- Organized tabs (**Customize**, **System**, **Tools**) with instant search and an **Advanced** toggle
-- Theme switcher, `.folio` (and legacy `.ztheme`) **Install** / **Download**, and **Reset all to stock** menu
-- Built-in **Logs** viewer, debug mode toggle, and **Code** editor
+Open `http://<PS5-IP>:4444` from any browser on your local network while the Folio payload is running, on a PC or a phone:
+- **Studio**: your Home on a TV, with your own games, folders and pictures. Pick any part on its screen to change it, drag it into place, or start from one of five looks. **Live** sends every change to the PS5 by itself
+- **Artwork**: every game on one wall. Pick, upload or find (SteamGridDB) its covers, background and logo
+- **Folders**: pick games, or drag them, into folders, and set the name, order, icon, colour and place of each folder
+- **System** (with **All options** on): Settings and Trophies screens, fonts, Options menu, footer and animations
+- **Tools**: the live log, debug mode and problem reports
+- Search for any setting (**Ctrl+K**), undo (**Ctrl+Z**), and a list of your themes to switch, copy, rename, **Install**, **Download** (`.folio`, and legacy `.ztheme`) or reset
 
 ### On-Console Menu & Safe Mode
 - Manage folders, switch themes, toggle Quick Settings, reload the theme, clear the picture cache, and copy logs to USB from the Home **Options** menu

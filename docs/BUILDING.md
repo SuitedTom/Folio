@@ -3,7 +3,7 @@
 ## Layout of the repository
 
 ```
-theme/                 the Home script (theme.js), modular editor/ sources, build_editor.py, and generated editor.html
+theme/                 the Home script (theme.js), modular editor/ sources (css, js, and the fonts and pictures in assets/), build_editor.py, and generated editor.html
 src/source/folio/      the Folio.elf payload (injector + watcher)
 src/source/shellui/    the module injected into ShellUI
 src/source/libonion_*, libNineS/   OnionHEN libraries Folio uses
@@ -25,7 +25,7 @@ Linux (or WSL2 on Windows), with:
 ./scripts/build_folio.sh --diag   # -> release/Folio-diag.elf
 ```
 
-The output is `release/Folio.elf` (or `release/Folio-diag.elf` with `--diag`). The first run configures the CMake tree and builds the `folio` target. The script also runs `theme/build_editor.py` (assembling `theme/editor/` into `theme/editor.html`) and regenerates the three embedded files from `theme/`:
+The output is `release/Folio.elf` (or `release/Folio-diag.elf` with `--diag`). The first run configures the CMake tree and builds the `folio` target. The script also runs `theme/build_editor.py` (assembling `theme/editor/` into `theme/editor.html`, one file with its fonts and pictures inside) and regenerates the three embedded files from `theme/`:
 
 - `theme_default_js.hpp` (the stock theme),
 - `theme_web_page.hpp` (the editor),

@@ -68,7 +68,7 @@
       if (off) b.classList.add('off');
       b.innerHTML = '<span class="ib-pic">' + iconPreview(gr, vals) + '</span><span class="ib-name"></span><span class="ib-state"></span>';
       b.querySelector('.ib-name').textContent = gr.name;
-      b.querySelector('.ib-state').textContent = gr.on ? (off ? 'off' : 'on') : (off ? 'hidden' : 'shown');
+      b.querySelector('.ib-state').textContent = gr.on ? (off ? 'Off' : 'On') : (off ? 'Hidden' : 'Shown');
       b.onclick = function () { iconWindow(gr, byKey); };
       row.appendChild(b);
     });
@@ -77,7 +77,7 @@
     if (rest.length) {
       var h = document.createElement('h3');
       h.className = 'subhead';
-      h.textContent = restTitle || 'All top icons';
+      h.textContent = restTitle || 'All of them';
       sec.appendChild(h);
       var grid = document.createElement('div');
       grid.className = 'grid';
@@ -87,29 +87,13 @@
     return shown + grs.length;
   }
   function iconWindow(gr, byKey) {
-    var old = document.getElementById('iconwin');
-    if (old) old.remove();
-    var bg = document.createElement('div');
-    bg.id = 'iconwin';
-    bg.className = 'iw-back';
-    bg.innerHTML = '<div class="iw" role="dialog" aria-modal="true"><div class="iw-head"><span class="ib-pic"></span><h3></h3>' +
-                   '<button type="button" class="iw-close" title="Close">✕</button></div><div class="grid"></div></div>';
-    bg.querySelector('h3').textContent = gr.name;
-    bg.querySelector('.iw-head .ib-pic').innerHTML = iconPreview(gr, values().cur);
-    var grid = bg.querySelector('.grid');
+    /* the row behind shows the new state / picture once it is closed */
+    var w = uiWindow(gr.name, '', function () { try { renderTabs(); } catch (e) {} });
+    w.head.insertAdjacentHTML('afterbegin', '<span class="ib-pic">' + iconPreview(gr, values().cur) + '</span>');
+    var grid = document.createElement('div');
+    grid.className = 'grid';
     gr.keys.forEach(function (k) { if (byKey[k]) grid.appendChild(card(byKey[k])); });
-    var esc;
-    var close = function () {
-      bg.remove();
-      document.removeEventListener('keydown', esc);
-      /* the row shows the new state / picture */
-      try { renderTabs(); } catch (e) {}
-    };
-    esc = function (e) { if (e.key === 'Escape') close(); };
-    bg.querySelector('.iw-close').onclick = close;
-    bg.onclick = function (e) { if (e.target === bg) close(); };
-    document.addEventListener('keydown', esc);
-    document.body.appendChild(bg);
+    w.body.appendChild(grid);
   }
   /* ---- system icon picker: the PS5 gives each icon from its own RCO
      (GET /sysicon?name=), nothing of it is in the editor ---- */
@@ -127,81 +111,94 @@
     return /^[a-z0-9_-]+$/.test(k) ? '/sysicon?name=' + encodeURIComponent(k) : '';
   }
   function iconPicker(onPick) {
-    var old = document.getElementById('icopick');
-    if (old) old.remove();
-    var bg = document.createElement('div');
-    bg.id = 'icopick';
-    bg.className = 'iw-back';
-    bg.innerHTML = '<div class="iw" role="dialog" aria-modal="true"><div class="iw-head"><h3>PS5 icons</h3>' +
-                   '<input type="search" class="fold-search" placeholder="Search icons…" style="flex:1;max-width:320px">' +
-                   '<button type="button" class="iw-close" title="Close">✕</button></div>' +
-                   '<p class="tip ip-msg" style="margin:0 0 10px">From this PS5. Click one to use it.</p><div class="icogrid"></div></div>';
-    var grid = bg.querySelector('.icogrid'), search = bg.querySelector('input'), msg = bg.querySelector('.ip-msg');
-    var names = SYSTEM_ICONS.split(','), failed = 0, loaded = 0;
-    names.forEach(function (n) {
+    var w = uiWindow('PS5 icons'), search = document.createElement('input'), failed = 0, loaded = 0;
+    search.type = 'search'; search.placeholder = 'Find an icon';
+    w.head.insertBefore(search, w.head.lastChild);
+    w.body.innerHTML = '<p class="tip">They come from this PS5. Pick one to use it.</p><div class="icogrid"></div>';
+    var grid = w.body.lastChild, msg = w.body.firstChild;
+    SYSTEM_ICONS.split(',').forEach(function (n) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'icocell';
       b.dataset.n = n;
       b.title = n;
       b.innerHTML = '<img alt="" loading="lazy" src="/sysicon?name=' + encodeURIComponent(n) + '"><span></span>';
-      b.querySelector('span').textContent = n;
+      b.querySelector('span').textContent = n.replace(/_/g, ' ');
       var im = b.querySelector('img');
       im.onload = function () { loaded++; };
-      /* not on this PS5 (or an ELF without /sysicon): the cell goes */
+      /* not on this PS5 (or a payload without /sysicon): the cell goes */
       im.onerror = function () {
         b.remove();
-        if (++failed >= 12 && !loaded) msg.textContent = 'This PS5 does not send its icons (it needs a newer Folio ELF). Type a name instead.';
+        if (++failed >= 12 && !loaded) msg.textContent = 'This PS5 does not send its icons: load a newer Folio payload.';
       };
-      b.onclick = function () { close(); onPick(n); };
+      b.onclick = function () { w.close(); onPick(n); };
       grid.appendChild(b);
     });
     search.oninput = function () {
-      var q = search.value.trim().toLowerCase();
+      var q = search.value.trim().toLowerCase().replace(/ /g, '_');
       grid.querySelectorAll('.icocell').forEach(function (c) { c.style.display = !q || c.dataset.n.indexOf(q) >= 0 ? '' : 'none'; });
     };
-    var esc;
-    var close = function () { bg.remove(); document.removeEventListener('keydown', esc); };
-    esc = function (e) { if (e.key === 'Escape') close(); };
-    bg.querySelector('.iw-close').onclick = close;
-    bg.onclick = function (e) { if (e.target === bg) close(); };
-    document.addEventListener('keydown', esc);
-    document.body.appendChild(bg);
-    search.focus();
+    if (!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) search.focus();
   }
-  /* one tab = several theme.js sections, each with its own title */
-  function showSections(list, filter) {
-    view.innerHTML = '';
-    var q = (filter || '').trim().toLowerCase(), shown = 0;
-    var simpleMode = !ADV && !q && !onlyModified;
-    var simpleExtra = [];
+  /* one page = several theme.js sections, each a group with its title.
+     `host` is where they go (the whole page without it). */
+  function showSections(list, filter, host) {
+    if (!host) { view.innerHTML = ''; host = view; }
+    var q = (filter || '').trim().toLowerCase(), shown = 0, filtered = !!q || onlyModified;
+    var simpleMode = !ADV && !filtered, simpleExtra = [];
+    var wrap = document.createElement('div'), body = document.createElement('div');
+    wrap.className = 'groups';
+    body.className = 'list';
+    wrap.appendChild(body);
+    host.appendChild(wrap);
+    var section = function (title, cls) {
+      var sec = document.createElement('section');
+      sec.className = 'section' + (cls ? ' ' + cls : '');
+      sec.innerHTML = '<h2><span></span></h2>';
+      sec.querySelector('span').textContent = title;
+      return sec;
+    };
+    var gridOf = function (fields) {
+      var grid = document.createElement('div');
+      grid.className = 'grid';
+      fields.forEach(function (f) {
+        if (f.head) { var hh = document.createElement('h4'); hh.className = 'grouphead'; hh.textContent = f.head; grid.appendChild(hh); return; }
+        grid.appendChild(card(f)); shown++;
+      });
+      return grid;
+    };
+    var fold = function (title, count, changed, cls) {
+      var d = document.createElement('details');
+      d.className = 'fold' + (cls ? ' ' + cls : '');
+      d.innerHTML = '<summary><span></span><small></small></summary>';
+      d.querySelector('span').textContent = title;
+      d.querySelector('small').textContent = count + (changed ? ', ' + changed + ' changed' : '');
+      return d;
+    };
     list.forEach(function (g) {
       var secTitle = SECTION_EN[g.name] || g.name;
       var fields = g.fields.filter(function (f) {
-        if (f.head) return !q && !onlyModified;
+        if (f.head) return !filtered;
         if (RGB_FOLDED.test(f.key) || f.key === 'avatarCrop') return false;
         if (onlyModified && !isFieldModified(f)) return false;
         return !q || fieldMatchesQuery(f, q, secTitle, '');
       });
       if (!fields.length) return;
-      if (simpleMode && g.name !== 'top icons' && g.name !== 'boxes' && g.name !== 'decorations') {
+      var strip = g.name === 'top icons' ? ICON_GROUPS : g.name === 'boxes' ? BOX_GROUPS : g.name === 'decorations' ? DECO_GROUPS : null;
+      if (simpleMode && !strip) {
         var keep = [], extra = [];
         fields.forEach(function (f) {
           if (f.head) return;
-          if (SIMPLE_KEYS[f.key]) keep.push(f);
-          else extra.push(f);
+          if (SIMPLE_KEYS[f.key]) keep.push(f); else extra.push(f);
         });
         if (extra.length) simpleExtra.push({ title: secTitle, cls: g.cls || '', fields: extra });
         if (!keep.length) return;
         fields = keep;
       }
-      var sec = document.createElement('section');
-      sec.className = 'section rows' + (g.cls ? ' ' + g.cls : '');
-      sec.innerHTML = '<h2></h2>';
-      sec.querySelector('h2').textContent = secTitle;
-      /* 'hideall' group: a custom switch in the title turns every switch of the
+      var sec = section(secTitle, g.cls);
+      /* 'hideall' group: a switch in the title turns every switch of the
          group on or off (on when all are on) */
-      if (/\bhideall\b/.test(g.cls || '') && !q && !onlyModified && !simpleMode) {
+      if (/\bhideall\b/.test(g.cls || '') && !filtered && !simpleMode) {
         var bools = fields.filter(function (f) { return f.value === 'true' || f.value === 'false'; });
         var allSw = uiToggle({
           className: 'allsw',
@@ -218,109 +215,83 @@
         h2.insertAdjacentHTML('beforeend', '<small class="allsw-txt">Hide all</small>');
         h2.appendChild(allSw);
       }
-      /* the top icons: a row of icons, each opens its own options */
-      if (g.name === 'top icons' && !q && !onlyModified) {
-        shown += iconStrip(sec, fields, list);
-        view.appendChild(sec);
+      /* the top icons, the free boxes and icons: a button each, it opens its own settings */
+      if (strip && !filtered) {
+        shown += iconStrip(sec, fields, list, strip, g.name === 'top icons' ? '' : 'Other');
+        body.appendChild(sec);
         return;
       }
-      /* free boxes and icons: a button each, it opens its own options */
-      if ((g.name === 'boxes' || g.name === 'decorations') && !q && !onlyModified) {
-        shown += iconStrip(sec, fields, list, g.name === 'boxes' ? BOX_GROUPS : DECO_GROUPS, 'Other');
-        view.appendChild(sec);
-        return;
-      }
-      var hasHeads = fields.some(function (f) { return f.head; });
-      var basicFields = [], advFields = [];
-      if (!q && !onlyModified && ADV && !hasHeads) {
-        fields.forEach(function (f) {
-          if (isAdvanced(f.key)) advFields.push(f); else basicFields.push(f);
-        });
-      }
+      var hasHeads = fields.some(function (f) { return f.head; }), basicFields = [], advFields = [];
+      if (!filtered && ADV && !hasHeads)
+        fields.forEach(function (f) { (isAdvanced(f.key) ? advFields : basicFields).push(f); });
       var useAdvFold = advFields.length > 0 && basicFields.length > 0;
-      var grid = document.createElement('div');
-      grid.className = 'grid';
-      (useAdvFold ? basicFields : fields).forEach(function (f) {
-        if (f.head) { var hh = document.createElement('h4'); hh.className = 'grouphead'; hh.textContent = f.head; grid.appendChild(hh); return; }
-        grid.appendChild(card(f)); shown++;
-      });
-      sec.appendChild(grid);
+      sec.appendChild(gridOf(useAdvFold ? basicFields : fields));
       if (useAdvFold) {
-        var modAdv = advFields.filter(isFieldModified).length;
-        var wrap = document.createElement('div');
-        wrap.className = 'adv-group';
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'adv-group-btn';
-        btn.setAttribute('aria-expanded', modAdv > 0 ? 'true' : 'false');
-        btn.innerHTML = '<span>Advanced options</span><span style="display:inline-flex;align-items:center;gap:8px">' +
-          '<span class="adv-cnt">' + advFields.length + (modAdv ? ' · ' + modAdv + ' modified' : '') + '</span>' + UI_CHEV + '</span>';
-        var body = document.createElement('div');
-        body.className = 'adv-group-body';
-        body.hidden = modAdv === 0;
-        var agrid = document.createElement('div');
-        agrid.className = 'grid';
-        advFields.forEach(function (f) { agrid.appendChild(card(f)); shown++; });
-        body.appendChild(agrid);
-        btn.onclick = function () {
-          var open = btn.getAttribute('aria-expanded') === 'true';
-          btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-          body.hidden = open;
-        };
-        wrap.appendChild(btn);
-        wrap.appendChild(body);
-        sec.appendChild(wrap);
+        var modAdv = advFields.filter(isFieldModified).length, af = fold('Advanced options', advFields.length, modAdv);
+        af.open = modAdv > 0;
+        af.appendChild(gridOf(advFields));
+        sec.appendChild(af);
       }
-      view.appendChild(sec);
+      body.appendChild(sec);
     });
     if (simpleExtra.length) {
-      var extraCount = simpleExtra.reduce(function (s, g) { return s + g.fields.length; }, 0);
-      var modExtra = simpleExtra.reduce(function (s, g) { return s + g.fields.filter(isFieldModified).length; }, 0);
-      var fold = document.createElement('details');
-      fold.className = 'simple-fold';
-      var sum = document.createElement('summary');
-      sum.innerHTML = '<span>More options</span><span class="st-ft-n">' + extraCount +
-        (modExtra ? ' · ' + modExtra + ' changed' : '') + '</span>';
-      fold.appendChild(sum);
-      var fbody = document.createElement('div');
-      fbody.className = 'simple-fold-body';
+      var count = function (fn) { return simpleExtra.reduce(function (s, g) { return s + fn(g.fields); }, 0); };
+      var rest = fold('More options', count(function (f) { return f.length; }), count(function (f) { return f.filter(isFieldModified).length; }), 'rest');
       simpleExtra.forEach(function (g) {
-        var sec = document.createElement('section');
-        sec.className = 'section rows' + (g.cls ? ' ' + g.cls : '');
-        sec.innerHTML = '<h2></h2>';
-        sec.querySelector('h2').textContent = g.title;
-        var grid = document.createElement('div');
-        grid.className = 'grid';
-        g.fields.forEach(function (f) { grid.appendChild(card(f)); shown++; });
-        sec.appendChild(grid);
-        fbody.appendChild(sec);
+        var sec = section(g.title, g.cls);
+        sec.appendChild(gridOf(g.fields));
+        rest.appendChild(sec);
       });
-      fold.appendChild(fbody);
-      view.appendChild(fold);
+      body.appendChild(rest);
     }
     if (!shown) {
       var emp = document.createElement('div');
       emp.className = 'empty';
-      if (onlyModified) {
-        emp.innerHTML = '<p style="margin:0 0 12px">No modified settings here yet.</p>';
+      emp.innerHTML = '<p></p>';
+      emp.firstChild.textContent = onlyModified && !q ? 'Everything here is as the PS5 has it: nothing changed yet.'
+        : q ? 'No setting matches “' + filter + '”.' : 'No settings here.';
+      if (filtered) {
         var clr = document.createElement('button');
         clr.type = 'button';
-        clr.className = 'ui-chip';
         clr.textContent = 'Show all settings';
-        clr.onclick = function () { onlyModified = false; renderTabs(); };
+        clr.onclick = function () { onlyModified = false; query = ''; allPage = false; renderTabs(); };
         emp.appendChild(clr);
-      } else if (q) {
-        emp.innerHTML = '<p style="margin:0 0 12px">No setting matches “' + html(filter) + '”.</p>';
-        var clr2 = document.createElement('button');
-        clr2.type = 'button';
-        clr2.className = 'ui-chip';
-        clr2.textContent = 'Clear search';
-        clr2.onclick = function () { query = ''; renderTabs(); };
-        emp.appendChild(clr2);
-      } else {
-        emp.textContent = 'No fields here.';
       }
-      view.appendChild(emp);
+      body.appendChild(emp);
     }
     applyDepends();
+    if (host === view) sectionIndex(wrap, body);
+    return shown;
+  }
+  /* what is on a long page: a list at its left (a row to swipe on a phone);
+     the group being read is marked */
+  var indexOff = null;
+  function sectionIndex(wrap, body) {
+    if (indexOff) { indexOff(); indexOff = null; }
+    var secs = Array.prototype.filter.call(body.children, function (x) { return x.matches('section') && x.style.display !== 'none'; });
+    if (secs.length < 4) return;
+    var nav = document.createElement('nav'), bs = [];
+    nav.className = 'secnav';
+    nav.setAttribute('aria-label', 'On this page');
+    secs.forEach(function (sec) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = sec.querySelector('h2 span').textContent;
+      b.onclick = function () { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      nav.appendChild(b); bs.push(b);
+    });
+    wrap.classList.add('index');
+    wrap.insertBefore(nav, body);
+    var last = -1, mark = function () {
+      var at = 0, edge = innerHeight * 0.3;
+      secs.forEach(function (sec, i) { if (sec.getBoundingClientRect().top < edge) at = i; });
+      if (innerHeight + scrollY > document.documentElement.scrollHeight - 4) at = secs.length - 1;
+      if (at === last) return;
+      last = at;
+      bs.forEach(function (b, i) { b.classList.toggle('on', i === at); });
+      if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: bs[at].offsetLeft - 60, behavior: 'smooth' });
+    };
+    mark();
+    addEventListener('scroll', mark, { passive: true });
+    indexOff = function () { removeEventListener('scroll', mark); };
   }

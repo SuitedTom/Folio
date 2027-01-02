@@ -23,70 +23,23 @@
       '<rect width="' + s + '" height="' + s + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
   }
   function showAbout() {
-    view.innerHTML = '';
-    var info = sysInfo || {};
-    var sec = document.createElement('section');
-    sec.className = 'section';
-    sec.innerHTML = '<h2>About Folio (based on ZhiThemes by Zhi)</h2>' +
-      '<div class="card about"><img class="aboutlogo" alt="Folio (based on ZhiThemes by Zhi) logo"><div class="key">Folio (based on ZhiThemes by Zhi) <span class="ver"></span></div>' +
-      '<p>Home screen game folders for PS5. Modified version, based on <b>ZhiThemes by Zhi</b>.</p>' +
-      '<p class="hint">Firmware 14.42. Original project: ' +
-      '<a href="https://github.com/itsRealZhi/ZhiThemes" target="_blank" rel="noopener">ZhiThemes by Zhi</a>. ' +
-      'Problems? Use the <b>Logs</b> tab and attach the debug log.</p></div>';
-    sec.querySelector('.aboutlogo').src = LOGO_URI;
-    var ver = sec.querySelector('.ver');
-    ver.textContent = (info.version || '') + (info.build ? ' (build ' + info.build + ')' : '');
-    var links = document.createElement('div');
-    links.className = 'sysgrid';
-    links.style.marginTop = '10px';
-    [['GitHub', 'Source code, releases, documentation and issues', info.home]].forEach(function (l) {
-      var d = document.createElement('div');
-      d.className = 'card';
-      d.innerHTML = '<div class="key"></div><div class="hint"></div><div class="link"></div>';
-      d.children[0].textContent = l[0];
-      d.children[1].textContent = l[1];
-      if (realLink(l[2])) {
-        var a = document.createElement('a');
-        a.href = l[2]; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = l[2];
-        d.children[2].appendChild(a);
-        var qd = document.createElement('div');
-        qd.className = 'qrbox';
-        var qr = qrSvg(l[2]);
-        if (qr) {
-          var qa = document.createElement('a');
-          qa.href = l[2]; qa.target = '_blank'; qa.rel = 'noopener';
-          qa.title = 'Open ' + l[2];
-          qa.innerHTML = qr;
-          qd.appendChild(qa);
-        }
-        var qt = document.createElement('div');
-        var ob = document.createElement('a');
-        ob.className = 'btn';
-        ob.href = l[2]; ob.target = '_blank'; ob.rel = 'noopener';
-        ob.textContent = 'Open GitHub';
-        qt.appendChild(ob);
-        if (qr) {
-          var sh = document.createElement('div');
-          sh.className = 'hint';
-          sh.style.marginTop = '6px';
-          sh.textContent = 'or scan the code with your phone';
-          qt.appendChild(sh);
-        }
-        qd.appendChild(qt);
-        d.appendChild(qd);
-      } else d.children[2].textContent = 'coming soon';
-      links.appendChild(d);
-    });
-    sec.appendChild(links);
-    var lic = document.createElement('p');
-    lic.className = 'tip';
-    lic.style.marginTop = '14px';
-    lic.innerHTML = 'Free software under the GNU GPL v3; forks must keep the credit "ZhiThemes by Zhi". ' +
-      'Built on OnionHEN by aydencharles and contributors. Thanks to AniketosHEN by xS3Cx, to SteamGridDB (covers, logos, backgrounds) ' +
-      'and to motionbgs.com (animated backgrounds made by fans, searched from the editor; Folio ships none of them). ' +
-      'Not affiliated with Sony Interactive Entertainment.';
-    sec.appendChild(lic);
-    view.appendChild(sec);
+    var info = sysInfo || {}, home = info.home;
+    view.innerHTML = '<section class="section" style="max-width:900px;padding-bottom:26px"><div class="about"><img alt=""><div><h3>Folio <small></small></h3>' +
+      '<p>A payload for the PS5 that puts folders in the Home\'s games row and lets you change how the Home looks.</p>' +
+      '<p>Modified version, based on <b>ZhiThemes by Zhi</b>.</p></div></div>' +
+      '<div class="qrbox"></div>' +
+      '<p class="tip">Made for firmware 14.42. The original project is <a href="https://github.com/itsRealZhi/ZhiThemes" target="_blank" rel="noopener">ZhiThemes by Zhi</a>. ' +
+      'If something goes wrong, make a report in Logs and attach it to an issue.</p>' +
+      '<p class="tip">Free software under the GNU GPL v3. Forks must keep the credit "ZhiThemes by Zhi". Built on OnionHEN by aydencharles and contributors. ' +
+      'Thanks to AniketosHEN by xS3Cx, to SteamGridDB (covers, logos, backgrounds) and to motionbgs.com (animated backgrounds made by fans, searched from here; Folio ships none of them). ' +
+      'The letters are Inter by Rasmus Andersson, under the SIL Open Font License. Not affiliated with Sony Interactive Entertainment.</p></section>';
+    view.querySelector('img').src = LOGO_URI;
+    view.querySelector('h3 small').textContent = (info.version || '') + (info.build ? ' (build ' + info.build + ')' : '');
+    var qb = view.querySelector('.qrbox');
+    if (realLink(home)) {
+      qb.innerHTML = qrSvg(home) + '<div><p class="tip">Source, releases, documentation and issues' + (qrSvg(home) ? ', also by scanning this with your phone' : '') + '.</p><a class="btn" target="_blank" rel="noopener">Open GitHub</a></div>';
+      qb.querySelector('a').href = home;
+      qb.querySelector('a').title = home;
+    } else qb.innerHTML = '<p class="tip">Its page on GitHub is coming soon.</p>';
     if (!sysInfo) loadSysinfo().then(function (i) { if (i && current === 'about') showAbout(); });
   }

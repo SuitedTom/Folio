@@ -1,0 +1,125 @@
+  /* ================= Studio: the TV, what stands under it, and the panel beside it ================= */
+  .studio { display: grid; grid-template-columns: minmax(0, 1fr) 404px; grid-template-areas: "bar panel" "tv panel" "looks panel"; grid-template-rows: auto auto 1fr; column-gap: 40px; align-items: start; }
+  main.wide { padding-top: 10px; overflow-x: clip; }
+  .vbar { grid-area: bar; position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+  .vbar .sp { flex: 1; }
+  .vbar .ui-chip, .vbar summary.btn { min-height: 44px; }
+
+  /* the set itself is a picture of the room (path traced, tools are not in the repo); the live preview lies exactly on its screen */
+  .tvbox { grid-area: tv; position: relative; z-index: 1; display: flex; justify-content: center; }
+  .tv { --w: min(100%, max(520px, calc((var(--vh) - 344px) * 1.43))); position: relative; width: var(--w); aspect-ratio: 16 / 9; margin-bottom: calc(var(--w) * .136); }
+  .tv::before { content: ""; position: absolute; z-index: -1; left: -37.5%; width: 175%; top: -36.1%; height: 160.5%; pointer-events: none;
+    background: url("{{data:assets/tv.webp}}") center / 100% 100% no-repeat; }
+  .stage { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; background: radial-gradient(ellipse at 72% 18%, #2a4968, #101826 55%, #070a12); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background-size: cover; background-position: center; font-family: Inter, system-ui, sans-serif; line-height: 1.5; }
+  .screen svg { width: auto; height: auto; }
+  .el { position: absolute; color: #fff; cursor: pointer; }
+  .el.move { cursor: move; }
+  .el .sim { pointer-events: none; }
+  @media (hover: hover) {
+    .stage .el:hover { outline: 4px solid rgba(242, 207, 58, .7); outline-offset: 4px; border-radius: 6px; }
+    .stage .el:hover > .tag { display: block; }
+  }
+  .el.hint { outline: 5px solid var(--accent); outline-offset: 5px; border-radius: 6px; }
+  .el.sel, .el.sel:hover { outline: 5px solid var(--accent); outline-offset: 5px; border-radius: 6px; z-index: 12 !important; }
+  .el.multi { outline: 5px dashed var(--accent); outline-offset: 5px; }
+  .el.hiddenEl > .sim { visibility: hidden; }
+  .el.hiddenEl.sel { outline-style: dashed; }
+  .el .tag { display: none; position: absolute; left: -9px; top: -64px; padding: 6px 18px; border-radius: 99px; background: var(--accent); color: var(--ink); font: 600 27px/1.45 Inter, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+  .el.sel > .tag { display: block; }
+  .el.low > .tag { top: auto; bottom: -66px; }
+  .el .grip { display: none; position: absolute; right: -26px; bottom: -26px; width: 52px; height: 52px; border: 7px solid var(--ink); border-radius: 50%; background: var(--accent); cursor: nwse-resize; }
+  .el.sel .grip { display: block; }
+  .screen.boxes .el { background: rgba(242, 207, 58, .10); box-shadow: inset 0 0 0 2px rgba(242, 207, 58, .4); }
+  .screen.boxes .el > .sim { display: none; }
+  .screen.boxes .el > .tag { display: block; top: 6px; bottom: auto; left: 6px; padding: 1px 12px; font-size: 20px; }
+  .dist { position: absolute; z-index: 13; pointer-events: none; }
+  .dist.h { height: 0; border-top: 2px dashed rgba(242, 207, 58, .75); } .dist.v { width: 0; border-left: 2px dashed rgba(242, 207, 58, .75); }
+  .dist span { position: absolute; padding: 2px 14px; border-radius: 99px; background: rgba(11, 10, 7, .86); color: var(--accent); font: 600 22px/1.4 Inter, sans-serif; white-space: nowrap; }
+  .dist.h span { left: 50%; top: -19px; transform: translateX(-50%); } .dist.v span { top: 50%; left: 12px; transform: translateY(-50%); }
+  .guide { position: absolute; z-index: 14; background: #ff5db1; pointer-events: none; }
+  .vinfo { color: var(--dim); font-size: 13px; }
+
+  /* starter looks: the same Home in five arrangements, standing under the TV */
+  .looks { grid-area: looks; position: relative; z-index: 2; }
+  .looks h3 { margin-bottom: 12px; font-size: 16px; }
+  .looks-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .look { display: block; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: none; text-align: left; }
+  .look .mini { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #111824; box-shadow: 0 0 0 1px rgba(246, 239, 223, .1); transition: box-shadow .15s; }
+  .look b { display: block; margin-top: 9px; overflow: hidden; text-overflow: ellipsis; }
+  .look:focus-visible { outline: 0; } .look:focus-visible .mini { box-shadow: var(--glow); }
+  @media (hover: hover) { .look:hover .mini { box-shadow: var(--glow); } }
+  .mini .el { pointer-events: none; }
+
+  /* ---- the panel ---- */
+  .vpanel { grid-area: panel; z-index: 3; position: sticky; top: calc(var(--head) + 10px); display: flex; flex-direction: column; max-height: calc(var(--vh) - var(--head) - 34px); overflow: hidden;
+    border: 1px solid var(--line); border-radius: 28px; background: rgba(19, 17, 9, .94); }
+  .vp-head { display: flex; align-items: center; gap: 10px; padding: 20px 20px 12px 24px; }
+  .vp-head h3 { flex: 1; min-width: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.025em; }
+  .vp-head .ico { width: 40px; height: 40px; margin-left: -10px; }
+  .vp-head .st-reset { min-height: 36px; padding: 0 14px; font-size: 13px; }
+  .vp-sub { padding: 0 24px 10px; color: var(--dim); font-size: 14px; line-height: 1.45; }
+  .vp-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 22px; scrollbar-width: thin; }
+  .vp-body h4 { margin: 22px 0 4px; color: var(--dim); font-size: 14px; }
+  .vp-body > h4:first-child { margin-top: 4px; }
+
+  /* the parts of the Home, each with a small map of where it is on the screen */
+  .part { width: 100%; min-height: 58px; justify-content: flex-start; gap: 15px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 15px; text-align: left; }
+  h4 + .part, .vp-body > .part:first-child { border-top: 0; }
+  .part .map { width: 58px; height: 33px; border-radius: 5px; background: #0a0906; box-shadow: 0 0 0 1px var(--line2); stroke: none; overflow: hidden; }
+  .part .map rect { fill: var(--accent); }
+  .part > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .part small { color: var(--dim); font-size: 13px; font-weight: 400; }
+  .part small.ch { color: var(--accent); }
+  .part > svg:last-child { width: 17px; height: 17px; color: #7d735c; }
+  .part.off > span, .part.off .map { opacity: .5; }
+  @media (hover: hover) { .part:hover { color: var(--accent); } .part:hover .map { box-shadow: 0 0 0 2px var(--accent); } }
+  .vp-body .more { margin: 18px 0 2px; padding: 16px 18px; border-radius: 20px; background: var(--up); color: var(--muted); font-size: 14px; }
+  .vp-body .more button { margin-top: 12px; width: 100%; background: none; border-color: var(--line2); }
+  .keys { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; padding: 6px 0 2px; color: var(--muted); font-size: 14px; }
+
+  details.fold { border-top: 1px solid var(--line); }
+  details.fold > summary { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 4px; font-weight: 600; cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: ""; margin-left: auto; width: 9px; height: 9px; border: solid #7d735c; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
+  details.fold[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+  details.fold > summary small { color: var(--dim); font-size: 13px; font-weight: 400; }
+  @media (hover: hover) { details.fold > summary:hover { color: var(--accent); } }
+
+  /* ---- menus in the bar ---- */
+  details.menu { position: relative; }
+  details.menu > summary { list-style: none; } details.menu > summary::-webkit-details-marker { display: none; }
+  details.menu > summary.btn { background: rgba(22, 20, 14, .9); }
+  details.menu[open] > summary { border-color: var(--accent); }
+  details.menu > .pop { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; min-width: 250px; max-width: calc(100vw - 32px); max-height: min(440px, calc(var(--vh) * .6)); overflow-y: auto; overscroll-behavior: contain; padding: 8px;
+    border: 1px solid var(--line2); border-radius: 20px; background: var(--pop); box-shadow: var(--lift); animation: pop .14s var(--ease); scrollbar-width: thin; }
+  details.menu .pop > button, details.menu .pop > label { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 42px; padding: 0 14px; border: 0; border-radius: 13px; background: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+  details.menu .pop > label.ui-toggle { flex-direction: row-reverse; justify-content: space-between; } details.menu .pop .ui-toggle-lbl { color: var(--text); }
+  @media (hover: hover) { details.menu .pop > button:hover, details.menu .pop > label:hover { background: rgba(246, 239, 223, .07); } }
+
+  @media (max-width: 1240px) { .studio { grid-template-columns: minmax(0, 1fr) 360px; column-gap: 28px; } }
+  @media (max-width: 1060px) { .studio { grid-template-columns: minmax(0, 1fr) 330px; column-gap: 20px; } .part { gap: 11px; } .part .map { width: 46px; height: 27px; } .looks-row { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 168px; overflow-x: auto; margin-right: -20px; padding: 4px; margin-left: -4px; } }
+  /* ---- a phone: the TV stays in sight while its settings scroll under it ---- */
+  @media (max-width: 900px) {
+    main.wide { padding-top: 0; }
+    .studio { display: flex; flex-direction: column; align-items: stretch; } .tvbox { order: -1; }
+    .tvbox { position: sticky; top: calc(var(--head) + var(--sat)); z-index: 20; margin: 0 calc(-1 * var(--side)); padding: 14px 0 0; overflow: hidden; background: var(--bg); }
+    .tvbox::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--bg), rgba(11, 10, 7, 0) 16px calc(100% - 26px), var(--bg)); pointer-events: none; }
+    .tv { --w: min(calc(100% - 36px), calc(var(--vh) * .69)); margin-bottom: max(34px, 9.5%); }
+    .vbar { margin: 6px 0 22px; } .vbar .sp { display: none; }
+    .vbar .seg { flex: 1 1 100%; } .vbar .seg button { flex: 1; }
+    details.menu > .pop { right: auto; left: 0; } details.menu.end > .pop { left: auto; right: 0; }
+    .looks { margin: 0 calc(-1 * var(--side)) 22px; } .looks h3, .looks .vinfo { padding: 0 var(--side); }
+    .looks-row { display: flex; gap: 12px; margin: 0; padding: 4px var(--side); overflow-x: auto; scrollbar-width: none; } .looks-row::-webkit-scrollbar { display: none; }
+    .look { flex: 0 0 156px; }
+    .studio.picked .looks, .studio.picked .vbar { display: none; }
+    .vpanel { position: static; max-height: none; overflow: visible; margin: 0 -2px; border: 0; border-radius: 0; background: none; }
+    .vp-head { position: sticky; z-index: 2; top: var(--under, 0px); padding: 8px 2px 10px; background: var(--bg); }
+    .vp-sub { padding: 0 2px 10px; } .vp-body { overflow: visible; padding: 0 2px 10px; }
+  }
+  /* a phone on its side: the TV on the left, its settings on the right */
+  @media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+    .studio { display: grid; grid-template-columns: 52% minmax(0, 1fr); grid-template-areas: "tv panel" "bar panel" "looks panel"; column-gap: 18px; }
+    .tvbox { position: relative; top: 0; margin: 0 0 0 calc(-1 * var(--side)); } .tv { --w: calc(100% - 30px); }
+    .vp-head { position: static; }
+  }

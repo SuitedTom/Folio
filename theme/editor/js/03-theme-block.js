@@ -24,8 +24,17 @@
     if (!b) return;
     b.disabled = !history.length;
     b.title = history.length
-      ? 'Undo last change (' + history.length + ' step' + (history.length === 1 ? '' : 's') + ', Ctrl+Z)'
+      ? 'Undo the last change (' + history.length + ' step' + (history.length === 1 ? '' : 's') + ', Ctrl+Z)'
       : 'Nothing to undo yet';
+  }
+  /* the page's own conversions of an older theme are not steps to undo */
+  function undoNone() { history.length = 0; lastPush = 0; syncUndoBtn(); }
+  /* Apply stands out only while the PS5 does not have the changes yet */
+  function syncApply() {
+    var b = document.getElementById('btnApply'), clean = source === loaded || (source === atLoad && !converted);
+    if (!b) return;
+    b.classList.toggle('clean', clean);
+    b.title = (clean ? 'The PS5 has every change. Press to reload its Home again' : 'Save your changes on the PS5 and reload its Home') + ' (Ctrl+S)';
   }
   function setField(key, value, noKeep) {
     var b = block(source);
@@ -40,6 +49,7 @@
     }).join('\n');
     source = source.slice(0, b.from) + body + source.slice(b.to);
     if (keep) barBtnKeep(keep, key);
+    syncApply();
   }
   /* The extra bar buttons sit in one row packed to the right (Search side:
      controller, trophies, power) and their X is an offset from their place

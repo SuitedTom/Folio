@@ -2,7 +2,48 @@
   var uiUid = 0, uiOpenPop = null, uiOpenInfo = null;
   var UI_CHEV = '<svg class="ui-sel-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
   var UI_CHECK = '<svg class="ui-sel-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
-  var UI_SEARCH = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.8"/><path d="M13.5 13.5L17.5 17.5"/></svg>';
+
+  /* ---- what is open on top of the page: Esc closes the last one, on a phone
+     the Back button too. While anything is open the page's history has one
+     more step (uiStep) for Back to take, and only one: two steps taken back
+     at the same moment can arrive as one. ---- */
+  var uiStack = [], uiStep = !!(window.history.state && window.history.state.folio), uiGoing = false, uiStepT = 0;
+  function uiSteps() {
+    if (!uiStep && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) return;
+    clearTimeout(uiStepT);
+    uiStepT = setTimeout(function () {
+      if (uiGoing) return; /* on its way back: popstate looks again */
+      try {
+        if (uiStack.length && !uiStep) { window.history.pushState({ folio: 1 }, ''); uiStep = true; }
+        else if (!uiStack.length && uiStep) { uiGoing = true; window.history.back(); }
+      } catch (e) {}
+    }, 0);
+  }
+  function uiOnTop(close) {
+    var it = { close: close };
+    uiStack.push(it);
+    uiSteps();
+    /* to call once it is closed, whoever closed it */
+    return function () {
+      var at = uiStack.indexOf(it);
+      if (at >= 0) { uiStack.splice(at, 1); uiSteps(); }
+    };
+  }
+  window.addEventListener('popstate', function () {
+    var own = uiGoing, it = uiStack[uiStack.length - 1];
+    uiStep = uiGoing = false;
+    if (!own && it) it.close();
+    uiSteps();
+  });
+  uiSteps();
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+    if (uiOpenInfo) { uiCloseInfo(); }
+    else if (uiOpenPop) { uiClosePop(); }
+    else if (uiStack.length) uiStack[uiStack.length - 1].close();
+    else return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }, true);
 
   function uiClosePop() {
     if (!uiOpenPop) return;
@@ -20,6 +61,7 @@
     if (vv) return { top: vv.offsetTop || 0, height: vv.height || window.innerHeight, width: vv.width || window.innerWidth };
     return { top: 0, height: window.innerHeight, width: window.innerWidth };
   }
+  /* the menus of Studio's bar: kept on the screen */
   function uiClampDetailsMenus() {
     var open = document.querySelectorAll('details.menu[open] > .pop');
     if (!open.length) return;
@@ -63,6 +105,7 @@
     }
   }, true);
   document.addEventListener('pointerdown', function (e) {
+    document.querySelectorAll('details.menu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
     if (uiOpenPop && !uiOpenPop.pop.contains(e.target) && !uiOpenPop.root.contains(e.target)) uiClosePop();
     if (uiOpenInfo && !uiOpenInfo.pop.contains(e.target) && !uiOpenInfo.btn.contains(e.target)) uiCloseInfo();
   }, true);
@@ -171,7 +214,7 @@
       if (!shown.length) {
         var emp = document.createElement('div');
         emp.className = 'ui-sel-empty';
-        emp.textContent = 'No matching options';
+        emp.textContent = 'Nothing by that name';
         listEl.appendChild(emp);
         activeIdx = -1;
         btn.removeAttribute('aria-activedescendant');
@@ -218,7 +261,7 @@
         var listMaxA = Math.max(110, Math.min(280, above - (searchEl ? 56 : 16)));
         if (listEl) listEl.style.maxHeight = listMaxA + 'px';
         var popH = pop.offsetHeight || ph;
-        pop.style.top = Math.max(vp.top + 10, Math.min(vpBottom - popH - 10, r.top - popH - 5)) + 'px';
+        pop.style.top = Math.max(vp.top + 10, Math.min(vpBottom - popH - 10, r.top - popH - 6)) + 'px';
       } else {
         pop.classList.remove('above');
         var listMaxB = Math.max(110, Math.min(280, below - (searchEl ? 56 : 16)));
@@ -251,8 +294,8 @@
         searchEl = document.createElement('input');
         searchEl.type = 'search';
         searchEl.className = 'ui-sel-search';
-        searchEl.placeholder = 'Filter options…';
-        searchEl.setAttribute('aria-label', 'Filter options');
+        searchEl.placeholder = 'Find…';
+        searchEl.setAttribute('aria-label', 'Find in the list');
         searchEl.oninput = function () { renderOptions(searchEl.value); reposition(); };
         searchEl.onkeydown = handleKey;
         sw.appendChild(searchEl);
@@ -274,7 +317,6 @@
       if (typeof opts.onOpen === 'function') opts.onOpen();
     }
     function handleKey(ev) {
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
       if (ev.key === 'ArrowDown') {
         ev.preventDefault();
         if (!pop) { open(); return; }
@@ -450,7 +492,7 @@
     box.className = 'colour ui-colour' + (opts.compact ? ' compact' : '');
     var swLab = document.createElement('label');
     swLab.className = 'ui-swatch';
-    swLab.title = opts.title || 'Open colour picker';
+    swLab.title = opts.title || 'Pick a colour';
     var pick = document.createElement('input');
     pick.type = 'color';
     if (opts.id) pick.id = opts.id;
@@ -492,7 +534,7 @@
       stBtn = document.createElement('button');
       stBtn.type = 'button';
       stBtn.className = 'btn cstock';
-      stBtn.title = 'Use the PS5 stock colour (empty)';
+      stBtn.title = 'The colour the PS5 has by itself';
       stBtn.textContent = 'Stock';
       box.appendChild(stBtn);
     }
@@ -522,8 +564,10 @@
       if (stBtn) stBtn.classList.toggle('on', !hex);
       if (chipsEl) chipsEl.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === hex); });
     }
+    var done = hex; /* what was last handed over: a click into the field and out again changes nothing */
     function write(commit) {
       var out = hex ? colourText(hex, opts.alpha ? a : 1) : '';
+      if (commit) done = hex;
       if (typeof opts.onInput === 'function') opts.onInput(out, hex, a);
       if (commit) {
         if (typeof opts.onChange === 'function') opts.onChange(out, hex, a);
@@ -540,11 +584,11 @@
       else hexIn.classList.add('invalid');
     };
     hexIn.onblur = function () {
-      var raw = hexIn.value.trim();
-      if (!raw && opts.empty) { hex = ''; show(); write(true); return; }
-      var n = uiHexNormalize(raw);
-      if (n) { hex = n; show(); write(true); }
-      else { hexIn.classList.remove('invalid'); show(); }
+      var raw = hexIn.value.trim(), n = !raw && opts.empty ? '' : uiHexNormalize(raw);
+      if (n !== null) hex = n; /* else the last one that was right */
+      hexIn.classList.remove('invalid');
+      show();
+      if (hex !== done) write(true);
     };
     hexIn.onkeydown = function (ev) {
       if (ev.key === 'Enter') { ev.preventDefault(); hexIn.blur(); }
@@ -564,7 +608,7 @@
         chipsEl.appendChild(b);
       });
     }
-    box.setHex = function (v) { var p = parseColour(v); hex = p ? p.hex : ''; if (p && opts.alpha) a = p.a; show(); };
+    box.setHex = function (v) { var p = parseColour(v); hex = done = p ? p.hex : ''; if (p && opts.alpha) a = p.a; show(); };
     box.getHex = function () { return hex; };
     box.addEventListener('click', function (ev) { if (opts.stopClick) ev.stopPropagation(); });
     show();
@@ -577,7 +621,7 @@
     btn.type = 'button';
     btn.className = 'ui-info-btn';
     btn.textContent = 'i';
-    btn.setAttribute('aria-label', 'More details');
+    btn.setAttribute('aria-label', 'What this does');
     btn.setAttribute('aria-expanded', 'false');
     btn.onclick = function (ev) {
       ev.stopPropagation();
@@ -627,50 +671,99 @@
     return btn;
   }
 
-  /* Non-blocking editor toast notification */
-  function uiToast(msg, tone) {
-    var host = document.getElementById('uiToasts');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'uiToasts';
-      host.setAttribute('aria-live', 'polite');
-      document.body.appendChild(host);
-    }
-    var t = document.createElement('div');
-    t.className = 'ui-toast' + (tone ? ' ' + tone : '');
-    t.textContent = String(msg || '');
-    host.appendChild(t);
-    while (host.children.length > 3) host.firstChild.remove();
-    setTimeout(function () {
-      t.classList.add('out');
-      setTimeout(function () { t.remove(); }, 200);
-    }, tone === 'err' ? 4200 : 2400);
-  }
-
-  /* Styled modal confirmation (replaces native confirm()) */
-  function uiConfirm(opts) {
-    opts = opts || {};
-    return new Promise(function (resolve) {
+  /* ---- a question in the middle of the page (from below on a phone) ----
+     o: title, message, list (names to show), fields [{ label, value, max, area }],
+     ok, other (a second answer), danger, check(texts) = what is wrong with them, or ''.
+     Resolves to true (or the typed texts with fields), false for `other`, null when closed. */
+  function uiBox(o) {
+    return new Promise(function (answer) {
       var back = document.createElement('div');
-      back.className = 'ui-mback';
-      back.innerHTML = '<div class="ui-mbox" role="dialog" aria-modal="true"><h3></h3><p></p>' +
-        '<div class="ui-mbtns"><button type="button" class="ui-mcancel">Cancel</button>' +
-        '<button type="button" class="ui-mok' + (opts.danger ? ' danger' : ' primary') + '"></button></div></div>';
-      back.querySelector('h3').textContent = opts.title || 'Confirm';
-      back.querySelector('p').textContent = opts.message || '';
-      back.querySelector('.ui-mok').textContent = opts.okText || 'Confirm';
-      var done = function (v) { document.removeEventListener('keydown', onKey); back.remove(); resolve(v); };
-      var onKey = function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); done(false); } };
-      back.querySelector('.ui-mcancel').onclick = function () { done(false); };
-      back.querySelector('.ui-mok').onclick = function () { done(true); };
-      back.onclick = function (ev) { if (ev.target === back) done(false); };
-      document.addEventListener('keydown', onKey);
+      back.className = 'back';
+      back.innerHTML = '<form class="box" role="dialog" aria-modal="true" novalidate><h3></h3></form>';
+      var box = back.firstChild, ins = [], off;
+      box.querySelector('h3').textContent = o.title || '';
+      box.setAttribute('aria-label', o.title || '');
+      (o.message ? [].concat(o.message) : []).forEach(function (t) { var p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
+      if (o.list && o.list.length) {
+        var ul = document.createElement('ul');
+        o.list.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+        box.appendChild(ul);
+      }
+      (o.fields || []).forEach(function (f) {
+        var l = document.createElement('label'), i = document.createElement(f.area ? 'textarea' : 'input');
+        l.className = 'ask'; l.textContent = f.label;
+        if (!f.area) i.type = f.type || 'text';
+        i.value = f.value || ''; i.maxLength = f.max || 1000; i.autocomplete = 'off'; i.spellcheck = false;
+        if (f.hint) i.placeholder = f.hint;
+        l.appendChild(i); box.appendChild(l); ins.push(i);
+      });
+      var bad = document.createElement('p');
+      bad.className = 'bad'; bad.hidden = true;
+      box.appendChild(bad);
+      var acts = document.createElement('div');
+      acts.className = 'acts';
+      box.appendChild(acts);
+      var done = function (v) { back.remove(); off(); answer(v); };
+      var add = function (text, cls, v) {
+        var b = document.createElement('button');
+        b.type = v === true ? 'submit' : 'button'; b.className = cls; b.textContent = text;
+        if (v !== true) b.onclick = function () { done(v); };
+        acts.appendChild(b);
+      };
+      add(o.cancel || 'Cancel', '', null);
+      if (o.other) add(o.other, '', false);
+      add(o.ok || 'OK', o.danger ? 'danger' : 'main', true);
+      box.onsubmit = function (ev) {
+        ev.preventDefault();
+        var v = ins.map(function (i) { return i.value; }), no = o.check ? o.check(v) : '';
+        if (no) { bad.textContent = no; bad.hidden = false; ins[0].focus(); return; }
+        done(ins.length ? v : true);
+      };
+      back.onpointerdown = function (ev) { if (ev.target === back) done(null); };
       document.body.appendChild(back);
-      back.querySelector('.ui-mok').focus();
+      off = uiOnTop(function () { done(null); });
+      /* Enter must not delete anything: with danger it is on Cancel */
+      (ins[0] || (o.danger ? acts.firstChild : acts.lastChild)).focus();
+      if (ins[0]) ins[0].select();
     });
   }
-
-  /* Global Escape dismissal for custom popovers */
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && uiOpenInfo) { ev.stopPropagation(); uiCloseInfo(); }
-  });
+  /* a window over the page for settings or icons: fills `body`; close() */
+  function uiWindow(title, cls, onClose) {
+    var back = document.createElement('div');
+    back.className = 'back';
+    back.innerHTML = '<div class="box iw ' + (cls || '') + '" role="dialog" aria-modal="true"><div class="iw-head"><h3></h3>' +
+      '<button type="button" class="ico" title="Close" aria-label="Close">' + IC.close + '</button></div><div class="iw-body"></div></div>';
+    back.querySelector('h3').textContent = title;
+    var off, w = { el: back, head: back.querySelector('.iw-head'), body: back.querySelector('.iw-body') };
+    w.close = function () {
+      if (!back.parentNode) return;
+      back.remove(); off();
+      if (onClose) onClose();
+    };
+    back.querySelector('.ico').onclick = w.close;
+    back.onpointerdown = function (ev) { if (ev.target === back) w.close(); };
+    document.body.appendChild(back);
+    off = uiOnTop(w.close);
+    return w;
+  }
+  /* a sheet from the side (from below on a phone) */
+  function uiSheet(title, onClose) {
+    var back = document.createElement('div'), el = document.createElement('aside'), off;
+    back.className = 'sheet-back';
+    el.className = 'sheet';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+    el.innerHTML = '<header><h2></h2><button type="button" class="ico" title="Close" aria-label="Close">' + IC.close + '</button></header><div class="sheet-body"></div>';
+    el.querySelector('h2').textContent = title;
+    var s = { el: el, body: el.querySelector('.sheet-body') };
+    s.close = function () {
+      if (!el.parentNode) return;
+      back.remove(); el.remove(); off();
+      if (onClose) onClose();
+    };
+    back.onclick = s.close;
+    el.querySelector('.ico').onclick = s.close;
+    document.body.appendChild(back); document.body.appendChild(el);
+    off = uiOnTop(s.close);
+    el.querySelector('.ico').focus({ preventScroll: true });
+    return s;
+  }

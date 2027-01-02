@@ -41,4 +41,5 @@ Modified by SuitedTom. The sections above describe the earlier projects; names t
 - Removed the OnionHEN parts Folio does not build from, and its build pipeline.
 - New icon, GitHub QR code and update key; removed funding links.
 - Workflow: manual, automatic version numbers, optional release.
+- January 2027: the pages of the web editor (`theme/editor/`) have a new layout, look and wording; the settings, the theme format and the server are the same.
 

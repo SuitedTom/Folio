@@ -1,10 +1,9 @@
   /* ================= folders tab =================
      The games come from GET /games (sent by the Home's theme.js) with their
-     icons from GET /icon?p=<path>. Drag a game onto a folder (or click a game,
-     then click a folder) to put it there; x takes it out. Everything ends up
-     in the `folders` field: 'Name|icon.png|position: ID1, ID2; ...' (Apply
-     sends it). Icon and position are per folder. */
-  var foldGames = null, foldSel = null, foldBgs = [], foldQuery = '', foldPage = 0, FOLD_PAGE = 30, foldSpace = 'game';
+     icons from GET /icon?p=<path>. Everything ends up in the `folders` field:
+     'Name|icon.png|position: ID1, ID2; ...' (Apply sends it). Icon and
+     position are per folder. The page itself is in 08b. */
+  var foldGames = null, foldSel = [], foldBgs = [], foldQuery = '', foldPage = 0, FOLD_PAGE = 48, foldSpace = 'game';
   function foldParse(text) {
     var out = [];
     String(text || '').split(';').forEach(function (part) {
@@ -82,7 +81,6 @@
       if (f.icon === key && foldBgs.indexOf(key) >= 0) return;
       var snap = { name: f.name, ids: f.ids.slice(), color: f.color, alpha: f.alpha };
       foldQueue = foldQueue.then(function () {
-        status('making folder icons...');
         return foldMosaic(snap);
       }).then(function (made) {
         var now = foldParse(foldValue()), changed = false;
@@ -98,7 +96,7 @@
   function foldWrite(list) {
     list.forEach(function (f) { if (f.icon === 'auto') f.icon = ''; });
     setField('folders', jsString(foldText(list)));
-    status('folders changed: press Apply', 'ok');
+    status('Folders changed. Apply to send them to the PS5', 'ok');
     drawFolders();
     foldCount();
   }
@@ -145,7 +143,7 @@
     var more = f.ids.length > 3 ? '+' + (f.ids.length - 3) : '';
     return 'folio_folder_' + foldHash(f.ids.slice(0, 3).join(',') + col + alpha + (more ? more + 'b' : '')) + '.png';
   }
-  /* "+N" as round-capped strokes on a 0.6 x 1 box, the same as Folio'
+  /* "+N" as round-capped strokes on a 0.6 x 1 box, the same as Folio's
      folio_mosaic.cpp draws on the console */
   function foldArc(cx, cy, rx, ry, a0, a1, s) {
     s = s || [];
@@ -239,83 +237,20 @@
       return new Promise(function (ok) { c.toBlob(ok, 'image/png'); });
     }).then(function (blob) {
       if (!blob) return false;
-      return upPost('/background?name=' + encodeURIComponent(name), blob)
-        .then(function (r) { if (!r.ok) throw new Error('icon upload ' + r.status); return true; });
+      /* sent without a message: it happens on every change of a folder */
+      return request('POST', '/background?name=' + encodeURIComponent(name), blob).then(function () { return true; });
     }).then(function (uploaded) {
       if (uploaded && foldBgs.indexOf(name) < 0) foldBgs.push(name);
       return name;
     });
   }
-  function showFolders(extra) {
-    var rest = (extra || []).map(function (g) {
-      return { name: g.name, fields: g.fields.filter(function (f) {
-        return f.key !== 'folders' && f.key !== 'foldersIcon' && f.key !== 'foldersPosition' && f.key !== 'foldersColor' && f.key !== 'foldersAlpha';
-      }) };
-    });
-    showSections(rest);
-    view.insertAdjacentHTML('afterbegin', '<section class="section"><h2>Folders</h2>' +
-      '<p class="tip">Drag a game onto a folder (or click a game, then a folder). The games in a folder leave the row. ' +
-      'Press <b>Apply</b> to send it to the PS5.</p><div class="row"><button id="fnew">+ New folder</button>' +
-      '<span class="fold-seg" id="fspace"><button data-s="game">Games</button><button data-s="media">Media</button></span>' +
-      '<button id="frefresh">Refresh games</button><input id="fsearch" class="fold-search" type="search" ' +
-      'placeholder="Search games…"></div><div class="row"><span class="btn" id="fcolorwrap" title="Background colour of the folder icons">Folder colour</span>' +
-      '<span class="btn" id="falphawrap" title="Opacity of the folder icons that have no opacity of their own">Opacity' +
-      '<span id="falphav"></span></span>' +
-      '<button id="fremake" title="Make the mosaic icons again">Remake icons</button></div><div class="fold-wrap"><div class="fold-box" id="fgames"></div>' +
-      '<div id="ffolders"></div></div></section>');
-    document.getElementById('fnew').onclick = function () {
-      var list = foldParse(foldValue());
-      var n = list.length + 1;
-      while (list.some(function (f) { return f.name === 'Folder ' + n; })) n++;
-      list.push({ name: 'Folder ' + n, icon: 'auto', pos: 1, space: foldSpace, color: '', alpha: null, ids: [] });
-      foldSave(list);
-    };
-    document.getElementById('frefresh').onclick = function () { foldGames = null; loadFoldGames(); };
-    document.querySelectorAll('#fspace button').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.s === foldSpace);
-      b.onclick = function () { foldSpace = b.dataset.s; foldPage = 0; foldSel = null; showFolders(extra); };
-    });
-    var fs = document.getElementById('fsearch');
-    fs.value = foldQuery;
-    fs.oninput = function () { foldQuery = fs.value; foldPage = 0; drawFolders(); };
-    var fcWrap = document.getElementById('fcolorwrap');
-    var fcVal = /^#[0-9a-f]{6}$/i.test(foldField('foldersColor')) ? foldField('foldersColor') : '#24345a';
-    fcWrap.appendChild(uiColourHybrid({
-      id: 'fcolor', value: fcVal, compact: true,
-      onChange: function (out) { if (out) { setField('foldersColor', jsString(out)); foldSave(foldParse(foldValue())); } }
-    }));
-    var faWrap = document.getElementById('falphawrap'), fav = document.getElementById('falphav');
-    var fa = uiSlider({
-      id: 'falpha', min: 0, max: 1, step: 0.05, value: foldAlphaDef(),
-      ariaLabel: 'Folder opacity',
-      onInput: function (v) { fav.textContent = Math.round(v * 100) + '%'; },
-      onChange: function (v) { setField('foldersAlpha', String(parseFloat(v))); foldSave(foldParse(foldValue())); }
-    });
-    faWrap.insertBefore(fa, fav);
-    fav.textContent = Math.round(Number(fa.value) * 100) + '%';
-    document.getElementById('fremake').onclick = function () { foldSave(foldParse(foldValue())); };
-    if (foldValue() === null) {
-      document.getElementById('ffolders').innerHTML = '<p class="empty">This theme.js has no "folders" field (old version).</p>';
-      return;
-    }
-    loadFoldGames();
-  }
-  function loadFoldGames() {
-    drawFolders();
-    if (foldGames) return;
-    /* the folders' own icons and the mosaics (cache) */
-    Promise.all([request('GET', '/backgrounds?kind=folders'), request('GET', '/backgrounds?kind=mosaics')]).then(function (two) {
-      var t = JSON.stringify(JSON.parse(two[0]).concat(JSON.parse(two[1])));
-      try { foldBgs = JSON.parse(t).filter(function (n) { return /\.png$/i.test(n); }); } catch (e) { foldBgs = []; }
-      drawFolders();
-    }).catch(function () {});
-    fetchGames().then(drawFolders).catch(fail);
-  }
+  var gamesBad = false; /* asked for, and nothing came */
   function fetchGames() {
+    gamesBad = false;
     return request('GET', '/games').then(function (t) {
       try { foldGames = JSON.parse(t); } catch (e) { foldGames = []; }
       foldCount();
-    });
+    }, function (e) { gamesBad = true; throw e; });
   }
   function rowGames() {
     return (foldGames || []).filter(function (g) {

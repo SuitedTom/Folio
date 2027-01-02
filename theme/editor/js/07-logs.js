@@ -1,4 +1,4 @@
-  /* ================= Logs tab =================
+  /* ================= Tools: Logs =================
      Debug mode (kept by the PS5 in debug.on, never in a theme), this
      PS5's model and firmware, the live log and the saved ones. The same
      files are on the PS5 in /data/Folio/Logs/ (FTP/USB), for when this
@@ -8,17 +8,16 @@
     return request('GET', '/sysinfo').then(function (t) {
       sysInfo = JSON.parse(t);
       var el = document.getElementById('fwinfo');
-      el.textContent = 'PS5 ' + (sysInfo.fw || '?') + ' · v' + sysInfo.version + (sysInfo.debug ? ' · debug on' : '');
-      el.title = 'PS5 firmware ' + (sysInfo.fw || 'unknown') +
-        '. ' + (sysInfo.name || 'Folio (based on ZhiThemes by Zhi)') + ' ' + sysInfo.version + ' (build ' + sysInfo.build + ') — ' + sysInfo.author;
+      el.textContent = 'PS5 firmware ' + (sysInfo.fw || 'unknown') + ', Folio ' + sysInfo.version + (sysInfo.debug ? ', debug mode on' : '');
+      el.title = (sysInfo.name || 'Folio (based on ZhiThemes by Zhi)') + ' ' + sysInfo.version + ', build ' + sysInfo.build + ', by ' + sysInfo.author;
       el.classList.toggle('debug', !!sysInfo.debug);
       return sysInfo;
     }).catch(function () { return null; });
   }
   function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function logKind(name) {
-    if (name === 'folio.log') return 'all sessions (newest at the end)';
-    if (/^Folio-report-/.test(name)) return 'problem report made on the PS5 (send this file)';
+    if (name === 'folio.log') return 'Every session, the newest at the end';
+    if (/^Folio-report-/.test(name)) return 'A problem report made on the PS5: the file to send';
     return '';
   }
   function downloadLog(name) {
@@ -36,88 +35,66 @@
       list.forEach(function (f) {
         var row = document.createElement('div');
         row.className = 'logfile';
-        var info = document.createElement('div');
-        info.className = 'grow';
-        var b = document.createElement('b');
-        b.textContent = f.name;
-        var h = document.createElement('div');
-        h.className = 'hint';
-        h.textContent = [logKind(f.name), fmtSize(f.size), new Date(f.time * 1000).toLocaleString()].filter(Boolean).join(' · ');
-        info.appendChild(b); info.appendChild(h);
-        row.appendChild(info);
-        var dl = document.createElement('button');
-        dl.textContent = 'Download';
-        dl.onclick = function () { downloadLog(f.name); };
-        row.appendChild(dl);
+        row.innerHTML = '<div><b></b><small></small></div><button type="button">Download</button>';
+        row.querySelector('b').textContent = f.name;
+        row.querySelector('small').textContent = [logKind(f.name), fmtSize(f.size), new Date(f.time * 1000).toLocaleString()].filter(Boolean).join(', ');
+        row.querySelector('button').onclick = function () { downloadLog(f.name); };
         if (f.name !== 'folio.log') {
           var del = document.createElement('button');
+          del.type = 'button';
           del.textContent = 'Delete';
           del.onclick = function () {
-            if (!confirm('Delete ' + f.name + ' from the PS5?')) return;
-            request('POST', '/logs/delete?name=' + encodeURIComponent(f.name)).then(refreshLogList).catch(fail);
+            uiBox({ title: 'Delete this log?', message: f.name + ' goes from the PS5.', ok: 'Delete', danger: true }).then(function (ok) {
+              if (ok) request('POST', '/logs/delete?name=' + encodeURIComponent(f.name)).then(refreshLogList).catch(fail);
+            });
           };
           row.appendChild(del);
         }
         box.appendChild(row);
       });
-    }).catch(function (e) { box.innerHTML = '<p class="tip">Cannot read the list (' + e.message + ').</p>'; });
+    }).catch(function (e) { box.innerHTML = ''; var p = document.createElement('p'); p.className = 'tip'; p.textContent = 'The list did not come: ' + e.message; box.appendChild(p); });
   }
   function setDebug(on, sys) {
-    status(on ? 'starting debug mode…' : 'stopping debug mode…');
+    status(on ? 'Turning debug mode on…' : 'Turning debug mode off…');
     return request('POST', '/debug?on=' + (on ? 1 : 0) + '&sys=' + (sys ? 1 : 0)).then(function (t) {
-      var r = JSON.parse(t);
-      status(on ? 'debug mode on: use the PS5, then stop it here' : 'debug mode off (its lines are in folio.log)', 'ok');
+      JSON.parse(t);
+      status(on ? 'Debug mode is on. Use the PS5, then turn it off here' : 'Debug mode is off. Its lines are in folio.log', 'ok');
       return loadSysinfo();
     }).then(function () { if (current === 'log') showLog(logExtra); }).catch(fail);
   }
   function showLog(extra) {
     logExtra = extra;
-    view.innerHTML = '';
-    if (extra && extra.length) showSections(extra);
-    var top = document.createDocumentFragment();
-    var info = sysInfo || {};
-    var sec = document.createElement('section');
-    sec.className = 'section';
-    sec.innerHTML = '<h2>This PS5</h2><div class="sysgrid"></div>';
-    [['Firmware', info.fw || 'unknown'],
-     ['Folio (based on ZhiThemes by Zhi)', (info.version || '?') + ' (build ' + (info.build || '?') + ') — based on ZhiThemes by Zhi']]
-      .forEach(function (p) {
-        var d = document.createElement('div');
-        d.className = 'card';
-        d.innerHTML = '<div class="hint"></div><div class="key"></div>';
-        d.firstChild.textContent = p[0];
-        d.lastChild.textContent = p[1];
-        sec.lastChild.appendChild(d);
-      });
-    top.appendChild(sec);
+    view.innerHTML = '<div class="twocol"><div></div><div></div></div>';
+    var left = view.firstChild.firstChild, right = view.firstChild.lastChild, info = sysInfo || {};
+    var sec = function (to, title, body) {
+      var s = document.createElement('section');
+      s.className = 'section';
+      s.innerHTML = '<h2></h2>' + body;
+      s.querySelector('h2').textContent = title;
+      to.appendChild(s);
+      return s;
+    };
+    /* the log itself */
+    var lsec = sec(right, 'Live log', '<div class="row"><button type="button" id="lr">Refresh</button><button type="button" id="ld">Download all of it</button>' +
+      '<button type="button" id="lc" class="danger">Empty</button></div><pre id="log" tabindex="0" aria-label="The last 150 lines"></pre>');
+    sec(right, 'Log files', '<div id="loglist"></div>');
 
     /* Report a problem: one .txt (what happened, the system, the theme's
-       values, the last 3 sessions of the log) downloaded to this PC */
-    var rsec = document.createElement('section');
-    rsec.className = 'section';
-    rsec.innerHTML = '<h2>Report a problem</h2><p class="tip">Right after something goes wrong: one file with what ' +
-      'happened, your theme\'s values and the last sessions of the log, to send with a GitHub issue.</p>' +
-      '<div class="row"><button class="ropen">Report a problem…</button></div>' +
-      '<div class="rbox" style="display:none">' +
-      '<textarea maxlength="4000" style="width:100%;box-sizing:border-box;height:96px;min-height:0;resize:vertical" ' +
-      'placeholder="What did you do, and what happened? (what you pressed, what you saw)"></textarea>' +
-      '<div class="row"><button class="rmake">Make the report</button> <button class="rcancel">Cancel</button> ' +
-      '<span class="tip" style="margin:0"></span></div><p class="tip rdone" style="display:none"></p></div>';
-    var rbox = rsec.querySelector('.rbox'), ropen = rsec.querySelector('.ropen'),
-        rtext = rsec.querySelector('textarea'), rbtn = rsec.querySelector('.rmake'),
-        rmsg = rsec.querySelector('.row span'), rdone = rsec.querySelector('.rdone');
-    ropen.onclick = function () {
-      rbox.style.display = '';
-      ropen.parentNode.style.display = 'none';
-      rtext.focus();
-    };
-    rsec.querySelector('.rcancel').onclick = function () {
-      rbox.style.display = 'none';
-      ropen.parentNode.style.display = '';
-    };
+       values, the last 3 sessions of the log) downloaded to this device */
+    var rsec = sec(left, 'Report a problem', '<p class="tip">Best right after something goes wrong. You get one file, with what happened, your theme\'s values and the last ' +
+      'sessions of the log, to attach to a GitHub issue.</p><div class="ropen"><button type="button" class="main">Report a problem</button></div>' +
+      '<div class="rbox" hidden><textarea maxlength="4000" placeholder="What did you press, and what did you see?"></textarea>' +
+      '<div class="row"><button type="button" class="rmake main">Make the report</button><button type="button" class="rcancel">Cancel</button></div>' +
+      '<p class="tip rmsg" hidden></p></div>');
+    var rbox = rsec.querySelector('.rbox'), ropen = rsec.querySelector('.ropen'), rtext = rsec.querySelector('textarea'),
+        rbtn = rsec.querySelector('.rmake'), rmsg = rsec.querySelector('.rmsg');
+    var ask = function (on) { rbox.hidden = !on; ropen.hidden = on; if (on) rtext.focus(); };
+    ropen.firstChild.onclick = function () { ask(true); };
+    rsec.querySelector('.rcancel').onclick = function () { ask(false); };
     rbtn.onclick = function () {
       rbtn.disabled = true;
-      rmsg.textContent = 'making the report…';
+      rmsg.hidden = false;
+      rmsg.textContent = 'Making the report…';
       request('POST', '/report', rtext.value || '').then(function (t) {
         var stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
         var a = document.createElement('a');
@@ -125,85 +102,72 @@
         a.download = 'Folio-report-' + stamp + '.txt';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-        rmsg.textContent = 'saved: ' + a.download + ' (' + fmtSize(t.length) + ')';
         /* where to send it: a GitHub issue with the file attached */
         var issues = ((sysInfo && sysInfo.home) || 'https://github.com/SuitedTom/Folio').replace(/\/$/, '') + '/issues/new';
-        rdone.innerHTML = 'Now open an issue on GitHub: <a target="_blank" rel="noopener"></a> — say in a line what ' +
-          'happened and <b>attach</b> the file <b></b> (drag it into the issue).';
-        rdone.querySelector('a').href = issues;
-        rdone.querySelector('a').textContent = issues;
-        rdone.querySelectorAll('b')[1].textContent = a.download;
-        rdone.style.display = '';
-      }).catch(function (e) { rmsg.textContent = 'failed: ' + e.message; })
+        rmsg.innerHTML = '<b></b> is in your downloads (' + fmtSize(t.length) + '). Now <a target="_blank" rel="noopener">open an issue on GitHub</a>, say in a line what happened and attach the file.';
+        rmsg.querySelector('b').textContent = a.download;
+        rmsg.querySelector('a').href = issues;
+      }).catch(function (e) { rmsg.textContent = 'The report was not made: ' + e.message; })
         .then(function () { rbtn.disabled = false; });
     };
-    top.appendChild(rsec);
 
-    var dsec = document.createElement('section');
-    dsec.className = 'section';
-    dsec.innerHTML = '<h2>Debug mode</h2><p class="tip">Everything goes to one file, <b>folio.log</b>: every session ' +
-      'one after the other (about the last 16 MB), each starting with the firmware, the Folio version and the theme. ' +
-      'A session that did not end cleanly is marked <b>CRASHED</b> at the next start (or, when the PS5 was switched off or restarted, ' +
-      'with a warning that says so). Each line has its time (UTC) and a ' +
-      'letter: E error, W warning, A what you did, I info, D debug, H health. Debug mode adds more lines (keys, the screen ' +
-      'map, also of Settings and Trophies, which makes them slower): turn it on, use the PS5 where something goes wrong, then turn it off. The log is also on the PS5 in ' +
-      '<b>/data/Folio/Logs/</b> (FTP or USB). Debug mode is never saved in a theme.</p>';
-    var row = document.createElement('div');
-    row.className = 'row';
-    var sw = uiToggle({
-      checked: !!info.debug,
-      ariaLabel: 'Debug mode',
-      onChange: function (v) { setDebug(v, v); }
-    });
-    var lab = document.createElement('b');
-    lab.textContent = info.debug ? 'Debug mode is on' : 'Debug mode';
-    row.appendChild(sw); row.appendChild(lab);
-    dsec.appendChild(row);
-    top.appendChild(dsec);
+    var dsec = sec(left, 'Debug mode', '<div class="row"></div><p class="tip">Writes more lines: keys, and where everything is on the screen (also in Settings and Trophies, which get slower). Turn it on, ' +
+      'use the PS5 where something goes wrong, then turn it off. It is never saved in a theme.</p>' +
+      '<details class="fold"><summary>How to read the log</summary><p class="tip">Every session is in one file, <b>folio.log</b> (about the last 16 MB), each starting with the firmware, the Folio version and ' +
+      'the theme. A session that did not end cleanly is marked <b>CRASHED</b> at the next start, or has a warning when the PS5 was switched off. Each line has its time (UTC) and a letter: E error, W warning, A what you ' +
+      'did, I info, D debug, H health. The same file is on the PS5 in <b>/data/Folio/Logs/</b>, for FTP or USB.</p></details>');
+    var dr = dsec.querySelector('.row');
+    dr.appendChild(uiToggle({ checked: !!info.debug, label: info.debug ? 'Debug mode is on' : 'Debug mode is off', ariaLabel: 'Debug mode', onChange: function (v) { setDebug(v, v); } }));
 
     /* wait of the payload's watcher after a ShellUI restart (crash or
        reboot of the UI); rest mode keeps the same ShellUI, nothing is injected */
-    var isec = document.createElement('section');
-    isec.className = 'section';
-    isec.innerHTML = '<h2>Injection after a ShellUI restart</h2><p class="tip">When the PS5 interface restarts (after a ' +
-      'crash), Folio waits this long before putting the theme in again, so the system loads first. Leaving rest mode ' +
-      'does not restart it (the theme stays in). 5–120 s, 15 by default; it is used from the next restart.</p>' +
-      '<div class="row"><input type="number" min="5" max="120" step="1" style="width:72px;text-align:center"> <b>s</b> ' +
-      '<button>Save</button> <span class="tip" style="margin:0"></span></div>';
-    var irow = isec.lastChild, ival = irow.querySelector('input'), isave = irow.querySelector('button'),
-        imsg = irow.querySelector('span');
+    var isec = sec(left, 'When the PS5\'s interface restarts', '<p class="tip">After a crash of the interface, the Folio payload waits this long before it puts the theme back, so the system loads first. ' +
+      'Coming out of rest mode does not need it: the theme is still there.</p><div class="row"><input type="number" min="5" max="120" step="1" style="width:84px;text-align:center" aria-label="Seconds to wait"> <span>seconds (5 to 120)</span> ' +
+      '<button type="button">Save</button><span class="tip" style="margin:0"></span></div>');
+    var ival = isec.querySelector('input'), imsg = isec.querySelector('.row .tip');
     request('GET', '/injectdelay').then(function (t) {
       try { ival.value = JSON.parse(t).seconds; } catch (e) { ival.value = 15; }
     }, function () { ival.value = 15; });
-    isave.onclick = function () {
+    isec.querySelector('button').onclick = function () {
       var s = Math.max(5, Math.min(120, Math.round(Number(ival.value) || 15)));
       request('POST', '/injectdelay?s=' + s).then(function (t) {
         try { ival.value = JSON.parse(t).seconds; } catch (e) {}
-        imsg.textContent = 'saved';
-      }, function () { imsg.textContent = 'not saved'; });
+        imsg.textContent = 'Saved, from the next restart';
+      }, function () { imsg.textContent = 'Not saved'; });
     };
-    top.appendChild(isec);
 
-    var fsec = document.createElement('section');
-    fsec.className = 'section';
-    fsec.innerHTML = '<h2>Log file</h2><div class="row"><button id="llr">Refresh</button></div><div id="loglist"></div>';
-    top.appendChild(fsec);
+    var facts = sec(left, 'This PS5', '<dl class="facts"></dl>').querySelector('dl');
+    [['Firmware', info.fw || 'unknown'], ['Folio', (info.version || '?') + ' (build ' + (info.build || '?') + ')'], ['Based on', 'ZhiThemes by Zhi']].forEach(function (p) {
+      var d = document.createElement('div');
+      d.innerHTML = '<dt></dt><dd></dd>';
+      d.firstChild.textContent = p[0]; d.lastChild.textContent = p[1];
+      facts.appendChild(d);
+    });
+    extra = (extra || []).filter(function (g) { return g.fields.length; });
+    if (extra.length) showSections(extra, '', left);
 
-    var lsec = document.createElement('section');
-    lsec.className = 'section';
-    lsec.innerHTML = '<h2>Live log</h2><div class="row"><button id="lr">Refresh</button>' +
-      '<button id="lc">Clear</button><button id="ld">Download</button><span class="tip" style="margin:0">Last 150 lines</span></div>' +
-      '<pre id="log" class="short"></pre>';
-    top.appendChild(lsec);
-    view.insertBefore(top, view.firstChild);
-    document.getElementById('llr').onclick = refreshLogList;
-    document.getElementById('lr').onclick = refreshLog;
+    document.getElementById('lr').onclick = function () { refreshLog(); refreshLogList(); };
     document.getElementById('ld').onclick = function () { downloadLog('folio.log'); };
     document.getElementById('lc').onclick = function () {
-      if (!confirm('Empty folio.log on the PS5? All the sessions in it go (download it first if you need it).')) return;
-      request('POST', '/log/clear').then(refreshLog).catch(fail);
+      uiBox({ title: 'Empty the log?', message: 'Every session in folio.log goes from the PS5. Download it first if you need it.', ok: 'Empty it', danger: true })
+        .then(function (ok) { if (ok) request('POST', '/log/clear').then(refreshLog).catch(fail); });
     };
     refreshLog();
     refreshLogList();
     if (!sysInfo) loadSysinfo().then(function (i) { if (i && current === 'log') showLog(logExtra); });
+  }
+  function refreshLog() {
+    var el = document.getElementById('log');
+    if (!el) return Promise.resolve();
+    return request('GET', '/log').then(function (text) {
+      el.innerHTML = '';
+      text.split('\n').slice(-150).forEach(function (l) {
+        var d = document.createElement('div');
+        d.textContent = l;
+        if (/js: THEME|focus:/.test(l)) d.className = 'theme';
+        if (/threw|error|failed|cannot/i.test(l)) d.className = 'bad';
+        el.appendChild(d);
+      });
+      el.scrollTop = el.scrollHeight;
+    }).catch(fail);
   }

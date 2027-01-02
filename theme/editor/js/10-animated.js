@@ -209,13 +209,13 @@
         v.onloadeddata = null;
         var done = function () {
           var w = v.videoWidth, h = v.videoHeight;
-          if (!w || !h) return no(new Error('this video cannot be read by the browser'));
+          if (!w || !h) return no(new Error('This browser cannot read that video.'));
           ok({ w: w, h: h, still: copyCanvas(v, w, h), anim: null, video: v,
                ms: Math.round(Math.min(isFinite(v.duration) ? v.duration : 15, 15) * 1000), frames: 0, kind: 'video' });
         };
         if (v.currentTime > 0) { v.onseeked = function () { v.onseeked = null; done(); }; v.currentTime = 0; } else done();
       };
-      v.onerror = function () { no(new Error('this video cannot be read by the browser (try MP4 H.264 or WebM)')); };
+      v.onerror = function () { no(new Error('This browser cannot read that video. Try an MP4 (H.264) or a WebM.')); };
       v.src = URL.createObjectURL(blob);
     });
   }
@@ -233,7 +233,7 @@
   }
   function canvasBlob(cv, type) {
     return new Promise(function (ok, no) {
-      cv.toBlob(function (b) { if (b) ok(b); else no(new Error('cannot make the picture')); }, type || 'image/png');
+      cv.toBlob(function (b) { if (b) ok(b); else no(new Error('This browser could not make the picture.')); }, type || 'image/png');
     });
   }
   /* the still PNG of the cut (at most the format's size, never enlarged above the source) */
